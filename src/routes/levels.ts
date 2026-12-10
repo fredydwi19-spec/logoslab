@@ -12,7 +12,7 @@ import { recordActivity } from "../services/streakService";
 type Project = typeof projects.$inferSelect;
 
 // Isi satu level game, dipakai untuk menghitung nilai maksimal dan menilai jawaban
-async function loadLevelContent(project: Project, level: number) {
+export async function loadLevelContent(project: Project, level: number) {
   const byLevel = <T extends typeof questionBank | typeof gameFillTheBlank | typeof gameWordSearch | typeof gameCrossword>(table: T) =>
     and(eq(table.projectId, project.id), eq(table.level, level));
 

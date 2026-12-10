@@ -127,8 +127,17 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Tangga Yakub</h2>
         <button type="button" id="kota-tangga-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
-      <p class="px-4 pt-3 text-sm text-white/70">Pilih Quiz yang ingin kamu daki bersama para bot. Wajib masuk akun.</p>
+      <p class="px-4 pt-3 text-sm text-white/70">Pilih Quiz untuk main sendiri melawan bot atau membuat ruang bersama teman. Wajib masuk akun.</p>
       <div id="kota-tangga-list" class="p-4 overflow-y-auto space-y-2"></div>
+      <form id="kota-tangga-join" class="px-4 pb-4 pt-1 border-t border-white/10">
+        <label for="kota-tangga-code" class="block pt-3 text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Gabung ruang teman</label>
+        <div class="mt-2 flex gap-2">
+          <input id="kota-tangga-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="KODE RUANG"
+                 class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-3 font-black tracking-[0.3em] uppercase placeholder:tracking-widest placeholder:text-slate-400 placeholder:font-bold text-sm">
+          <button type="submit" class="shrink-0 bg-accent hover:bg-accent-hover px-4 rounded-xl font-black uppercase tracking-widest text-xs">Gabung</button>
+        </div>
+        <p id="kota-tangga-code-error" class="hidden mt-2 text-xs font-bold text-red-300">Kode ruang terdiri dari 5 huruf/angka.</p>
+      </form>
     </div>
   </div>
 
@@ -161,7 +170,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=7"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=8"></script>
 </body>
 </html>`;
 }

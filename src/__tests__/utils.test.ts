@@ -7,7 +7,8 @@ import {
   randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
-import { planBots, BOT_ACCURACY, BOT_NAMES } from "../utils/tangga";
+import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
+import { sameOrigin } from "../utils/sameOrigin";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
@@ -273,5 +274,59 @@ describe("Tangga Yakub: pilihan bot", () => {
     for (let i = 0; i < 2000; i++) planBots("A").forEach((l, b) => { if (l === "A") hits[b]++; });
     expect(hits[0] / 2000).toBeGreaterThan(0.8);
     expect(hits[8] / 2000).toBeLessThan(0.46);
+  });
+});
+
+describe("Tangga Yakub bersama", () => {
+  it("tileIndexAt membaca kotak di bawah posisi x, -1 di landasan/celah", () => {
+    expect(tileIndexAt(67, 0)).toBe(-1);            // landasan MULAI
+    expect(tileIndexAt(255, 0)).toBe(0);            // tengah kotak A
+    expect(tileIndexAt(255 + 170 * 3, 0)).toBe(3);  // tengah kotak D
+    expect(tileIndexAt(255 + 85, 0)).toBe(-1);      // celah antara A dan B
+    // Di lantai tinggi kotak mengecil: tepi kotak lantai 0 sudah menjadi celah
+    expect(tileIndexAt(255 + 70, 0)).toBe(0);
+    expect(tileIndexAt(255 + 70, 9)).toBe(-1);
+    expect(tileWidth(20)).toBe(64);
+  });
+  it("derange memindahkan setiap huruf ke kotak lain", () => {
+    for (let i = 0; i < 200; i++) {
+      const next = derange(["A", "B", "C", "D"]);
+      expect([...next].sort()).toEqual(["A", "B", "C", "D"]);
+      next.forEach((l, j) => expect(l).not.toBe(["A", "B", "C", "D"][j]));
+    }
+  });
+  it("roomCode membuat kode 5 karakter yang lolos isRoomCode", () => {
+    for (let i = 0; i < 100; i++) expect(isRoomCode(roomCode())).toBe(true);
+    expect(isRoomCode("ABC1O")).toBe(false); // 1 dan O tidak dipakai
+    expect(isRoomCode("abcde")).toBe(false);
+    expect(isRoomCode("<scr")).toBe(false);
+  });
+  it("scoreRound: benar naik lantai, salah/kosong kehilangan nyawa, yang habis nyawa tidak berubah", () => {
+    const seats = [
+      { id: "a", floor: 2, lives: 3, correct: 1, answer: "B" },
+      { id: "b", floor: 2, lives: 1, correct: 0, answer: "C" },
+      { id: "c", floor: 0, lives: 2, correct: 0, answer: "" },
+      { id: "d", floor: 1, lives: 0, correct: 0, answer: "B" },
+    ];
+    expect(scoreRound(seats, "B")).toEqual(["a"]);
+    expect(seats.map((s) => [s.floor, s.lives, s.correct])).toEqual([[3, 3, 2], [2, 0, 0], [0, 1, 0], [1, 0, 0]]);
+  });
+  it("gameOver: puncak tercapai, semua manusia habis nyawa, atau soal habis", () => {
+    const seat = (bot: boolean, floor: number, lives: number) => ({ id: String(Math.random()), bot, floor, lives, correct: 0 });
+    expect(gameOver([seat(false, 3, 2), seat(true, 2, 1)], 10, 5)).toBe(false);
+    expect(gameOver([seat(false, 3, 2), seat(true, 10, 1)], 10, 5)).toBe(true);
+    expect(gameOver([seat(false, 3, 0), seat(true, 2, 3)], 10, 5)).toBe(true);
+    expect(gameOver([seat(false, 3, 2)], 10, 0)).toBe(true);
+  });
+});
+
+describe("sameOrigin (WebSocket)", () => {
+  const req = (origin: string | null, host = "localhost:8000") =>
+    new Request("http://" + host + "/ws/kota", { headers: origin ? { origin, host } : { host } });
+  it("menerima halaman dari situs sendiri dan menolak situs lain atau tanpa Origin", () => {
+    expect(sameOrigin(req("http://localhost:8000"))).toBe(true);
+    expect(sameOrigin(req("https://jahat.example"))).toBe(false);
+    expect(sameOrigin(req(null))).toBe(false);
+    expect(sameOrigin(req("bukan url"))).toBe(false);
   });
 });

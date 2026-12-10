@@ -442,6 +442,18 @@ function openTangga(quizzes) {
   ui.tangga.classList.remove('hidden');
 }
 $('kota-tangga-close').addEventListener('click', () => ui.tangga.classList.add('hidden'));
+// Gabung ruang Tangga Yakub bersama dengan kode dari teman
+$('kota-tangga-join').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = $('kota-tangga-code').value.trim().toUpperCase();
+  const valid = /^[A-Z0-9]{5}$/.test(code);
+  $('kota-tangga-code-error').classList.toggle('hidden', valid);
+  if (!valid) return;
+  savePosition();
+  window.location.href = '/tangga/' + code;
+});
+// Saat mengetik kode, tombol huruf (W A S D, E) tidak menggerakkan tokoh
+$('kota-tangga-code').addEventListener('keydown', (e) => e.stopPropagation());
 
 // Daftar gedung (cara lain tanpa berjalan, juga untuk pembaca layar)
 function buildList() {

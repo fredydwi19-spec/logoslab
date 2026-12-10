@@ -17,6 +17,8 @@ import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
 import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
 import { kotaLiveRoutes } from "./routes/kotaLive";
+import { tanggaLiveRoutes, tanggaRoomTitle } from "./routes/tanggaLive";
+import { isRoomCode } from "./utils/tangga";
 import { adventureRoutes } from "./routes/adventure";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
@@ -201,6 +203,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(journalsRoutes)
   .use(levelRoutes)
   .use(kotaLiveRoutes)
+  .use(tanggaLiveRoutes)
   .use(adventureRoutes)
   .use(seoRoutes)
   .group("/dashboard", (app) =>
@@ -956,6 +959,42 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
         <main class="flex-1 min-h-0">
           ${TanggaYakubGame({ projectId, title: project.title })}
+        </main>
+      </body>
+      </html>
+    `;
+    return new Response(pageHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  // Tangga Yakub bersama: halaman ruang dengan kode (dibagikan tuan rumah). Wajib login.
+  .get("/tangga/:code", async ({ params, jwt, cookie, set }) => {
+    const code = String(params.code || "").toUpperCase();
+    if (!isRoomCode(code)) {
+      set.status = 404;
+      return "Kode ruang tidak valid";
+    }
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    if (!payload) {
+      set.status = 302;
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent(`/tangga/${code}`);
+      return "";
+    }
+    const title = tanggaRoomTitle(code) ?? "Ruang bersama";
+    const pageHtml = `
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
+        <title>Ruang Tangga Yakub ${code} - Logos Lab</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="/public/js/tailwind-config.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
+        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+      </head>
+      <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
+        <main class="flex-1 min-h-0">
+          ${TanggaYakubGame({ projectId: 0, title, roomCode: code })}
         </main>
       </body>
       </html>

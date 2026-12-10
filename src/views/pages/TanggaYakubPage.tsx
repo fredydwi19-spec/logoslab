@@ -1,12 +1,17 @@
 import { escapeHtml } from "../../utils/html";
-import { BOT_NAMES } from "../../utils/tangga";
+import { BOT_NAMES, TANGGA_GEO, QUESTION_SECONDS, SHUFFLE_AT, MAX_TOWER, ROOM_SIZE } from "../../utils/tangga";
 
 // Tangga Yakub: mode main Quiz bertingkat (Tahap 1: pemain melawan 9 bot).
 // Pemain berjalan/melompat ke kotak jawaban A–D. Lima detik terakhir huruf di kotak bertukar tempat.
 // Saat waktu habis server memberi jawaban benar: kotak lain runtuh, pemain di kotak benar naik satu lantai.
 // Jatuh = nyawa berkurang (3 nyawa), tetap di lantai yang sama. Permainan selesai saat ada yang sampai puncak.
-export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title: string }) => {
-  const config = JSON.stringify({ projectId, title, botNames: BOT_NAMES }).replace(/</g, "\\u003c");
+// Tahap 2 (ruang bersama): jika roomCode diisi (halaman /tangga/:kode) atau pemain membuat ruang, permainan
+// dijalankan server lewat WebSocket /ws/tangga (src/routes/tanggaLive.ts); halaman ini hanya menggambar dan mengirim posisi.
+export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: number; title: string; roomCode?: string }) => {
+  const config = JSON.stringify({
+    projectId, title, roomCode: roomCode ?? null, botNames: BOT_NAMES, geo: TANGGA_GEO,
+    questionSeconds: QUESTION_SECONDS, shuffleAt: SHUFFLE_AT, maxTower: MAX_TOWER, roomSize: ROOM_SIZE,
+  }).replace(/</g, "\\u003c");
   return `
   <div x-data="tanggaYakub()" x-init="init()" class="relative h-full flex flex-col bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden select-none">
 
@@ -31,7 +36,7 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
         <div x-show="phase !== 'lobby'" class="flex gap-0.5 text-base md:text-lg" :aria-label="'Nyawa ' + me.lives">
           <template x-for="i in 3" :key="i"><i class="bi" :class="i <= me.lives ? 'bi-heart-fill text-accent' : 'bi-heart text-white/30'"></i></template>
         </div>
-        <a href="/play/${projectId}" class="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="Keluar"><i class="bi bi-x-lg"></i></a>
+        <a :href="exitUrl()" @click="leaveRoom()" class="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="Keluar"><i class="bi bi-x-lg"></i></a>
       </div>
     </div>
 
@@ -110,7 +115,7 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           <li class="flex gap-2"><i class="bi bi-shuffle text-highlight"></i><span>Di <b>5 detik terakhir</b> huruf di kotak bertukar tempat. Kejar lagi huruf pilihanmu!</span></li>
           <li class="flex gap-2"><i class="bi bi-arrow-up-circle text-highlight"></i><span>Benar: naik satu lantai. Salah: kotak runtuh, nyawa berkurang, tetap di lantai yang sama.</span></li>
           <li class="flex gap-2"><i class="bi bi-heart-fill text-accent"></i><span><b>3 nyawa.</b> Makin tinggi, kotak makin kecil. Yang pertama sampai puncak menang.</span></li>
-          <li class="flex gap-2"><i class="bi bi-people-fill text-highlight"></i><span>Kamu bermain melawan 9 bot.</span></li>
+          <li class="flex gap-2"><i class="bi bi-people-fill text-highlight"></i><span>Main sendiri melawan 9 bot, atau buat ruang dan ajak teman (kursi kosong diisi bot).</span></li>
         </ul>
         <div x-show="loading" class="mt-5 text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin"></i> Memuat level…</div>
         <div x-show="!loading && levels.length > 1" class="mt-5">
@@ -128,9 +133,69 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
         <p x-show="error" x-text="error" class="mt-4 text-sm font-bold text-red-300"></p>
         <button type="button" @click="startGame()" :disabled="loading || starting || !levels.length"
                 class="mt-6 w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
-          <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> Mulai Mendaki
+          <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> Main Sendiri
         </button>
+        <div class="mt-4 rounded-2xl bg-white/10 p-4 text-left">
+          <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Main bersama teman</p>
+          <p class="mt-1 text-xs text-white/70">Buat ruang, bagikan kodenya, lalu teman bergabung dari HP masing-masing. Maksimal 10 pemain; kursi kosong diisi bot.</p>
+          <button type="button" @click="createRoom()" :disabled="loading || starting || !levels.length"
+                  class="mt-3 w-full bg-white/15 hover:bg-white/25 disabled:opacity-50 py-3 rounded-xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-colors">
+            <i class="bi bi-door-open-fill text-highlight"></i> Buat Ruang (Level <span x-text="level"></span>)
+          </button>
+          <form @submit.prevent="joinCode()" class="mt-2 flex gap-2">
+            <label for="tg-code" class="sr-only">Kode ruang</label>
+            <input id="tg-code" x-model="codeInput" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="KODE RUANG"
+                   class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-3 font-black tracking-[0.3em] uppercase placeholder:tracking-widest placeholder:text-slate-400 placeholder:font-bold text-sm">
+            <button type="submit" class="shrink-0 bg-accent hover:bg-accent-hover px-4 rounded-xl font-black uppercase tracking-widest text-xs">Gabung</button>
+          </form>
+        </div>
         <a href="/play/${projectId}" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali ke Quiz</a>
+      </div>
+    </div>
+
+    <!-- Ruang tunggu (main bersama) -->
+    <div x-show="phase === 'room'" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-primary-dark/90 overflow-y-auto">
+      <div class="w-full max-w-md text-center py-6">
+        <div x-show="!room && !error" class="text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin"></i> Menyambung ke ruang…</div>
+        <div x-show="!room && error" class="space-y-4">
+          <i class="bi bi-exclamation-circle text-4xl text-highlight"></i>
+          <p class="font-bold" x-text="error"></p>
+          <a :href="exitUrl()" class="inline-block bg-accent hover:bg-accent-hover px-6 py-3 rounded-xl font-black uppercase tracking-widest text-xs">Kembali</a>
+        </div>
+        <template x-if="room">
+          <div>
+            <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Ruang Tangga Yakub</p>
+            <h2 class="mt-1 text-xl font-heading font-black" x-text="room.title"></h2>
+            <p class="text-xs text-white/60" x-text="'Level ' + room.level"></p>
+            <div class="mt-4 rounded-2xl bg-white text-primary p-4">
+              <div class="text-[10px] font-black uppercase tracking-widest text-primary/60">Kode ruang</div>
+              <div class="font-heading font-black text-4xl tracking-[0.3em] pl-[0.3em]" x-text="room.code"></div>
+              <button type="button" @click="shareRoom()" class="mt-2 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-accent hover:text-accent-hover">
+                <i class="bi" :class="copied ? 'bi-check2' : 'bi-share-fill'"></i> <span x-text="copied ? 'Tautan disalin' : 'Bagikan tautan'"></span>
+              </button>
+            </div>
+            <div class="mt-4 text-left bg-white/5 rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-white/60 mb-2">
+                <span>Pemain</span><span x-text="room.members.length + '/' + room.size"></span>
+              </div>
+              <template x-for="m in room.members" :key="m.id">
+                <div class="flex items-center gap-2 py-1.5 text-sm">
+                  <i class="bi bi-person-circle text-white/50"></i>
+                  <span class="flex-1 truncate font-bold" :class="m.id === room.you ? 'text-highlight' : ''" x-text="m.name + (m.id === room.you ? ' (kamu)' : '')"></span>
+                  <span x-show="m.id === room.host" class="text-[10px] font-black uppercase tracking-widest bg-highlight text-primary rounded-full px-2 py-0.5">Tuan rumah</span>
+                </div>
+              </template>
+              <p class="mt-2 text-xs text-white/60" x-text="(room.size - room.members.length) > 0 ? (room.size - room.members.length) + ' kursi kosong akan diisi bot.' : 'Ruang penuh.'"></p>
+            </div>
+            <p x-show="error" x-text="error" class="mt-3 text-sm font-bold text-red-300"></p>
+            <button x-show="room.you === room.host" type="button" @click="startRoom()" :disabled="starting"
+                    class="mt-5 w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
+              <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> Mulai Mendaki
+            </button>
+            <p x-show="room.you !== room.host" class="mt-5 text-sm text-white/70"><i class="bi bi-hourglass-split text-highlight"></i> Menunggu tuan rumah memulai…</p>
+            <a :href="exitUrl()" @click="leaveRoom()" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Keluar dari ruang</a>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -160,9 +225,9 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           </template>
         </ol>
         <button type="button" @click="restart()" class="mt-6 w-full bg-accent hover:bg-accent-hover text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
-          <i class="bi bi-arrow-repeat text-xl"></i> Main Lagi
+          <i class="bi text-xl" :class="mode === 'room' ? 'bi-people-fill' : 'bi-arrow-repeat'"></i> <span x-text="mode === 'room' ? 'Kembali ke Ruang' : 'Main Lagi'"></span>
         </button>
-        <a href="/play/${projectId}" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali ke Quiz</a>
+        <a :href="exitUrl()" @click="leaveRoom()" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100" x-text="mode === 'room' ? 'Keluar dari ruang' : 'Kembali ke Quiz'"></a>
       </div>
     </div>
 
@@ -193,11 +258,11 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
   (function () {
     var CONFIG = ${config};
     var LETTERS = ['A', 'B', 'C', 'D'];
-    var QUESTION_SECONDS = 25, SHUFFLE_AT = 5, MAX_TOWER = 10;
+    var QUESTION_SECONDS = CONFIG.questionSeconds, SHUFFLE_AT = CONFIG.shuffleAt, MAX_TOWER = CONFIG.maxTower;
     // Dunia permainan memakai satuan tetap 860 x 560, lalu diperbesar/diperkecil mengikuti ukuran layar
-    var LW = 860, LH = 560, FLOOR_Y = 400;
-    var PAD = { left: 12, right: 122 };
-    var SLOT_START = 170, SLOT_W = 170;
+    var LW = 860, LH = 560, FLOOR_Y = CONFIG.geo.floorY;
+    var PAD = { left: CONFIG.geo.padLeft, right: CONFIG.geo.padRight };
+    var SLOT_START = CONFIG.geo.slotStart, SLOT_W = CONFIG.geo.slotW;
     var GRAVITY = 2300, JUMP_V = 900, SPEED = 360;
     var PLAYER_W = 30, PLAYER_H = 44;
     var COLORS = ['#FF5722', '#FFFFFF', '#FFC107', '#4ADE80', '#60A5FA', '#F472B6', '#A78BFA', '#2DD4BF', '#FB923C', '#CBD5E1'];
@@ -241,6 +306,8 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
         attemptId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS,
         banner: '', bannerTone: 'info', reveal: null, result: null,
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
+        // Ruang bersama
+        mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null, sentAt: 0, lastSent: '',
 
         init: function () {
           var self = this;
@@ -251,7 +318,10 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           resize();
           window.addEventListener('keydown', function (e) { self.onKey(e, true); });
           window.addEventListener('keyup', function (e) { self.onKey(e, false); });
-          fetch('/api/projects/' + CONFIG.projectId + '/progress').then(function (r) { return r.json(); }).then(function (json) {
+          if (CONFIG.roomCode) {
+            this.phase = 'room'; this.loading = false;
+            this.connectRoom({ t: 'join', code: CONFIG.roomCode });
+          } else fetch('/api/projects/' + CONFIG.projectId + '/progress').then(function (r) { return r.json(); }).then(function (json) {
             self.levels = (json.data && json.data.levels) || [];
             var open = self.levels.filter(function (l) { return l.unlocked; });
             self.level = open.length ? open[open.length - 1].level : 1;
@@ -285,6 +355,154 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
         },
         press: function (key, down) { G.keys[key] = down; if (key === 'jump' && !down) G.jumpHeld = false; },
 
+        exitUrl: function () {
+          var id = (this.room && this.room.projectId) || CONFIG.projectId;
+          return id ? '/play/' + id : '/kota';
+        },
+
+        // --- Ruang bersama (WebSocket) ---
+        connectRoom: function (firstMessage) {
+          var self = this;
+          this.mode = 'room'; this.error = ''; this.pending = firstMessage;
+          var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/tangga');
+          this.live = ws;
+          ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (err) { return; } self.onLive(m); };
+          ws.onclose = function () {
+            if (self.live !== ws) return;
+            self.live = null;
+            if (self.left) return;
+            if (!self.room) { if (!self.error) self.error = 'Gagal tersambung ke ruang.'; return; }
+            self.fail(new Error('Sambungan ke ruang terputus. Tekan Coba Lagi untuk bergabung kembali.'));
+          };
+        },
+        sendLive: function (msg) { if (this.live && this.live.readyState === 1) this.live.send(JSON.stringify(msg)); },
+        createRoom: function () {
+          this.phase = 'room'; this.room = null;
+          this.connectRoom({ t: 'create', projectId: CONFIG.projectId, level: this.level });
+        },
+        joinCode: function () {
+          var code = (this.codeInput || '').trim().toUpperCase();
+          if (!/^[A-Z0-9]{5}$/.test(code)) { this.error = 'Kode ruang terdiri dari 5 huruf/angka.'; return; }
+          window.location.href = '/tangga/' + code;
+        },
+        startRoom: function () { this.starting = true; this.error = ''; this.sendLive({ t: 'start' }); },
+        leaveRoom: function () { if (this.live) { this.left = true; this.sendLive({ t: 'leave' }); this.live.close(); } },
+        shareRoom: function () {
+          var self = this, url = location.origin + '/tangga/' + this.room.code;
+          var done = function () { self.copied = true; setTimeout(function () { self.copied = false; }, 2000); };
+          if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+            navigator.share({ title: 'Tangga Yakub', text: 'Ayo main Tangga Yakub bersama! Kode ruang: ' + this.room.code, url: url }).catch(function () {});
+          } else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done).catch(function () {});
+        },
+        syncPlayers: function (list) {
+          var self = this;
+          var colorOf = {}; this.players.forEach(function (p) { colorOf[p.id] = p.color; });
+          var next = 1;
+          this.players = list.map(function (p) {
+            var isMe = self.room && p.id === self.room.you;
+            return { id: p.id, name: p.name, bot: p.bot, isMe: isMe, color: colorOf[p.id] || (isMe ? COLORS[0] : COLORS[Math.min(COLORS.length - 1, next++)]), floor: p.floor, lives: p.lives, correct: p.correct || 0 };
+          });
+          var mine = this.players.find(function (p) { return p.isMe; });
+          if (mine) this.me = { floor: mine.floor, lives: mine.lives, correct: mine.correct };
+          this.updateStandings();
+        },
+        onLive: function (m) {
+          var self = this, now = performance.now();
+          if (m.t === 'ready') { if (this.pending) { this.sendLive(this.pending); this.pending = null; } return; }
+          if (m.t === 'error') {
+            this.starting = false;
+            if (this.phase === 'play' || this.phase === 'reveal' || this.phase === 'countdown') return this.fail(new Error(m.message));
+            this.error = m.message; return;
+          }
+          if (m.t === 'moved-away') { this.left = true; return this.fail(new Error('Ruang ini dibuka di tab lain.')); }
+          if (m.t === 'room') {
+            this.room = m;
+            if (history.replaceState && location.pathname !== '/tangga/' + m.code) history.replaceState(null, '', '/tangga/' + m.code);
+            if (m.state === 'lobby') this.starting = false;
+            if (this.phase === 'lobby' || this.phase === 'error') this.phase = 'room';
+            return;
+          }
+          if (m.t === 'start') {
+            this.starting = false; this.error = '';
+            this.players = [];
+            this.tower = m.tower; this.question = null; this.reveal = null; this.banner = '';
+            this.syncPlayers(m.players);
+            this.resetFloor(this.me.floor);
+            if (m.resume) { this.phase = 'reveal'; this.banner = 'Menunggu soal berikutnya…'; this.bannerTone = 'info'; return; }
+            this.phase = 'countdown'; this.countdown = 3;
+            var tick = setInterval(function () { self.countdown--; if (self.countdown <= 0) clearInterval(tick); }, 800);
+            return;
+          }
+          if (m.t === 'round') {
+            this.syncPlayers(m.players);
+            this.question = m.question; this.reveal = null; this.banner = '';
+            this.resetFloor(this.me.floor);
+            G.labels = m.labels.slice(); G.shuffled = m.seconds <= SHUFFLE_AT;
+            G.round = { questionId: m.question.id, bots: null };
+            G.timerEnd = now + m.seconds * 1000;
+            this.timeLeft = Math.ceil(m.seconds);
+            this.phase = 'play';
+            if (this.me.lives <= 0) { this.banner = 'Nyawamu habis. Kamu menonton.'; this.bannerTone = 'info'; }
+            return;
+          }
+          if (m.t === 'shuffle') { if (this.phase === 'play') this.shuffleLabels(now, m.labels); else G.labels = m.labels.slice(); return; }
+          if (m.t === 'pos') {
+            m.p.forEach(function (p) {
+              if (self.room && p.i === self.room.you) return;
+              var a = G.avatars.find(function (x) { return x.id === p.i; });
+              if (!a) return;
+              if (p.fl !== self.me.floor) { a.dead = true; return; }
+              a.tx = p.x; a.ty = p.y; a.face = p.f;
+            });
+            return;
+          }
+          if (m.t === 'lives') {
+            var who = this.players.find(function (p) { return p.id === m.id; });
+            if (who) who.lives = m.lives;
+            if (who && who.isMe) {
+              this.me.lives = m.lives;
+              if (m.lives <= 0) { if (G.me) G.me.dead = true; this.banner = 'Nyawa habis! Kamu sekarang menonton.'; this.bannerTone = 'bad'; }
+              else { this.banner = 'Jatuh! Sisa nyawa ' + m.lives; this.bannerTone = 'bad'; setTimeout(function () { if (self.phase === 'play' && self.bannerTone === 'bad') self.banner = ''; }, 1200); }
+            } else if (m.lives <= 0) {
+              var av = G.avatars.find(function (x) { return x.id === m.id; }); if (av) av.dead = true;
+            }
+            this.updateStandings();
+            return;
+          }
+          if (m.t === 'reveal') return this.applyRoomReveal(m);
+          if (m.t === 'finish') { this.syncPlayers(m.players); this.tower = m.tower; return this.finish(); }
+        },
+
+        // Jawaban dari server (ruang bersama): kotak runtuh, lantai dan nyawa semua pemain diperbarui
+        applyRoomReveal: function (m) {
+          var self = this, byId = {};
+          m.players.forEach(function (p) { byId[p.id] = p; });
+          this.phase = 'reveal';
+          this.reveal = { correct: m.correct, explanation: m.explanation };
+          G.labels = m.labels.slice(); G.labelAnim = null;
+          var correctTile = G.labels.indexOf(m.correct);
+          G.avatars.forEach(function (a) {
+            var r = byId[a.id];
+            if (a.isMe || a.dead || !r || r.answer === null || !a.bot) return;
+            var idx = r.answer ? G.labels.indexOf(r.answer) : -1;
+            a.x = idx === -1 ? 67 : G.tiles[idx].cx + (Math.random() * 24 - 12); a.y = FLOOR_Y; a.vy = 0; a.onGround = true;
+          });
+          G.tiles.forEach(function (t, i) { if (i === correctTile) t.glow = true; else { t.falling = true; t.vy = -120 - Math.random() * 120; } });
+          G.pad.falling = true; G.pad.vy = -80; G.collapsing = true;
+          for (var s = 0; s < 18; s++) G.sparkles.push({ x: G.tiles[correctTile].cx + (Math.random() - 0.5) * 120, y: FLOOR_Y - Math.random() * 60, vy: -80 - Math.random() * 120, life: 1 });
+          var mine = this.room && byId[this.room.you];
+          this.players.forEach(function (p) { var r = byId[p.id]; if (r) { p.floor = r.floor; p.lives = r.lives; p.correct = r.correct; } });
+          var meP = this.players.find(function (p) { return p.isMe; });
+          if (meP) this.me = { floor: meP.floor, lives: meP.lives, correct: meP.correct };
+          if (mine && mine.answer !== null) {
+            var ok = mine.answer === m.correct;
+            if (ok) { this.banner = this.me.floor >= this.tower ? 'Sampai di puncak!' : 'Benar! Naik ke lantai ' + this.me.floor; this.bannerTone = 'good'; }
+            else { this.banner = (mine.answer ? 'Kotak runtuh! ' : 'Tidak di kotak mana pun! ') + (this.me.lives > 0 ? 'Sisa nyawa ' + this.me.lives : 'Nyawa habis'); this.bannerTone = 'bad'; }
+          }
+          this.updateStandings();
+          setTimeout(function () { if (self.phase === 'reveal') { self.banner = self.me.lives > 0 ? 'Lantai ' + self.me.floor : 'Kamu menonton'; self.bannerTone = 'info'; } }, 3200);
+        },
+
         // --- Persiapan permainan ---
         startGame: function () {
           var self = this;
@@ -311,6 +529,11 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
             .finally(function () { self.starting = false; });
         },
         restart: function () {
+          if (this.mode === 'room') {
+            if (!this.live) { window.location.href = this.room ? '/tangga/' + this.room.code : (CONFIG.roomCode ? '/tangga/' + CONFIG.roomCode : this.exitUrl()); return; }
+            this.phase = 'room'; this.reveal = null; this.question = null; this.banner = ''; this.error = '';
+            return;
+          }
           this.phase = 'lobby'; this.reveal = null; this.question = null; this.banner = ''; this.error = '';
           this.resetFloor(0);
         },
@@ -324,8 +547,10 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           G.avatars = (this.players.length ? this.players : [{ id: 'me', isMe: true, color: COLORS[0], floor: 0, lives: 3, name: 'Kamu' }])
             .filter(function (p) { return p.lives > 0 && p.floor === floor; })
             .map(function (p, i) {
-              return { id: p.id, isMe: p.isMe, color: p.color, name: p.isMe ? 'Kamu' : p.name.replace(' (bot)', ''),
-                x: p.isMe ? 67 : 30 + ((i * 37) % 80), y: FLOOR_Y, vy: 0, onGround: true, dead: false,
+              var bot = self.mode === 'room' ? !!p.bot : !p.isMe;
+              var x = p.isMe ? 67 : 30 + ((i * 37) % 80);
+              return { id: p.id, isMe: p.isMe, bot: bot, remote: !p.isMe && !bot, color: p.color, name: p.isMe ? 'Kamu' : p.name.replace(' (bot)', ''),
+                x: x, tx: x, ty: FLOOR_Y, y: FLOOR_Y, vy: 0, onGround: true, dead: false,
                 target: null, decideAt: 0, plan: null, wanderAt: 0, face: 1 };
             });
           G.me = G.avatars.find(function (a) { return a.isMe; }) || null;
@@ -360,6 +585,12 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           if (this.phase !== 'play') return;
           this.phase = 'reveal';
           G.keys.left = G.keys.right = G.keys.jump = false;
+          if (this.mode === 'room') {
+            // Kirim posisi terakhir; server menilai semua pemain lalu mengirim jawaban
+            if (G.me && !G.me.dead) this.sendLive({ t: 'pos', x: G.me.x, y: G.me.y, f: G.me.face });
+            if (this.me.lives > 0) { this.banner = 'Memeriksa…'; this.bannerTone = 'info'; }
+            return;
+          }
           var me = G.me, answer = '';
           if (me && !me.dead) {
             var idx = G.tiles.findIndex(function (t) { return me.x >= t.left - 4 && me.x <= t.right + 4; });
@@ -416,6 +647,12 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
         // Pemain jatuh ke celah saat soal berjalan: nyawa berkurang, kembali ke landasan
         playerFell: function () {
           var meP = this.players[0], self = this;
+          if (this.mode === 'room') {
+            // Server mengurangi nyawa dan mengumumkannya ke semua pemain (pesan "lives")
+            this.sendLive({ t: 'fell' });
+            G.me.x = 67; G.me.y = FLOOR_Y; G.me.vy = 0; G.me.onGround = true;
+            return;
+          }
           meP.lives--; this.me.lives = meP.lives; this.updateStandings();
           if (meP.lives <= 0) {
             G.me.dead = true; this.banner = 'Nyawa habis!'; this.bannerTone = 'bad';
@@ -430,7 +667,7 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
 
         finish: function () {
           this.updateStandings();
-          var self = this, meP = this.players[0], top = this.standings[0];
+          var self = this, meP = this.players.find(function (p) { return p.isMe; }) || this.players[0], top = this.standings[0];
           var winner = meP.floor >= this.tower;
           var others = this.standings.filter(function (p) { return !p.isMe && p.floor >= self.tower; }).map(function (p) { return p.name.replace(' (bot)', ''); });
           this.result = {
@@ -465,17 +702,22 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           if (this.phase === 'play') {
             var left = Math.max(0, (G.timerEnd - now) / 1000);
             this.timeLeft = Math.ceil(left);
-            if (!G.shuffled && left <= SHUFFLE_AT) this.shuffleLabels(now);
+            if (this.mode !== 'room' && !G.shuffled && left <= SHUFFLE_AT) this.shuffleLabels(now);
             if (left <= 0) this.endRound();
+            // Ruang bersama: kirim posisi sendiri paling sering 8 kali per detik
+            if (this.mode === 'room' && G.me && !G.me.dead && now - this.sentAt > 125) {
+              var msg = JSON.stringify({ t: 'pos', x: Math.round(G.me.x), y: Math.round(G.me.y), f: G.me.face });
+              if (msg !== this.lastSent) { this.sendLive(JSON.parse(msg)); this.lastSent = msg; this.sentAt = now; }
+            }
           }
           this.step(dt, now);
           this.draw(now);
         },
 
-        shuffleLabels: function (now) {
+        shuffleLabels: function (now, labels) {
           G.shuffled = true;
           var from = G.labels.slice();
-          G.labels = derange(G.labels);
+          G.labels = labels ? labels.slice() : derange(G.labels);
           G.labelAnim = { from: from, start: now, dur: reduceMotion ? 1 : 600 };
           this.banner = 'Kotak bertukar!'; this.bannerTone = 'info';
           var self = this;
@@ -494,6 +736,14 @@ export const TanggaYakubGame = ({ projectId, title }: { projectId: number; title
           var self = this, plats = this.platforms(), playing = this.phase === 'play';
           G.avatars.forEach(function (a) {
             if (a.dead) return;
+            if (a.remote) {
+              // Pemain lain (ruang bersama): bergerak halus menuju posisi terakhir dari server
+              var k = Math.min(1, dt * 12);
+              if (Math.abs(a.tx - a.x) > 1) a.face = a.tx > a.x ? 1 : -1;
+              a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k;
+              a.onGround = Math.abs(a.ty - FLOOR_Y) < 2;
+              return;
+            }
             var move = 0, wantJump = false;
             if (a.isMe) {
               if (playing) {
