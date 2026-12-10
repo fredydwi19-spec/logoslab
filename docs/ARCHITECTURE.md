@@ -44,7 +44,7 @@ src/routes/                # Satu file per bagian fitur
   word_search.ts           #   game Word Search
   crossword.ts             #   game Teka-Teki Silang
   materi.ts                #   progres baca & klaim pencapaian
-  dashboard.ts             #   data KPI & ringkasan pengguna
+  dashboard.ts             #   data KPI tim untuk Ketua (`/api/dashboard/kpi-summary`)
   chat.ts                  #   Diskusi Proyek
   quizDuels.ts             #   Quiz Duel
   journals.ts              #   Jurnal Refleksi
@@ -144,7 +144,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
   1. `POST /api/projects/:id/levels/:level/start` membuat sesi (`attemptId`, UUID) dan mengirim soal level itu (tanpa kunci). Level harus terbit dan terbuka (Level 1, atau level sebelumnya lulus dengan nilai ≥ `pass_percentage`); pengunjung tanpa login hanya Level 1.
   2. `POST /api/projects/:id/levels/:level/answer` (`attemptId` + `questionId`/`clueIndex` + `answer`) mengecek satu jawaban dan membalas benar/salah. Quiz & FTB: hanya **jawaban pertama** yang dicatat (menjawab ulang tidak mengubahnya); kunci dan penjelasan baru dikirim setelah menjawab. TTS: boleh mencoba lagi; jawaban dan penjelasan hanya dikirim jika benar.
   3. `POST /api/projects/:id/levels/:level/finish` (`attemptId`, Word Search menambah `foundWords`) menilai dari jawaban yang tercatat di sesi, lalu menutup sesi (tidak bisa dipakai lagi). Pemain login: skor disimpan ke `user_scores` (kolom `level`). Pengunjung: hasil dikirim dengan `needLogin: true` tanpa disimpan. Angka skor dari browser selalu diabaikan.
-  - **XP:** `finish` untuk pemain login menambah `users.total_xp` sebesar `max(0, skor - skor terbaik sebelumnya di level itu)`, dalam satu transaksi dengan penyimpanan `user_scores`. Balasan berisi `previousBest` dan `xpEarned`. Semua tampilan XP membaca `users.total_xp` (termasuk `getUserDashboardSummary`), bukan menjumlahkan `user_scores`.
+  - **XP:** `finish` untuk pemain login menambah `users.total_xp` sebesar `max(0, skor - skor terbaik sebelumnya di level itu)`, dalam satu transaksi dengan penyimpanan `user_scores`. Balasan berisi `previousBest` dan `xpEarned`. Semua tampilan XP membaca `users.total_xp`, bukan menjumlahkan `user_scores`.
   - Sesi hanya bisa dipakai pemiliknya (sesi pengunjung tidak bisa dipakai akun lain, dan sebaliknya).
   - **Pembersihan otomatis** (`cleanupStaleAttempts` di `levels.ts`, dijalankan dari `src/index.tsx` saat server menyala lalu setiap 1 jam): sesi yang belum selesai dan sesi pengunjung yang sudah selesai dihapus setelah 24 jam. Sesi pemain login yang sudah selesai tetap disimpan.
   - **Adventure:** `start` hanya mengirim scene awal (versi pemain dari `publicAdventureScene`: tanpa tujuan pilihan, tanpa kunci). Sesi menyimpan posisi pemain (`{ current, path }`). `answer` menerima `sceneKey` + `choiceIndex` (Cerita) atau `sceneKey` + `answer` (Tantangan); `sceneKey` wajib sama dengan posisi sekarang (selain itu 409, jadi pemain tidak bisa melompati scene), lalu server membalas scene berikutnya (dan untuk Tantangan: benar/salah, kunci, penjelasan). `finish` ditolak jika belum sampai scene Akhir; nilai = `ending_score` dari ending yang dicapai (nilai maksimal 100). Batas 500 langkah per sesi.
