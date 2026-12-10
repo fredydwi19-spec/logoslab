@@ -100,14 +100,22 @@ const app = new Elysia()
       };
     }
 
+    // Detail error hanya dicatat di log server; browser hanya menerima pesan umum
+    // agar isi kode, query, dan lokasi file tidak bocor (OWASP: mode produksi).
     console.error(`[Error] ${code}:`, error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    const stack = error instanceof Error ? error.stack : "";
+    if (code === 'VALIDATION' || code === 'PARSE') {
+      set.status = code === 'VALIDATION' ? 422 : 400;
+      return {
+        status: set.status,
+        error: "Data yang dikirim tidak lengkap atau tidak sesuai.",
+        code: code
+      };
+    }
+    set.status = 500;
     return {
       status: 500,
-      error: message,
-      stack: stack,
-      code: code
+      error: "Terjadi kesalahan di server. Silakan coba lagi.",
+      code: "INTERNAL_ERROR"
     };
   })
   .use(userRoutes)

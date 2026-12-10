@@ -123,6 +123,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 
 ## 08 Aturan Keamanan yang Sudah Diterapkan
 - **Login:** JWT di cookie `auth`, ditandatangani dengan `JWT_SECRET` dari `.env` (wajib; tidak ada nilai cadangan di kode). Isi sesi: `id`, `role`, `username`, `name`, `email`, `avatarUrl`.
+- **Pesan error:** browser hanya menerima pesan umum ("Terjadi kesalahan di server", atau "Data yang dikirim tidak lengkap atau tidak sesuai" untuk data yang salah bentuk, status 422/400). Detail error dan stack trace hanya dicatat di log server (`onError` di `src/index.tsx`). Route tidak boleh mengirim `err.message` ke browser.
 - **`/users`:** hanya Ketua Tim (login + role dicek di server). Hash password tidak pernah dikirim. `/users/count` publik, hanya berisi jumlah pengguna.
 - **Diskusi Proyek (`/api/projects/:id/chats`, `/api/chats/*`):** hanya Ketua serta Pembuat/Pakar yang ditugaskan di proyek. Ubah komentar menjadi catatan revisi hanya Pakar dan Ketua.
 - **Jurnal:** pengguna hanya bisa melihat dan menghapus jurnal miliknya sendiri.

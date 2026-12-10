@@ -525,7 +525,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
 
     } catch (err: any) {
       console.error("[bank-soal/import] Error:", err.message);
-      return new Response(JSON.stringify({ error: "Gagal memproses file Excel: " + err.message }), { status: 500 });
+      return new Response(JSON.stringify({ error: "Gagal memproses file. Pastikan formatnya sesuai template." }), { status: 500 });
     }
   })
 
@@ -674,6 +674,6 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
       }
     } catch (err: any) {
       console.error("[bank-soal/auto-generate] Error:", err.message);
-      return new Response(JSON.stringify({ error: "Gagal auto-generate: " + err.message }), { status: 500 });
+      return new Response(JSON.stringify({ error: "Gagal membuat soal otomatis. Silakan coba lagi." }), { status: 500 });
     }
   });

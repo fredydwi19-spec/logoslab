@@ -34,7 +34,7 @@ export const dashboardRoutes = new Elysia({ prefix: "/api/dashboard" })
     } catch (err: any) {
       console.error("[dashboard/kpi-summary] Error:", err.message);
       return new Response(
-        JSON.stringify({ error: "Gagal mengambil data KPI", detail: err.message }),
+        JSON.stringify({ error: "Gagal mengambil data KPI" }),
         { status: 500 }
       );
     }
@@ -56,7 +56,7 @@ export const dashboardRoutes = new Elysia({ prefix: "/api/dashboard" })
     } catch (err: any) {
       console.error("[dashboard/user-summary] Error:", err.message);
       return new Response(
-        JSON.stringify({ error: "Gagal mengambil data dashboard user", detail: err.message }),
+        JSON.stringify({ error: "Gagal mengambil data dashboard user" }),
         { status: 500 }
       );
     }
