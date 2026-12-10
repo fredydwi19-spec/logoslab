@@ -111,6 +111,16 @@ const app = new Elysia()
         code: code
       };
     }
+    // Route yang sudah mengatur status 4xx lalu melempar error (contoh: 401 di materi.ts)
+    // tetap memakai status itu, bukan 500.
+    const presetStatus = Number(set.status);
+    if (presetStatus === 401 || presetStatus === 403) {
+      return {
+        status: presetStatus,
+        error: presetStatus === 401 ? "Silakan login terlebih dahulu." : "Akses ditolak.",
+        code: presetStatus === 401 ? "UNAUTHORIZED" : "FORBIDDEN"
+      };
+    }
     set.status = 500;
     return {
       status: 500,
