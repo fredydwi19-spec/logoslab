@@ -3,6 +3,7 @@ import { db } from "../db/db";
 import { users, projects, userScores, materiReadProgress, achievements } from "../db/schema";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { buildCatalogInfo } from "./levels";
+import { currentStreak } from "../services/streakService";
 import { jwt } from "@elysiajs/jwt";
 
 export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
@@ -42,9 +43,9 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     const completedCount = completedGames + Number(completedMateri?.count ?? 0);
 
     // 3. totalXp & dailyStreak
-    const [userData] = await db.select({ totalXp: users.totalXp, currentStreak: users.currentStreak }).from(users).where(eq(users.id, userId));
+    const [userData] = await db.select({ totalXp: users.totalXp }).from(users).where(eq(users.id, userId));
     const totalXp = userData?.totalXp || 0;
-    const dailyStreak = userData?.currentStreak || 0;
+    const dailyStreak = await currentStreak(userId);
 
     // 4. resumeProject
     const [resumeData] = await db.select({

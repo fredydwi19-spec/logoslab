@@ -6,6 +6,7 @@ import { eq, and, max, isNull, lt, or, sql, inArray } from "drizzle-orm";
 import { publicQuizQuestion, publicFtbQuestion } from "../utils/level";
 import { publicAdventureScene, type AdventureScene } from "../utils/adventure";
 import { loadAdventureScenes } from "./adventure";
+import { recordActivity } from "../services/streakService";
 
 type Project = typeof projects.$inferSelect;
 
@@ -397,6 +398,7 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
         await tx.update(users).set({ totalXp: sql`COALESCE(${users.totalXp}, 0) + ${xpEarned}` }).where(eq(users.id, user.id));
       }
     });
+    await recordActivity(user.id);
     const nextLevel = before.levels.find(l => l.level === attempt.level + 1);
     return {
       ...result,

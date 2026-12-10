@@ -53,7 +53,7 @@ src/routes/                # Satu file per bagian fitur
   seo.ts                   #   robots.txt, sitemap.xml, dan /favicon.ico
   userDashboard.ts         #   data dashboard pengguna
   ai.ts                    #   Logos AI Assistant
-src/services/              # Logika bisnis yang dipakai bersama (dashboardService.ts)
+src/services/              # Logika bisnis yang dipakai bersama (dashboardService.ts, streakService.ts)
 src/utils/mailer.ts        # Pengirim email
 src/views/components/AdventureEditor.tsx, AdventurePreview.tsx  # Editor cerita (Pembuat) dan Preview cerita (Pakar, Ketua, Simulasi Pembuat)
 src/utils/adventure.ts     # Aturan cerita Adventure: bentuk scene, pemeriksa alur, scene versi pemain
@@ -153,6 +153,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 - `POST /api/crossword/:id/submit` dan `POST /api/word-search/:id/submit` tidak menyimpan skor (hanya membalas pesan). Satu-satunya jalan menyimpan skor game adalah endpoint `finish` di atas.
 - **Pemutar game publik (`/play/:id`, `PublicGamePlayer.tsx`):** memainkan Quiz, FTB, Word Search, dan TTS lewat sesi main di atas. TTS mengecek setiap kata yang sudah terisi penuh ke endpoint `answer`. Komponen Word Search/TTS mengirim event `game-level-finish` saat selesai (Word Search berisi `foundWords`); pemutar meneruskannya ke endpoint `finish`.
 - **Dashboard pemain (`GET /api/user/dashboard`):** kartu "Selesai" (`completedCount`) = jumlah game terbit yang semua levelnya sudah lulus (dihitung dengan `buildCatalogInfo`, aturan yang sama dengan label "Selesai" di katalog) + materi yang `is_completed`. Lencana pencapaian dihitung terpisah (`unlockedBadges`). "Total XP" dari `users.total_xp`.
+- **Hari beruntun (`src/services/streakService.ts`):** `recordActivity(userId)` dipanggil setelah `finish` level (pemain login), klaim selesai materi (`POST /api/materi/:id/claim-achievement`), dan simpan jurnal (`POST /api/journals/create`). Satu query UPDATE: `current_streak` tetap jika `last_active_at` hari ini (dan > 0), +1 jika kemarin, selain itu 1; lalu `last_active_at = NOW()`. Urutan kolom penting: `current_streak` diisi sebelum `last_active_at` agar CASE membaca tanggal lama. `currentStreak(userId)` untuk tampilan mengembalikan 0 jika aktivitas terakhir lebih lama dari kemarin. Tanggal dihitung di MySQL (`CURDATE()`), bukan di JavaScript.
 - **Katalog game pemain:** route `/dashboard/games` memakai `buildCatalogInfo` (`levels.ts`) untuk menghitung jumlah level terbit, jumlah soal, dan level yang sudah lulus untuk semua game sekaligus (beberapa query gabungan, bukan per game). Halaman hanya menerima kolom yang ditampilkan (id, judul, deskripsi, jenis, sampul, info katalog).
 - **Hitung mundur Quiz** berjalan di browser (`QUIZ_SECONDS` di `PublicGamePlayer.tsx`). Saat habis, browser mengirim jawaban kosong ke endpoint `answer`, sehingga server mencatatnya salah. Karena tidak ada bonus waktu, server tidak perlu mengukur waktu per soal.
 - **Quiz Duel:** `POST /api/duels/create` dan `POST /api/duels/:id/submit` hanya menerima `attemptId` dari sesi Quiz yang sudah selesai milik pemain itu. Skor diambil dari sesi, waktu dihitung dari mulai sampai selesai sesi. Duel memakai soal dari level sesi penantang.

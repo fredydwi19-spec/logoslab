@@ -3,6 +3,7 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
 import { projects, materiReadProgress, achievements } from "../db/schema";
 import { eq, and } from "drizzle-orm";
+import { recordActivity } from "../services/streakService";
 
 export const materiRoutes = new Elysia({ prefix: "/api/materi" })
   .use(
@@ -135,6 +136,7 @@ export const materiRoutes = new Elysia({ prefix: "/api/materi" })
     
     // Mark progress as completed
     await db.update(materiReadProgress).set({ isCompleted: true }).where(eq(materiReadProgress.id, progress.id));
+    await recordActivity(user.id);
 
     return { success: true, message: "Achievement berhasil diklaim!" };
   });

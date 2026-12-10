@@ -3,6 +3,7 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
 import { users, userJournals } from "../db/schema";
 import { eq, desc, and } from "drizzle-orm";
+import { recordActivity } from "../services/streakService";
 
 export const journalsRoutes = new Elysia({ prefix: "/api/journals" })
   .use(
@@ -44,6 +45,7 @@ export const journalsRoutes = new Elysia({ prefix: "/api/journals" })
     await db.update(users)
       .set({ totalXp: xp + 20 })
       .where(eq(users.id, user.id as number));
+    await recordActivity(user.id as number);
       
     return { success: true, xpEarned: 20 };
   })
