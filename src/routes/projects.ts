@@ -6,6 +6,7 @@ import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
 import { validateAdventure } from "../utils/adventure";
 import { loadAdventureScenes } from "./adventure";
+import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
 // Isi materi (lampiran, section, glosarium) hanya boleh dibaca tim proyek, atau siapa pun jika materi sudah terbit.
@@ -46,17 +47,13 @@ async function validateProjectInput(input: { title: unknown; type: unknown; game
   return null;
 }
 
-// Lampiran materi: file dikirim browser sebagai data URL (base64) dengan jenis yang sesuai, atau file di /public/uploads/.
-// Tautan sematan hanya https:// agar tautan berbahaya (misalnya javascript:) tidak bisa dijalankan di browser Pakar/Ketua/pemain.
-const MATERI_FILE_MIME: Record<string, string[]> = {
-  IMAGE: ["image/png", "image/jpeg", "image/webp", "image/gif"],
-  PDF: ["application/pdf"],
-  PPT: ["application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
-  VIDEO: ["video/mp4", "video/webm"],
-};
+// Lampiran materi: file diunggah lewat POST /api/projects/:id/materi-upload (disimpan di public/uploads/materi/<id>/),
+// lalu daftar lampiran disimpan lewat POST /api/projects/:id/materi-content. Tautan sematan hanya https://
+// agar tautan berbahaya (misalnya javascript:) tidak bisa dijalankan di browser Pakar/Ketua/pemain.
 const MAX_MATERI_CONTENTS = 50;
+const MATERI_EDITABLE = ["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"];
 
-function materiContentError(item: any, index: number): string | null {
+async function materiContentError(projectId: number, item: any, index: number): Promise<string | null> {
   const label = `Konten ke-${index + 1}`;
   const contentType = String(item?.contentType ?? "");
   const fileUrl = String(item?.fileUrl ?? "");
@@ -66,12 +63,8 @@ function materiContentError(item: any, index: number): string | null {
     } catch {}
     return `${label}: tautan sematan harus diawali https://`;
   }
-  const allowed = MATERI_FILE_MIME[contentType];
-  if (!allowed) return `${label}: jenis konten tidak dikenal.`;
-  if (/^\/public\/uploads\/[\w\-./]+$/.test(fileUrl) && !fileUrl.includes("..")) return null;
-  const mime = fileUrl.match(/^data:([\w.+\-\/]+);base64,/)?.[1];
-  if (mime && allowed.includes(mime)) return null;
-  return `${label}: jenis file tidak diizinkan untuk ${contentType}.`;
+  if (await isValidMateriFileUrl(projectId, fileUrl, contentType)) return null;
+  return `${label}: file tidak ditemukan atau jenisnya tidak sesuai. Unggah ulang file tersebut.`;
 }
 
 // Teks notifikasi penugasan sesuai jenis proyek
@@ -699,6 +692,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       await tx.delete(materialGlossary).where(eq(materialGlossary.projectId, projectId));
       await tx.delete(projects).where(eq(projects.id, projectId));
     });
+    await removeMateriFolder(projectId);
     return { success: true, message: "Proyek berhasil dihapus" };
   })
   // Tarik dari publikasi (Ketua Tim): konten hilang dari pemain dan kembali menjadi DRAFT,
@@ -797,7 +791,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
-    if (!["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"].includes(project.status)) {
+    if (!MATERI_EDITABLE.includes(project.status)) {
        return new Response(JSON.stringify({ error: "Cannot edit content outside draft/revision phases" }), { status: 400 });
     }
 
@@ -806,7 +800,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       return new Response(JSON.stringify({ error: `Maksimal ${MAX_MATERI_CONTENTS} konten per materi.` }), { status: 400 });
     }
     for (const [index, item] of contents.entries()) {
-      const error = materiContentError(item, index);
+      const error = await materiContentError(projectId, item, index);
       if (error) return new Response(JSON.stringify({ error }), { status: 400 });
     }
 
@@ -824,9 +818,25 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       }));
       await db.insert(materiContents).values(dataToInsert);
     }
-    
+    // File yang sudah dikeluarkan dari daftar (atau unggahan yang tidak jadi dipakai) dihapus dari folder
+    await removeUnusedMateriFiles(projectId, contents.map((c: any) => String(c.fileUrl ?? "")));
+
     return { success: true, message: "Konten materi berhasil disimpan" };
   })
+  // Unggah satu file lampiran materi (Pembuat Materi pemilik proyek, saat Draf/Revisi).
+  // Jenis, ukuran, dan isi awal file diperiksa di src/utils/materiUpload.ts.
+  .post("/:id/materi-upload", async ({ params: { id }, body, user }) => {
+    const projectId = Number(id);
+    const [project] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+    if (!project || project.type !== "MATERI") return new Response(JSON.stringify({ error: "Proyek materi tidak ditemukan" }), { status: 404 });
+    if (project.idPembuat !== user.id) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+    if (!MATERI_EDITABLE.includes(project.status)) {
+      return new Response(JSON.stringify({ error: "Lampiran hanya bisa diunggah saat Draf atau Revisi." }), { status: 400 });
+    }
+    const result = await saveMateriFile(projectId, body.file, allowedFileTypes(project.materiType));
+    if ("error" in result) return new Response(JSON.stringify(result), { status: 400 });
+    return { success: true, data: result };
+  }, { body: t.Object({ file: t.File() }) })
   .get("/:id/materi-content", async ({ params: { id }, user }) => {
     const projectId = Number(id);
     const denied = await materiReadDenied(projectId, user);

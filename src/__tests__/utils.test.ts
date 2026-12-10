@@ -6,6 +6,7 @@ import {
   publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
+import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
 describe("escapeHtml", () => {
@@ -171,5 +172,42 @@ describe("Batas percobaan login", () => {
     process.env.TRUST_PROXY = "true";
     expect(clientIp(req, "127.0.0.1")).toBe("9.9.9.9");
     if (before === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = before;
+  });
+});
+
+describe("Unggah lampiran materi (file yang ditolak tidak pernah ditulis ke disk)", () => {
+  const file = (name: string, head: number[] | string, size = 64) => {
+    const bytes = new Uint8Array(size);
+    bytes.set(typeof head === "string" ? [...head].map(c => c.charCodeAt(0)) : head);
+    return new File([bytes], name);
+  };
+
+  it("materi VIDEO hanya menerima video, materi lain hanya dokumen dan gambar", () => {
+    expect(allowedFileTypes("VIDEO")).toEqual(["VIDEO"]);
+    expect(allowedFileTypes("TEKS")).toEqual(["IMAGE", "PDF", "PPT"]);
+  });
+
+  it("menolak ekstensi berbahaya dan jenis yang tidak sesuai materi", async () => {
+    for (const name of ["a.html", "a.js", "a.svg", "a.exe", "tanpa-ekstensi"]) {
+      expect("error" in await saveMateriFile(0, file(name, "x"), ["IMAGE", "PDF", "PPT"])).toBe(true);
+    }
+    expect("error" in await saveMateriFile(0, file("v.mp4", [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]), ["IMAGE", "PDF", "PPT"])).toBe(true);
+  });
+
+  it("menolak file yang isinya tidak sesuai ekstensi, file kosong, dan file terlalu besar", async () => {
+    const fake = await saveMateriFile(0, file("palsu.pdf", "<html><script>"), ["PDF"]);
+    expect("error" in fake && fake.error).toContain("isi file tidak sesuai");
+    expect("error" in await saveMateriFile(0, new File([], "kosong.pdf"), ["PDF"])).toBe(true);
+    const big = await saveMateriFile(0, file("besar.png", [0x89, 0x50, 0x4e, 0x47], 5 * 1024 * 1024 + 1), ["IMAGE"]);
+    expect("error" in big && big.error).toContain("melebihi batas 5 MB");
+  });
+
+  it("alamat lampiran harus milik proyek yang sama dan berbentuk nama acak dari server", async () => {
+    expect(await isValidMateriFileUrl(5, "data:application/pdf;base64,JVBERi0=", "PDF")).toBe(false);
+    expect(await isValidMateriFileUrl(5, "javascript:alert(1)", "PDF")).toBe(false);
+    expect(await isValidMateriFileUrl(5, "/public/uploads/materi/5/../../avatars/x.pdf", "PDF")).toBe(false);
+    expect(await isValidMateriFileUrl(5, "/public/uploads/materi/6/0b6c9c52-1f7a-4d0b-9a35-5b8c3a1d2e4f.pdf", "PDF")).toBe(false);
+    // Bentuk benar tetapi file tidak ada di disk
+    expect(await isValidMateriFileUrl(5, "/public/uploads/materi/5/0b6c9c52-1f7a-4d0b-9a35-5b8c3a1d2e4f.pdf", "PDF")).toBe(false);
   });
 });

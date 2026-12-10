@@ -31,6 +31,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
           searchActive: '',
           searchPublished: '',
           uploading: false,
+          uploadStatus: '',
 
           filterKey: '',
           filterValue: '',
@@ -156,31 +157,30 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
             const files = e.target.files;
             if (!files.length) return;
             
+            // Setiap file diunggah ke server (disimpan di public/uploads/materi/), lalu daftar lampiran disimpan
             this.uploading = true;
+            const failed = [];
+            let added = 0;
             for (let i = 0; i < files.length; i++) {
               const file = files[i];
-              const reader = new FileReader();
-              await new Promise((resolve) => {
-                reader.onload = (evt) => {
-                  let contentType = 'IMAGE';
-                  if (file.type.includes('pdf')) contentType = 'PDF';
-                  else if (file.type.includes('powerpoint') || file.type.includes('presentation')) contentType = 'PPT';
-                  else if (file.type.includes('video')) contentType = 'VIDEO';
-                  
-                  this.materiContents.push({
-                    contentType: contentType,
-                    fileUrl: evt.target.result,
-                    fileName: file.name,
-                    fileSize: file.size
-                  });
-                  resolve();
-                };
-                reader.readAsDataURL(file);
-              });
+              this.uploadStatus = 'Mengunggah ' + (i + 1) + ' dari ' + files.length + ': ' + file.name;
+              try {
+                const form = new FormData();
+                form.append('file', file);
+                const res = await fetch('/api/projects/' + this.activeProject.id + '/materi-upload', { method: 'POST', body: form });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) { failed.push(json.error || ('"' + file.name + '": gagal diunggah.')); continue; }
+                this.materiContents.push(json.data);
+                added++;
+              } catch (err) {
+                failed.push('"' + file.name + '": koneksi terputus saat mengunggah.');
+              }
             }
             this.uploading = false;
+            this.uploadStatus = '';
             e.target.value = '';
-            this.saveContents();
+            if (added > 0) await this.saveContents();
+            if (failed.length > 0) alert('Sebagian file tidak diunggah:\\n- ' + failed.join('\\n- '));
           },
 
           addEmbedUrl() {
@@ -569,14 +569,14 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
           <div x-show="activeProject?.materiType !== 'MANUAL'">
             <div class="p-8 bg-slate-50" x-show="!isReadOnly()">
             <div class="bg-white border-2 border-dashed border-indigo-200 rounded-2xl p-8 text-center transition-all hover:border-indigo-400 hover:bg-indigo-50/50 group relative">
-              <input type="file" multiple @change="handleFileUpload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" :accept="activeProject?.materiType === 'TEKS' ? '.pdf,.ppt,.pptx,.png,.jpg,.jpeg' : '.mp4,.webm'">
+              <input type="file" multiple @change="handleFileUpload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" :accept="activeProject?.materiType === 'VIDEO' ? '.mp4,.webm' : '.pdf,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif'">
               <div class="space-y-4">
                 <div class="w-16 h-16 bg-indigo-100 text-indigo-500 rounded-full flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
                   <span class="text-3xl text-primary">↑</span>
                 </div>
                 <h4 class="text-lg font-black text-primary">Pilih file atau tarik ke sini</h4>
-                <p class="text-sm font-semibold text-slate-400 uppercase tracking-widest" x-text="activeProject?.materiType === 'TEKS' ? 'Mendukung: PDF, PPT, PNG, JPG (Maks 10MB)' : 'Mendukung: MP4, WebM (Maks 50MB)'"></p>
-                <div x-show="uploading" class="mt-4 text-accent font-bold animate-pulse">Sedang mengunggah...</div>
+                <p class="text-sm font-semibold text-slate-400 uppercase tracking-widest" x-text="activeProject?.materiType === 'VIDEO' ? 'Mendukung: MP4, WebM (maks. 100 MB per file)' : 'Mendukung: PDF (maks. 20 MB), PPT/PPTX (maks. 30 MB), PNG/JPG/WebP/GIF (maks. 5 MB)'"></p>
+                <div x-show="uploading" class="mt-4 text-accent font-bold animate-pulse" x-text="uploadStatus || 'Sedang mengunggah...'"></div>
               </div>
             </div>
             

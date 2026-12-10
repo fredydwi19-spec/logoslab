@@ -24,7 +24,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 |-------|----------------|-----------------|
 | Ketua Tim (`KETUA_TIM`) | koordinator tim konten | membuat proyek dan menugaskan pembuat & pakar; mengubah info proyek selama masih DRAFT; review akhir; publish dan tarik dari publikasi (tombol "Tarik", alasan wajib, proyek kembali menjadi Draf untuk diperbaiki); mengelola Bank Soal; melihat dashboard KPI tim |
 | Pembuat Game (`PEMBUAT_GAME`) | mahasiswa/kontributor | mengisi soal dan isi game pada proyek miliknya selama DRAFT atau REVISI; mengirim proyek untuk direview; mengelola Bank Soal |
-| Pembuat Materi (`PEMBUAT_MATERI`) | mahasiswa/kontributor/guru | menyusun materi (section teks, glosarium, lampiran PDF/PPT/gambar/video) pada proyek miliknya; mengirim untuk direview |
+| Pembuat Materi (`PEMBUAT_MATERI`) | mahasiswa/kontributor/guru | menyusun materi (section teks, glosarium, lampiran PDF maks. 20 MB, PPT maks. 30 MB, gambar maks. 5 MB, video MP4/WebM maks. 100 MB; file disimpan di server, bukan di database) pada proyek miliknya; mengirim untuk direview |
 | Pakar (`PAKAR`) | dosen/ahli teologi | meninjau proyek yang ditugaskan kepadanya; menyetujui (ACCEPT) atau meminta revisi beserta feedback |
 | Pengguna (`USER`) | siswa/anak muda yang mendaftar | memilih minat, bermain game, membaca materi, mengikuti duel kuis, menulis jurnal refleksi, melihat progres dan pencapaian |
 | Pengunjung umum | tanpa login | melihat landing page; membuka game dan materi yang sudah terbit (hasil tidak tersimpan) |
