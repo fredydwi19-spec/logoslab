@@ -95,7 +95,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
 - `.env.example` berisi nama variabel tanpa nilai rahasia. Variabel yang dipakai kode:
   - Database: `DATABASE_URL`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
   - Login: `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
-  - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
+  - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (opsional: alamat pengirim; kosong = `SMTP_USER`, karena Gmail/SMTP menolak atau menandai spam email dari alamat yang bukan miliknya). Tautan verifikasi di email memakai `SITE_URL` (kosong = `http://localhost:PORT`).
   - AI: `GEMINI_API_KEY`, `HF_TOKEN`
   - Situs: `PORT` (bawaan 8000), `TRUST_PROXY` (`true` hanya jika server berada di belakang Nginx/proxy), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk; jika diawali `https://`, cookie login otomatis diberi tanda `Secure` dan header HSTS ikut dikirim)
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.

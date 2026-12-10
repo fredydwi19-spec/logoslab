@@ -11,10 +11,14 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendVerificationEmail = async (to: string, token: string) => {
-  const verificationUrl = `http://localhost:${Number(process.env.PORT) || 8000}/api/auth/verify?token=${token}`;
+  // Alamat website dari SITE_URL (contoh https://logoslab.com); kosong = server lokal
+  const siteUrl = (process.env.SITE_URL ?? "").trim().replace(/\/+$/, "") || `http://localhost:${Number(process.env.PORT) || 8000}`;
+  const verificationUrl = `${siteUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
 
   const mailOptions = {
-    from: '"Logos LAB" <no-reply@logoslab.com>',
+    // Pengirim harus alamat yang boleh dipakai akun SMTP; kalau tidak, email ditolak atau masuk spam.
+    // Pakai MAIL_FROM jika sudah punya alamat di domain sendiri, selain itu alamat akun SMTP.
+    from: `"Logos LAB" <${process.env.MAIL_FROM || process.env.SMTP_USER}>`,
     to,
     subject: 'Verifikasi Akun Logos LAB Anda',
     html: `
