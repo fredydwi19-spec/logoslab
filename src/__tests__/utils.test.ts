@@ -4,6 +4,7 @@ import { escapeHtml } from "../utils/html";
 import {
   toLevel, firstEditableLevel, isProjectTeam, findMissingLevel,
   publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid, shuffled,
+  randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
@@ -223,5 +224,33 @@ describe("Acak urutan soal", () => {
     const urutanBerbeda = Array.from({ length: 20 }, () => shuffled(soal).map(q => q.id).join(",")).filter(u => u !== salinan.join(","));
     expect(urutanBerbeda.length).toBeGreaterThan(0);
     expect(shuffled([])).toEqual([]);
+  });
+});
+
+describe("Acak urutan pilihan jawaban Quiz", () => {
+  const soal = { id: 7, optionA: "Betlehem", optionB: "Nazaret", optionC: "Yerusalem", optionD: "Kapernaum", correctAnswer: "B" };
+
+  it("urutan acak selalu berisi A, B, C, D tepat sekali", () => {
+    for (let i = 0; i < 50; i++) expect([...randomOptionOrder()].sort().join("")).toBe("ABCD");
+  });
+
+  it("pilihan disusun ulang dan huruf diterjemahkan bolak-balik dengan benar", () => {
+    const order = "CADB"; // A tampil = C asli, B tampil = A asli, C tampil = D asli, D tampil = B asli
+    const tampil = arrangeOptions(soal, order);
+    expect([tampil.optionA, tampil.optionB, tampil.optionC, tampil.optionD]).toEqual(["Yerusalem", "Betlehem", "Kapernaum", "Nazaret"]);
+    expect(soal.optionA).toBe("Betlehem"); // soal asli tidak berubah
+    // Jawaban benar (Nazaret, B asli) tampil sebagai D
+    expect(toShownLetter("B", order)).toBe("D");
+    expect(toOriginalLetter("D", order)).toBe("B");
+    expect(tampil[`option${toShownLetter(soal.correctAnswer, order)}` as "optionD"]).toBe("Nazaret");
+  });
+
+  it("urutan rusak atau tidak ada: huruf dan pilihan dibiarkan apa adanya", () => {
+    for (const rusak of [undefined, "", "AABC", "ABCDE", 123]) {
+      expect(arrangeOptions(soal, rusak)).toEqual(soal);
+      expect(toOriginalLetter("C", rusak)).toBe("C");
+      expect(toShownLetter("C", rusak)).toBe("C");
+    }
+    expect(toOriginalLetter("X", "CADB")).toBe("X");
   });
 });

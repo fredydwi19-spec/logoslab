@@ -3,7 +3,7 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
 import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, userScores, levelAttempts, users } from "../db/schema";
 import { eq, and, max, isNull, lt, or, sql, inArray } from "drizzle-orm";
-import { publicQuizQuestion, publicFtbQuestion, shuffled } from "../utils/level";
+import { publicQuizQuestion, publicFtbQuestion, shuffled, randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter } from "../utils/level";
 import { publicAdventureScene, type AdventureScene } from "../utils/adventure";
 import { loadAdventureScenes } from "./adventure";
 import { recordActivity } from "../services/streakService";
@@ -237,18 +237,25 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
       set.status = 400;
       return { error: "Cerita level ini belum punya scene awal." };
     }
-    const initialState: AdventureState | Record<string, never> = startScene ? { current: startScene.sceneKey, path: [startScene.sceneKey] } : {};
-
-    const attemptId = crypto.randomUUID();
-    await db.insert(levelAttempts).values({ id: attemptId, userId: user?.id ?? null, projectId: project.id, level: levelNumber, answers: JSON.stringify(initialState) });
+    // Quiz: urutan pilihan A–D tiap soal juga diacak dan disimpan di sesi (optionOrder) agar jawaban bisa diterjemahkan kembali saat dinilai
+    const optionOrder: Record<string, string> = {};
+    const initialState: AdventureState | { optionOrder: Record<string, string> } | Record<string, never> =
+      startScene ? { current: startScene.sceneKey, path: [startScene.sceneKey] } : project.gameType === "QUIZ" ? { optionOrder } : {};
 
     // Urutan soal diacak setiap kali level dimulai. Jawaban tetap dinilai per ID soal, jadi urutan tidak memengaruhi skor.
     let questions: unknown[] = [];
     if (project.gameType === "QUIZ" && "questions" in content) {
-      questions = shuffled(content.questions as (typeof questionBank.$inferSelect)[]).map(publicQuizQuestion);
+      questions = shuffled(content.questions as (typeof questionBank.$inferSelect)[]).map(q => {
+        optionOrder[q.id] = randomOptionOrder();
+        return publicQuizQuestion(arrangeOptions(q, optionOrder[q.id]));
+      });
     } else if (project.gameType === "FILL_THE_BLANK" && "questions" in content) {
       questions = shuffled(content.questions as (typeof gameFillTheBlank.$inferSelect)[]).map(publicFtbQuestion);
     }
+
+    const attemptId = crypto.randomUUID();
+    await db.insert(levelAttempts).values({ id: attemptId, userId: user?.id ?? null, projectId: project.id, level: levelNumber, answers: JSON.stringify(initialState) });
+
     return { success: true, attemptId, level: levelNumber, maxScore: content.maxScore, questions, scene: startScene ? publicAdventureScene(startScene) : null };
   })
   // Cek satu jawaban. Quiz & FTB: hanya jawaban pertama yang dicatat. TTS: boleh mencoba lagi sampai benar.
@@ -270,12 +277,14 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
         set.status = 404;
         return { error: "Soal tidak ditemukan di level ini." };
       }
+      // Pemain melihat pilihan yang sudah diacak: huruf yang dikirim diterjemahkan ke huruf asli sebelum disimpan dan dinilai
+      const order = (answers.optionOrder as Record<string, string> | undefined)?.[question.id];
       if (!(question.id in answers)) {
-        answers[question.id] = normalize(data.answer);
+        answers[question.id] = toOriginalLetter(normalize(data.answer), order);
         await saveAnswers();
       }
       const isCorrect = answers[question.id] === question.correctAnswer;
-      return { success: true, isCorrect, scoreEarned: isCorrect ? question.score : 0, correctAnswer: question.correctAnswer, explanation: question.explanation };
+      return { success: true, isCorrect, scoreEarned: isCorrect ? question.score : 0, correctAnswer: toShownLetter(question.correctAnswer, order), explanation: question.explanation };
     }
 
     if (project.gameType === "FILL_THE_BLANK" && "questions" in content) {

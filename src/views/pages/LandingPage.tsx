@@ -104,13 +104,19 @@ const renderHeroDemo = (demo: HeroDemo) => `
                       const startRes = await fetch(base + 'start', { method: 'POST' });
                       const session = await startRes.json();
                       if (!startRes.ok) throw new Error(session.error);
+                      // Di sesi main urutan pilihan diacak: cocokkan huruf lewat teks pilihan
+                      const letters = ['A', 'B', 'C', 'D'];
+                      const sessionQuestion = (session.questions || []).find(q => q.id === this.game.question.id) || this.game.question;
+                      const sessionLetter = letters.find(l => sessionQuestion['option' + l] === this.game.question['option' + opt]) || opt;
                       const answerRes = await fetch(base + 'answer', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ attemptId: session.attemptId, questionId: this.game.question.id, answer: opt })
+                        body: JSON.stringify({ attemptId: session.attemptId, questionId: this.game.question.id, answer: sessionLetter })
                       });
                       const answer = await answerRes.json();
                       if (!answerRes.ok) throw new Error(answer.error);
+                      const correctText = sessionQuestion['option' + answer.correctAnswer];
+                      answer.correctAnswer = letters.find(l => this.game.question['option' + l] === correctText) || answer.correctAnswer;
                       this.result = answer;
                     } catch (e) {
                       this.selected = null;

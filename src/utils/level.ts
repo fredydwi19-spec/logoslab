@@ -106,3 +106,39 @@ export function shuffled<T>(items: readonly T[]): T[] {
   }
   return result;
 }
+
+// --- Acak urutan pilihan jawaban Quiz ---
+// optionOrder berisi 4 huruf asli dalam urutan tampil, misalnya "CADB": pilihan A yang dilihat pemain = pilihan C asli.
+export const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+type OptionLetter = (typeof OPTION_LETTERS)[number];
+type QuizOptions = { optionA: string; optionB: string; optionC: string; optionD: string };
+
+export function randomOptionOrder(): string {
+  return shuffled(OPTION_LETTERS).join("");
+}
+
+function isOptionOrder(order: unknown): order is string {
+  return typeof order === "string" && order.length === 4 && [...order].sort().join("") === "ABCD";
+}
+
+// Soal dengan pilihan yang sudah disusun ulang sesuai urutan tampil
+export function arrangeOptions<T extends QuizOptions>(question: T, order: unknown): T {
+  if (!isOptionOrder(order)) return question;
+  const arranged = { ...question };
+  OPTION_LETTERS.forEach((shown, i) => { arranged[`option${shown}`] = question[`option${order[i] as OptionLetter}`]; });
+  return arranged;
+}
+
+// Huruf yang dipilih pemain (urutan tampil) -> huruf asli di database
+export function toOriginalLetter(shownLetter: string, order: unknown): string {
+  if (!isOptionOrder(order)) return shownLetter;
+  const index = OPTION_LETTERS.indexOf(shownLetter as OptionLetter);
+  return index === -1 ? shownLetter : order[index]!;
+}
+
+// Huruf asli di database -> huruf yang dilihat pemain
+export function toShownLetter(originalLetter: string, order: unknown): string {
+  if (!isOptionOrder(order)) return originalLetter;
+  const index = order.indexOf(originalLetter);
+  return index === -1 ? originalLetter : OPTION_LETTERS[index]!;
+}
