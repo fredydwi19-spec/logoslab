@@ -21,23 +21,39 @@ export const PublicGamePlayer = () => {
                         </div>
                      </div>
                      <div class="flex items-center gap-4 md:gap-6">
-                        <div x-show="streak >= 2" x-transition class="flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs font-black" :title="streak + ' jawaban benar beruntun'">
-                           <i class="bi bi-fire"></i><span x-text="streak"></span>
-                        </div>
+                        <!-- Penanda streak: muncul mulai 2 benar beruntun, berdenyut tiap bertambah, menyala Highlight mulai 5 -->
+                        <template x-for="n in (streak >= 2 ? [streak] : [])" :key="n">
+                           <div class="flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs md:text-sm font-black anim-bump" :class="streak >= 5 ? 'ring-2 ring-highlight shadow-[0_0_14px_rgba(255,193,7,0.7)]' : ''" :title="streak + ' jawaban benar beruntun'">
+                              <i class="bi bi-fire" :class="streak >= 5 ? 'text-highlight' : ''"></i><span x-text="streak"></span>
+                           </div>
+                        </template>
                         <!-- Skor selalu terlihat (juga di HP); "+poin" melayang saat jawaban benar -->
                         <div class="text-right relative">
                            <p class="text-[9px] font-medium uppercase opacity-60"><span class="hidden sm:inline">Skor Saat Ini</span><span class="sm:hidden">Skor</span></p>
                            <div class="text-base md:text-lg font-bold text-highlight tabular-nums" :class="pointsPop ? 'anim-pop' : ''" x-text="currentScore"></div>
                            <span x-show="pointsPop" class="absolute right-full mr-2 bottom-0 text-sm md:text-base font-black text-highlight whitespace-nowrap anim-float pointer-events-none" x-text="pointsPop"></span>
                         </div>
-                        <button @click="quitGame()" class="bg-white/10 hover:bg-red-500 text-white p-2 md:p-3 rounded-full transition-all">
-                           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                        </button>
+                        <div class="flex items-center gap-1 md:gap-2">
+                           <button @click="toggleSound()" class="bg-white/10 hover:bg-white/20 text-white h-9 w-9 md:h-12 md:w-12 rounded-full transition-all flex items-center justify-center" :title="soundOn ? 'Matikan suara' : 'Nyalakan suara'" :aria-label="soundOn ? 'Matikan suara' : 'Nyalakan suara'">
+                              <i class="bi text-base md:text-lg" :class="soundOn ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'"></i>
+                           </button>
+                           <button @click="quitGame()" class="bg-white/10 hover:bg-red-500 text-white h-9 w-9 md:h-12 md:w-12 rounded-full transition-all flex items-center justify-center" aria-label="Keluar dari permainan">
+                              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                           </button>
+                        </div>
                      </div>
                   </div>
 
-                  <!-- Progres per soal: hijau benar, merah salah, kuning soal sekarang -->
-                  <div class="flex gap-1 w-full bg-white px-4 md:px-10 py-2 border-b border-slate-100">
+                  <!-- HP: satu bilah kemajuan + "5/30" + jumlah benar (30 titik terlalu kecil di layar sempit) -->
+                  <div class="sm:hidden flex items-center gap-3 w-full bg-white px-4 py-2 border-b border-slate-100">
+                     <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-highlight rounded-full transition-all duration-500" :style="'width: ' + (questions.length ? ((correctCount + wrongCount) / questions.length * 100) : 0) + '%'"></div>
+                     </div>
+                     <span class="text-xs font-black text-primary tabular-nums" x-text="(currentIndex + 1) + '/' + questions.length"></span>
+                     <span class="text-xs font-black text-green-600 tabular-nums flex items-center gap-1" title="Jawaban benar"><i class="bi bi-check-circle-fill"></i><span x-text="correctCount"></span></span>
+                  </div>
+                  <!-- Tablet/desktop: progres per soal: hijau benar, merah salah, kuning soal sekarang -->
+                  <div class="hidden sm:flex gap-1 w-full bg-white px-4 md:px-10 py-2 border-b border-slate-100">
                      <template x-for="(q, qi) in questions" :key="qi">
                         <div class="h-2 flex-1 rounded-full transition-colors duration-300"
                              :class="answerLog[qi] === true ? 'bg-green-500' : (answerLog[qi] === false ? 'bg-red-500' : (qi === currentIndex ? 'bg-highlight' : 'bg-slate-200'))"></div>
@@ -51,7 +67,7 @@ export const PublicGamePlayer = () => {
                      <span class="text-xs font-black tabular-nums w-10 text-right" :class="timeLeft <= 5 ? 'text-red-600 anim-pulse' : 'text-primary'" x-text="timeLeft + 's'"></span>
                   </div>
                   <!-- Pop-up combo -->
-                  <div x-show="comboText" x-transition.opacity class="absolute left-1/2 -translate-x-1/2 top-28 md:top-32 z-30 bg-accent text-white px-5 py-2 rounded-full font-black uppercase tracking-widest text-sm shadow-xl anim-pop pointer-events-none">
+                  <div x-show="comboText" x-transition.opacity class="absolute left-1/2 -translate-x-1/2 top-28 md:top-32 z-30 bg-accent text-white px-5 py-2 rounded-full font-black uppercase tracking-widest text-xs md:text-sm whitespace-nowrap shadow-xl anim-pop pointer-events-none">
                      <i class="bi bi-fire"></i> <span x-text="comboText"></span>
                   </div>
                   
@@ -70,11 +86,12 @@ export const PublicGamePlayer = () => {
                                   <button @click="selectAnswer(opt)" 
                                      :class="{
                                         'border-highlight bg-yellow-50 scale-105': selectedAnswer === opt && !showFeedback,
-                                        'border-green-500 bg-green-50 shadow-green-100 anim-pop': showFeedback && opt === quizFeedback?.correctAnswer,
+                                        'border-green-500 bg-green-50 shadow-green-100 anim-correct': showFeedback && opt === quizFeedback?.correctAnswer,
                                         'border-red-500 bg-red-50 shadow-red-100 anim-shake': showFeedback && selectedAnswer === opt && opt !== quizFeedback?.correctAnswer,
-                                        'border-slate-100 bg-white hover:border-primary hover:shadow-xl hover:-translate-y-1': !showFeedback && selectedAnswer !== opt
+                                        'border-slate-100 bg-white hover:border-primary hover:shadow-xl hover:-translate-y-1': !showFeedback && selectedAnswer !== opt,
+                                        'opacity-50': showFeedback && opt !== quizFeedback?.correctAnswer && selectedAnswer !== opt
                                      }"
-                                     class="border-4 p-3 md:p-5 rounded-xl md:rounded-2xl text-left flex items-center gap-3 transition-all group disabled:cursor-default"
+                                     class="border-4 p-3 md:p-5 rounded-xl md:rounded-2xl text-left flex items-center gap-3 transition-all group active:scale-95 disabled:cursor-default"
                                      :disabled="showFeedback">
                                      <span class="h-8 w-8 md:h-10 md:w-10 rounded-lg md:rounded-xl flex-shrink-0 flex items-center justify-center font-bold text-sm transition-colors" 
                                            :class="showFeedback && opt === quizFeedback?.correctAnswer ? 'bg-green-500 text-white' : 'bg-slate-100 group-hover:bg-highlight group-hover:text-primary text-slate-400'">
@@ -105,7 +122,7 @@ export const PublicGamePlayer = () => {
                            <div class="flex items-center gap-3 mb-2 md:mb-3">
                               <i class="bi text-base md:text-lg" :class="isCorrect ? 'bi-check-circle-fill text-green-600' : (timedOut ? 'bi-alarm-fill text-red-600' : 'bi-lightbulb-fill text-red-600')"></i>
                               <h4 class="font-black uppercase tracking-widest text-xs md:text-sm" :class="isCorrect ? 'text-green-800' : 'text-red-800'">
-                                 <span x-text="isCorrect ? (streak >= 2 ? 'Tepat! ' + streak + ' benar beruntun' : 'Jawaban Kamu Tepat!') : (timedOut ? 'Waktu Habis! Ini Penjelasannya:' : 'Belum Tepat, Ini Penjelasannya:')"></span>
+                                 <span x-text="isCorrect ? (streak >= 2 ? 'Tepat! ' + streak + ' benar beruntun' : 'Jawaban Kamu Tepat!') : (lostStreak >= 3 ? 'Streak ' + lostStreak + ' terputus. ' : '') + (timedOut ? 'Waktu Habis! Ini Penjelasannya:' : 'Belum Tepat, Ini Penjelasannya:')"></span>
                               </h4>
                            </div>
                            
@@ -140,7 +157,12 @@ export const PublicGamePlayer = () => {
                   <div x-show="showFeedback" x-transition.opacity class="md:hidden bg-white border-t-2 px-4 py-3 flex items-center gap-3 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]" :class="isCorrect ? 'border-green-200' : 'border-red-200'">
                      <div class="flex items-center gap-2 min-w-0 flex-1">
                         <i class="bi text-xl" :class="isCorrect ? 'bi-check-circle-fill text-green-600' : (timedOut ? 'bi-alarm-fill text-red-600' : 'bi-x-circle-fill text-red-600')"></i>
-                        <span class="text-sm font-black truncate" :class="isCorrect ? 'text-green-700' : 'text-red-700'" x-text="isCorrect ? 'Tepat!' : (timedOut ? 'Waktu habis' : 'Belum tepat')"></span>
+                        <div class="min-w-0 leading-tight">
+                           <div class="text-sm font-black truncate" :class="isCorrect ? 'text-green-700' : 'text-red-700'" x-text="isCorrect ? 'Tepat!' : (timedOut ? 'Waktu habis' : 'Belum tepat')"></div>
+                           <div x-show="(isCorrect && streak >= 2) || (!isCorrect && lostStreak >= 3)" class="text-[11px] font-bold truncate" :class="isCorrect ? 'text-accent' : 'text-slate-500'">
+                              <i class="bi bi-fire"></i> <span x-text="isCorrect ? streak + ' benar beruntun' : 'Streak ' + lostStreak + ' terputus'"></span>
+                           </div>
+                        </div>
                      </div>
                      <button @click="nextQuestion()" class="bg-primary text-white px-5 py-3 rounded-xl font-black uppercase tracking-widest hover:bg-primary-dark transition-all shadow-lg flex items-center gap-2 text-xs whitespace-nowrap">
                         <span x-text="currentIndex === questions.length - 1 ? 'Lihat Hasil' : 'Berikutnya'"></span>
@@ -496,9 +518,14 @@ export const PublicGamePlayer = () => {
       .anim-float { animation: lgFloat 1.2s ease-out forwards; }
       .anim-count { animation: lgCount 0.6s ease-out; }
       .anim-star { display: inline-block; animation: lgStar 0.5s ease-out both; }
+      /* Jawaban benar: meletup + cahaya hijau melebar; pil streak: membesar sebentar tiap bertambah */
+      @keyframes lgGlow { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); } 100% { box-shadow: 0 0 0 18px rgba(34, 197, 94, 0); } }
+      @keyframes lgBump { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+      .anim-correct { animation: lgPop 0.35s ease-out, lgGlow 0.8s ease-out; }
+      .anim-bump { animation: lgBump 0.4s ease-out; }
       .confetti-piece { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: lgConfetti 2.5s ease-in forwards; }
       @media (prefers-reduced-motion: reduce) {
-        .anim-pop, .anim-shake, .anim-pulse, .anim-float, .anim-count, .anim-star { animation: none; }
+        .anim-pop, .anim-shake, .anim-pulse, .anim-float, .anim-count, .anim-star, .anim-correct, .anim-bump { animation: none; }
         .confetti-piece { display: none; }
       }
     </style>
@@ -547,6 +574,10 @@ export const PublicGamePlayer = () => {
           review: [],
           pointsPop: '',
           pointsPopTimer: null,
+          lostStreak: 0,
+          // Efek suara dibuat langsung oleh browser (Web Audio), tanpa file suara. Pilihan nyala/mati disimpan di perangkat.
+          soundOn: localStorage.getItem('logoslab-sound') !== 'off',
+          audioCtx: null,
           // Layar "Siap?" sebelum soal pertama: null = tidak tampil, 'ready' = info level, 3/2/1 = hitung mundur
           introStage: null,
           introTimer: null,
@@ -620,6 +651,7 @@ export const PublicGamePlayer = () => {
             this.timedOut = false;
             this.streak = 0;
             this.bestStreak = 0;
+            this.lostStreak = 0;
             this.comboText = '';
             this.answerLog = [];
             this.review = [];
@@ -680,6 +712,7 @@ export const PublicGamePlayer = () => {
                 return;
               }
               this.levelResult = json;
+              if (json.passed) this.playSound('win');
               this.currentScore = json.score;
               this.maxScore = json.maxScore;
               this.finishedAttemptId = json.attemptId;
@@ -795,14 +828,55 @@ export const PublicGamePlayer = () => {
             this.advFeedback = null;
           },
 
+          toggleSound() {
+            this.soundOn = !this.soundOn;
+            localStorage.setItem('logoslab-sound', this.soundOn ? 'on' : 'off');
+            if (this.soundOn) this.playSound('tick');
+          },
+
+          // Nada pendek: benar (naik), salah (turun), combo, hitung mundur, dan lulus
+          playSound(kind) {
+            if (!this.soundOn) return;
+            try {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (!Ctx) return;
+              if (!this.audioCtx) this.audioCtx = new Ctx();
+              const ctx = this.audioCtx;
+              if (ctx.state === 'suspended') ctx.resume();
+              const tones = {
+                correct: [[660, 0, 0.1, 'sine'], [880, 0.09, 0.14, 'sine']],
+                wrong: [[220, 0, 0.14, 'triangle'], [165, 0.12, 0.22, 'triangle']],
+                combo: [[660, 0, 0.08, 'sine'], [880, 0.07, 0.08, 'sine'], [1175, 0.14, 0.16, 'sine']],
+                tick: [[520, 0, 0.06, 'sine']],
+                go: [[880, 0, 0.18, 'sine']],
+                win: [[523, 0, 0.12, 'sine'], [659, 0.12, 0.12, 'sine'], [784, 0.24, 0.12, 'sine'], [1047, 0.36, 0.3, 'sine']],
+              }[kind] || [];
+              const now = ctx.currentTime;
+              for (const [freq, start, length, type] of tones) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, now + start);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + start + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + start + length);
+                osc.connect(gain).connect(ctx.destination);
+                osc.start(now + start);
+                osc.stop(now + start + length + 0.02);
+              }
+            } catch (e) { /* suara hanya hiasan; abaikan jika browser menolak */ }
+          },
+
           // Hitung mundur 3-2-1 di layar "Siap?", lalu soal pertama dimulai
           beginCountdown() {
             clearInterval(this.introTimer);
             this.introStage = 3;
+            this.playSound('tick');
             this.introTimer = setInterval(() => {
-              if (this.introStage > 1) { this.introStage--; return; }
+              if (this.introStage > 1) { this.introStage--; this.playSound('tick'); return; }
               clearInterval(this.introTimer);
               this.introStage = null;
+              this.playSound('go');
               if (this.activeGame?.gameType === 'QUIZ') this.startQuestionTimer();
             }, 800);
           },
@@ -812,6 +886,7 @@ export const PublicGamePlayer = () => {
             this.timeLeft = this.QUIZ_SECONDS;
             this.timerId = setInterval(() => {
               this.timeLeft--;
+              if (this.timeLeft > 0 && this.timeLeft <= 5) this.playSound('tick');
               if (this.timeLeft <= 0) {
                 this.stopQuestionTimer();
                 this.selectAnswer(null); // waktu habis: dikirim tanpa jawaban, server mencatatnya salah
@@ -842,14 +917,18 @@ export const PublicGamePlayer = () => {
             this.review.push({ question: question.question || (question.parts || []).map(p => 'blank' in p ? '____' : p.text).join(''), given, correct, explanation, isCorrect });
             if (isCorrect) {
               this.streak++;
+              this.lostStreak = 0;
               this.bestStreak = Math.max(this.bestStreak, this.streak);
               if (this.streak >= 3) {
-                this.comboText = 'Combo x' + this.streak + '!';
+                this.comboText = (this.streak >= 10 ? 'Tak terbendung! x' : (this.streak >= 5 ? 'Luar biasa! x' : 'Combo x')) + this.streak;
                 clearTimeout(this.comboTimer);
                 this.comboTimer = setTimeout(() => { this.comboText = ''; }, 1500);
               }
+              this.playSound(this.streak >= 3 ? 'combo' : 'correct');
             } else {
+              this.lostStreak = this.streak;
               this.streak = 0;
+              this.playSound('wrong');
               if (navigator.vibrate) navigator.vibrate(150);
             }
           },
