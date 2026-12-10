@@ -718,13 +718,13 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
               const json = await res.json();
               if (json.success) {
                 this.isJournalSaved = true;
-                alert('Jurnal berhasil disimpan! Kamu mendapatkan ' + json.xpEarned + ' XP.');
+                alert(json.message || 'Jurnal berhasil disimpan!');
               } else {
                 if (json.error === 'Unauthorized') {
                   alert('Silakan login terlebih dahulu untuk menyimpan jurnal.');
                   window.location.href = '/login';
                 } else {
-                  alert('Gagal menyimpan jurnal.');
+                  alert(json.error || 'Gagal menyimpan jurnal.');
                 }
               }
             } catch (e) {
