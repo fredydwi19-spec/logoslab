@@ -488,8 +488,13 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     return { success: true, message: "Saved to cloud" };
   })
   // AI Thumbnail Generation via Hugging Face FLUX
-  .post("/generate-thumbnail", async ({ body }) => {
+  .post("/generate-thumbnail", async ({ body, user }) => {
+    // Hanya tim konten: pemain (USER) tidak membuat sampul, dan token HF tidak boleh dipakai sembarang akun.
+    if (!user || !["KETUA_TIM", "PEMBUAT_GAME", "PEMBUAT_MATERI"].includes(user.role)) {
+      return new Response(JSON.stringify({ error: "Akses Ditolak" }), { status: 403 });
+    }
     const data = (body as any) || {};
+    if (typeof data.title !== "string" || data.title.length > 200) data.title = "";
     const cleanTitle = data.title || "Quiz Game";
     const prompt = `A stunning, high quality, modern game thumbnail for an educational game titled "${cleanTitle}". 3D render, vibrant colors, deep navy and electric gold accents, professional digital art.`;
     

@@ -126,6 +126,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 - **Pesan error:** browser hanya menerima pesan umum ("Terjadi kesalahan di server", atau "Data yang dikirim tidak lengkap atau tidak sesuai" untuk data yang salah bentuk, status 422/400). Detail error dan stack trace hanya dicatat di log server (`onError` di `src/index.tsx`). Route tidak boleh mengirim `err.message` ke browser.
 - **`/users`:** hanya Ketua Tim (login + role dicek di server). Hash password tidak pernah dikirim. `/users/count` publik, hanya berisi jumlah pengguna.
 - **Logos AI (`POST /api/ai/chat`):** hanya pengguna yang login (semua peran). Tanpa login ditolak 401, agar kuota `GEMINI_API_KEY` tidak dipakai orang luar.
+- **Sampul AI (`POST /api/projects/generate-thumbnail`):** semua route `/api/projects` wajib login (kecuali `GET /api/projects/:id`). Sampul AI hanya untuk Ketua Tim, Pembuat Game, dan Pembuat Materi; Pakar dan pemain ditolak 403. Judul maksimal 200 karakter. Per Des 2026 belum ada tampilan yang memanggilnya (sisa versi React di `arsip/main-agustus`).
 - **Diskusi Proyek (`/api/projects/:id/chats`, `/api/chats/*`):** hanya Ketua serta Pembuat/Pakar yang ditugaskan di proyek. Ubah komentar menjadi catatan revisi hanya Pakar dan Ketua.
 - **Jurnal:** pengguna hanya bisa melihat dan menghapus jurnal miliknya sendiri.
 - **Upload foto profil:** hanya JPG/PNG/WebP, maksimal 2 MB, nama file dibuat ulang oleh server (`avatar-<id>-<waktu>.<ext>`).
