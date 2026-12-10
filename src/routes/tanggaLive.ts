@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { users, projects, questionBank } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
+import { cleanChat, chatAllowed, CHAT_HISTORY } from "../utils/chat";
 import { shuffled, randomOptionOrder, arrangeOptions, publicQuizQuestion, toShownLetter } from "../utils/level";
 import {
   BOT_NAMES, planBots, derange, roomCode, isRoomCode, scoreRound, gameOver, tileIndexAt,
@@ -31,6 +32,7 @@ type Seat = {
   id: string; name: string; bot: boolean; userId: number | null; socket: Socket | null;
   floor: number; lives: number; correct: number; answer?: string;
   x: number; y: number; face: number; lastPosAt: number; lastFellAt: number; moved: boolean;
+  chatTimes?: number[];
 };
 type RoomQuestion = { id: number; publicQuestion: Record<string, unknown>; correct: string; explanation: string };
 type Room = {
@@ -42,6 +44,7 @@ type Room = {
   labels: string[]; roundOpen: boolean; roundEndsAt: number;
   timers: ReturnType<typeof setTimeout>[]; posTimer: ReturnType<typeof setInterval> | null;
   createdAt: number;
+  chat: { id: string; name: string; text: string }[]; // obrolan ruang (pesan terakhir)
 };
 
 const rooms = new Map<string, Room>();
@@ -214,6 +217,7 @@ function joinRoom(room: Room, socket: Socket, userId: number, name: string) {
   }
   socketRoom.set(socket.id, { room, seat });
   sendRoom(room);
+  if (room.chat.length) send(seat, { t: "chat-hist", items: room.chat });
   if (room.state === "playing") {
     // Sambung ulang di tengah permainan: kirim keadaan sekarang
     send(seat, { t: "start", tower: room.tower, players: playersMessage(room), resume: true });
@@ -244,7 +248,7 @@ async function createRoom(socket: Socket, userId: number, name: string, message:
   const room: Room = {
     code, projectId, title: project.title, level, hostUserId: userId, state: "lobby", members: [], seats: [],
     questions: [], qIndex: 0, tower: MAX_TOWER, labels: [...LETTERS], roundOpen: false, roundEndsAt: 0,
-    timers: [], posTimer: null, createdAt: now,
+    timers: [], posTimer: null, createdAt: now, chat: [],
   };
   rooms.set(code, room);
   joinRoom(room, socket, userId, name);
@@ -300,6 +304,18 @@ export const tanggaLiveRoutes = new Elysia()
       const { room, seat } = entry;
 
       if (message.t === "leave") { leave(ws.id); return; }
+      if (message.t === "chat") {
+        // Obrolan ruang: boleh di ruang tunggu maupun saat bermain
+        const text = cleanChat(message.text);
+        if (!text) return;
+        seat.chatTimes ??= [];
+        if (!chatAllowed(seat.chatTimes, Date.now())) return send(seat, { t: "chat-slow" });
+        const item = { id: seat.id, name: seat.name, text };
+        room.chat.push(item);
+        if (room.chat.length > CHAT_HISTORY) room.chat.shift();
+        broadcast(room, { t: "chat", ...item });
+        return;
+      }
       if (message.t === "start") {
         if (room.state !== "lobby" || seat.userId !== room.hostUserId) return;
         room.state = "playing"; // cegah tekan dua kali saat soal dimuat

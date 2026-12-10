@@ -9,6 +9,7 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
+import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
@@ -328,5 +329,38 @@ describe("sameOrigin (WebSocket)", () => {
     expect(sameOrigin(req("https://jahat.example"))).toBe(false);
     expect(sameOrigin(req(null))).toBe(false);
     expect(sameOrigin(req("bukan url"))).toBe(false);
+  });
+});
+
+describe("obrolan (cleanChat, chatAllowed)", () => {
+  it("merapikan spasi, membuang karakter tak terlihat, dan menolak pesan kosong", () => {
+    expect(cleanChat("  halo   semua \n ")).toBe("halo semua");
+    expect(cleanChat("a\u202Eb\u200Bc")).toBe("a b c");
+    expect(cleanChat("   ")).toBeNull();
+    expect(cleanChat(123)).toBeNull();
+  });
+  it("memotong pesan yang terlalu panjang", () => {
+    expect(cleanChat("x".repeat(500))!.length).toBe(CHAT_MAX_LENGTH);
+  });
+  it("mengganti tautan", () => {
+    expect(cleanChat("cek https://contoh.com/hadiah ya")).toBe("cek [tautan] ya");
+    expect(cleanChat("buka www.situs.net")).toBe("buka [tautan]");
+    expect(cleanChat("daftar di hadiah-gratis.xyz/login")).toBe("daftar di [tautan]");
+    expect(cleanChat("Yoh. 3.16 indah")).toBe("Yoh. 3.16 indah");
+  });
+  it("menyensor kata kasar termasuk variasi huruf, tapi tidak kata Alkitab", () => {
+    expect(maskBadWords("dasar G0BL0KKK kamu")).toBe("dasar ******** kamu");
+    expect(cleanChat("tolol")).toBe("*****");
+    expect(cleanChat("anak yang hilang menjaga babi")).toBe("anak yang hilang menjaga babi");
+    expect(cleanChat("masuk ke pantai")).toBe("masuk ke pantai");
+  });
+  it("menahan pesan yang terlalu cepat atau terlalu banyak", () => {
+    const times: number[] = [];
+    expect(chatAllowed(times, 0)).toBe(true);
+    expect(chatAllowed(times, CHAT_MIN_GAP_MS - 1)).toBe(false);
+    let t = 0;
+    for (let i = 1; i < CHAT_WINDOW_MAX; i++) { t += CHAT_MIN_GAP_MS; expect(chatAllowed(times, t)).toBe(true); }
+    expect(chatAllowed(times, t + CHAT_MIN_GAP_MS)).toBe(false);
+    expect(chatAllowed(times, 20_000)).toBe(true);
   });
 });

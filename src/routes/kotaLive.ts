@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
+import { cleanChat, chatAllowed, CHAT_HISTORY } from "../utils/chat";
 
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
@@ -21,9 +22,14 @@ type Visitor = {
   x: number; z: number; y: number; h: number;
   lastMessageAt: number;
   moved: boolean;
+  chatTimes: number[];
 };
 
 const visitors = new Map<string, Visitor>();
+// Obrolan kota: pesan terakhir disimpan di memori supaya pengunjung yang baru datang ikut membaca
+type ChatItem = { i: string; n: string; text: string; at: number };
+const recentChat: ChatItem[] = [];
+const CHAT_KEEP_MS = 30 * 60 * 1000;
 let snapshotTimer: ReturnType<typeof setInterval> | null = null;
 
 const clamp = (value: unknown, min: number, max: number) => {
@@ -95,8 +101,10 @@ export const kotaLiveRoutes = new Elysia()
           }
         });
       }
-      visitors.set(ws.id, { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false });
+      visitors.set(ws.id, { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [] });
       ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null }));
+      const fresh = recentChat.filter((c) => Date.now() - c.at < CHAT_KEEP_MS);
+      if (fresh.length) ws.send(JSON.stringify({ t: "chat-hist", items: fresh }));
       markAllMoved();
       if (!snapshotTimer) snapshotTimer = setInterval(broadcastSnapshot, SNAPSHOT_MS);
     },
@@ -104,6 +112,17 @@ export const kotaLiveRoutes = new Elysia()
       const visitor = visitors.get(ws.id);
       if (!visitor || visitor.userId === null) return; // tamu hanya melihat
       const now = Date.now();
+      if (message?.t === "chat") {
+        const text = cleanChat(message.text);
+        if (!text) return;
+        if (!chatAllowed(visitor.chatTimes, now)) return ws.send(JSON.stringify({ t: "chat-slow" }));
+        const item: ChatItem = { i: ws.id, n: visitor.name, text, at: now };
+        recentChat.push(item);
+        if (recentChat.length > CHAT_HISTORY) recentChat.shift();
+        const out = JSON.stringify({ t: "chat", ...item });
+        visitors.forEach((v) => v.socket.send(out));
+        return;
+      }
       if (now - visitor.lastMessageAt < MIN_MESSAGE_MS) return;
       visitor.lastMessageAt = now;
       if (message?.t !== "pos") return;

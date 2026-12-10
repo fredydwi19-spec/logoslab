@@ -1,4 +1,5 @@
 import { FAVICON_TAGS } from "../../utils/html";
+import { CHAT_QUICK, CHAT_MAX_LENGTH } from "../../utils/chat";
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
@@ -9,7 +10,7 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
 export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPlace[]; playerName: string; loggedIn: boolean }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, chatQuick: CHAT_QUICK }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -33,6 +34,8 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       #kota-jump { width: 4rem; height: 4rem; bottom: 1rem; }
       #kota-enter { bottom: 1rem; max-width: 20rem; }
       #kota-progress { display: none; }
+      #kota-chat { top: 0.5rem; }
+      #kota-chat-log { max-height: 4.5rem; }
     }
     button, a { touch-action: manipulation; }
   </style>
@@ -62,12 +65,39 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       </div>
     </div>
     <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
+      <button type="button" id="kota-chat-open" aria-label="Obrolan" aria-expanded="false" aria-controls="kota-chat" class="relative inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur hover:bg-primary-dark px-3 py-2 text-sm font-bold">
+        <i class="bi bi-chat-dots-fill text-highlight"></i><span class="hidden sm:inline">Obrolan</span>
+        <span id="kota-chat-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-accent text-[10px] font-black leading-5 text-center"></span>
+      </button>
       <button type="button" id="kota-list-open" aria-label="Daftar Gedung" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold">
         <i class="bi bi-list-ul"></i><span class="hidden sm:inline">Daftar Gedung</span>
       </button>
       <button type="button" id="kota-quality" class="rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-xs font-bold hover:bg-primary-dark">Grafik</button>
     </div>
   </div>
+
+  <!-- Obrolan kota: semua pengunjung membaca, hanya pemain yang login bisa menulis -->
+  <section id="kota-chat" class="hidden fixed z-10 left-3 right-3 top-36 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl" aria-labelledby="kota-chat-title">
+    <div class="flex items-center gap-2 px-3 pt-2.5 pb-2 border-b border-white/10">
+      <i class="bi bi-chat-dots-fill text-highlight"></i>
+      <h2 id="kota-chat-title" class="flex-1 font-heading font-extrabold text-sm">Obrolan Kota</h2>
+      <button type="button" id="kota-chat-close" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup obrolan"><i class="bi bi-x-lg text-xs"></i></button>
+    </div>
+    <div id="kota-chat-log" class="max-h-44 overflow-y-auto px-3 py-2 space-y-1 text-sm select-text" aria-live="polite">
+      <p id="kota-chat-empty" class="text-xs text-white/60">Belum ada pesan. Sapa pemain lain!</p>
+    </div>
+    ${loggedIn ? `
+    <div id="kota-chat-quick" class="flex gap-1.5 overflow-x-auto px-3 pb-2"></div>
+    <form id="kota-chat-form" class="flex gap-2 px-3 pb-3">
+      <label for="kota-chat-input" class="sr-only">Tulis pesan</label>
+      <input id="kota-chat-input" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…"
+             class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400">
+      <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+    </form>
+    <p id="kota-chat-note" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-highlight"></p>` : `
+    <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-3 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun untuk ikut mengobrol</a>`}
+    <p class="px-3 pb-2.5 text-[10px] text-white/50">Jaga sopan santun. Tautan dan kata kasar disaring otomatis.</p>
+  </section>
 
   <!-- Pesan singkat saat masuk wilayah baru -->
   <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-32 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
@@ -96,7 +126,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <!-- Petunjuk keyboard (layar besar) -->
   <div class="kota-keys fixed bottom-3 left-3 rounded-xl bg-primary-dark/70 px-3 py-2 text-[11px] text-white/80 leading-relaxed">
     <b class="text-white">W A S D</b> / panah: jalan · <b class="text-white">Shift</b>: lari · <b class="text-white">Spasi</b>: lompat<br>
-    Geser mouse: putar kamera · Roda: zoom · <b class="text-white">E</b>: masuk gedung
+    Geser mouse: putar kamera · Roda: zoom · <b class="text-white">E</b>: masuk gedung · <b class="text-white">T</b>: obrolan
   </div>
 
   <!-- Kontrol sentuh (HP) -->
@@ -170,7 +200,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=8"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=9"></script>
 </body>
 </html>`;
 }

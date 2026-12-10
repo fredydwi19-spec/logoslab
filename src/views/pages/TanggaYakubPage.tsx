@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../utils/html";
 import { BOT_NAMES, TANGGA_GEO, QUESTION_SECONDS, SHUFFLE_AT, MAX_TOWER, ROOM_SIZE } from "../../utils/tangga";
+import { CHAT_QUICK, CHAT_MAX_LENGTH } from "../../utils/chat";
 
 // Tangga Yakub: mode main Quiz bertingkat (Tahap 1: pemain melawan 9 bot).
 // Pemain berjalan/melompat ke kotak jawaban A–D. Lima detik terakhir huruf di kotak bertukar tempat.
@@ -7,13 +8,37 @@ import { BOT_NAMES, TANGGA_GEO, QUESTION_SECONDS, SHUFFLE_AT, MAX_TOWER, ROOM_SI
 // Jatuh = nyawa berkurang (3 nyawa), tetap di lantai yang sama. Permainan selesai saat ada yang sampai puncak.
 // Tahap 2 (ruang bersama): jika roomCode diisi (halaman /tangga/:kode) atau pemain membuat ruang, permainan
 // dijalankan server lewat WebSocket /ws/tangga (src/routes/tanggaLive.ts); halaman ini hanya menggambar dan mengirim posisi.
+// Kotak obrolan ruang (dipakai di ruang tunggu dan saat bermain). Isi pesan ditampilkan lewat x-text (aman dari HTML).
+const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
+          <div class="${padding}">
+            <div data-chat-log class="${logHeight} overflow-y-auto space-y-1 text-sm" aria-live="polite">
+              <p x-show="!chat.length" class="text-xs text-white/50">Belum ada pesan. Sapa teman-temanmu!</p>
+              <template x-for="c in chat" :key="c.key">
+                <p class="leading-snug break-words"><b :class="c.mine ? 'text-highlight' : ''" x-text="c.name + ': '"></b><span class="text-white/90" x-text="c.text"></span></p>
+              </template>
+            </div>
+            <div class="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+              <template x-for="q in chatQuick" :key="q">
+                <button type="button" @click="sendChat(q)" class="shrink-0 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold whitespace-nowrap" x-text="q"></button>
+              </template>
+            </div>
+            <form @submit.prevent="sendChat(chatText)" class="mt-1 flex gap-2">
+              <input x-model="chatText" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…" aria-label="Tulis pesan"
+                     @keydown.escape="chatOpen = false"
+                     class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400">
+              <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+            </form>
+            <p x-show="chatNote" x-text="chatNote" class="mt-1 text-[11px] font-bold text-highlight"></p>
+            ${showRules ? `<p class="mt-1 text-[10px] text-white/50">Jaga sopan santun. Tautan dan kata kasar disaring otomatis.</p>` : ""}
+          </div>`;
+
 export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: number; title: string; roomCode?: string }) => {
   const config = JSON.stringify({
     projectId, title, roomCode: roomCode ?? null, botNames: BOT_NAMES, geo: TANGGA_GEO,
-    questionSeconds: QUESTION_SECONDS, shuffleAt: SHUFFLE_AT, maxTower: MAX_TOWER, roomSize: ROOM_SIZE,
+    questionSeconds: QUESTION_SECONDS, shuffleAt: SHUFFLE_AT, maxTower: MAX_TOWER, roomSize: ROOM_SIZE, chatQuick: CHAT_QUICK,
   }).replace(/</g, "\\u003c");
   return `
-  <div x-data="tanggaYakub()" x-init="init()" class="relative h-full flex flex-col bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden select-none">
+  <div x-data="tanggaYakub()" class="relative h-full flex flex-col bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden select-none">
 
     <!-- Header: judul, lantai, nyawa, waktu -->
     <div class="relative z-20 px-3 md:px-6 pt-3 pb-2 flex items-center justify-between gap-3">
@@ -36,6 +61,11 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         <div x-show="phase !== 'lobby'" class="flex gap-0.5 text-base md:text-lg" :aria-label="'Nyawa ' + me.lives">
           <template x-for="i in 3" :key="i"><i class="bi" :class="i <= me.lives ? 'bi-heart-fill text-accent' : 'bi-heart text-white/30'"></i></template>
         </div>
+        <button x-show="mode === 'room' && room && inGame()" type="button" @click="toggleChat()" :aria-expanded="chatOpen" aria-label="Obrolan ruang"
+                class="relative h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+          <i class="bi bi-chat-dots-fill text-highlight"></i>
+          <span x-show="chatUnread > 0" class="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-accent text-[10px] font-black leading-5 text-center" x-text="chatUnread > 9 ? '9+' : chatUnread"></span>
+        </button>
         <a :href="exitUrl()" @click="leaveRoom()" class="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="Keluar"><i class="bi bi-x-lg"></i></a>
       </div>
     </div>
@@ -75,6 +105,16 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         </div>
         <div x-show="phase === 'countdown'" class="absolute inset-0 flex items-center justify-center bg-primary-dark/60">
           <span class="text-7xl md:text-8xl font-black text-highlight" x-text="countdown"></span>
+        </div>
+
+        <!-- Obrolan saat bermain (ruang bersama): pesan baru tampil sebentar; tombol obrolan membuka kolom tulis -->
+        <div x-show="mode === 'room' && !chatOpen && inGame()" class="absolute left-2 bottom-2 max-w-[80%] space-y-1 pointer-events-none" aria-hidden="true">
+          <template x-for="c in chat.filter(function (c) { return c.fresh; }).slice(-3)" :key="c.key">
+            <p class="w-fit max-w-full rounded-xl bg-primary-dark/80 px-2.5 py-1 text-xs leading-snug break-words"><b :class="c.mine ? 'text-highlight' : ''" x-text="c.name + ': '"></b><span x-text="c.text"></span></p>
+          </template>
+        </div>
+        <div x-show="mode === 'room' && chatOpen && inGame()" class="absolute inset-x-2 bottom-2 sm:right-auto sm:w-80 rounded-2xl bg-primary-dark/95 ring-1 ring-white/10 shadow-2xl">
+          ${chatBox("p-2.5", "max-h-20 sm:max-h-28", false)}
         </div>
       </div>
 
@@ -187,6 +227,10 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
               </template>
               <p class="mt-2 text-xs text-white/60" x-text="(room.size - room.members.length) > 0 ? (room.size - room.members.length) + ' kursi kosong akan diisi bot.' : 'Ruang penuh.'"></p>
             </div>
+            <div class="mt-3 text-left bg-white/5 rounded-2xl">
+              <p class="px-3 pt-3 text-[10px] font-black uppercase tracking-widest text-white/60"><i class="bi bi-chat-dots-fill text-highlight"></i> Obrolan ruang</p>
+              ${chatBox("p-3 pt-2", "max-h-36", true)}
+            </div>
             <p x-show="error" x-text="error" class="mt-3 text-sm font-bold text-red-300"></p>
             <button x-show="room.you === room.host" type="button" @click="startRoom()" :disabled="starting"
                     class="mt-5 w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
@@ -296,7 +340,8 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         ctx: null, dpr: 1, scale: 1, offX: 0, offY: 0, raf: 0, last: 0,
         keys: { left: false, right: false, jump: false }, jumpHeld: false,
         tiles: [], pad: null, labels: LETTERS.slice(), labelAnim: null,
-        avatars: [], round: null, timerEnd: 0, shuffled: false, collapsing: false, collapseT: 0, sparkles: []
+        avatars: [], round: null, timerEnd: 0, shuffled: false, collapsing: false, collapseT: 0, sparkles: [],
+        says: {} // balon kata obrolan: id pemain -> { text, until }
       };
 
       return {
@@ -308,7 +353,10 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
         // Ruang bersama
         mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null, sentAt: 0, lastSent: '',
+        // Obrolan ruang
+        chat: [], chatText: '', chatOpen: false, chatUnread: 0, chatNote: '', chatQuick: CONFIG.chatQuick,
 
+        // Dipanggil otomatis oleh Alpine sekali saja (jangan tambah x-init="init()", nanti sambungan ruang terbuka dua kali)
         init: function () {
           var self = this;
           G.ctx = this.$refs.canvas.getContext('2d');
@@ -346,6 +394,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
 
         onKey: function (e, down) {
           if (this.phase !== 'play' && this.phase !== 'countdown') return;
+          if (e.target && e.target.closest && e.target.closest('input,textarea')) return; // sedang mengetik obrolan
           var k = e.key;
           if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.press('left', down);
           else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.press('right', down);
@@ -394,6 +443,42 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
             navigator.share({ title: 'Tangga Yakub', text: 'Ayo main Tangga Yakub bersama! Kode ruang: ' + this.room.code, url: url }).catch(function () {});
           } else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done).catch(function () {});
         },
+        // --- Obrolan ruang ---
+        inGame: function () { return this.phase === 'play' || this.phase === 'reveal' || this.phase === 'countdown'; },
+        onChat: function (m, isNew) {
+          var self = this, mine = this.room && m.id === this.room.you;
+          var item = { key: Math.random().toString(36).slice(2), id: m.id, name: mine ? 'Kamu' : String(m.name || 'Pemain'), text: String(m.text || ''), mine: mine, fresh: isNew };
+          this.chat.push(item);
+          if (this.chat.length > 40) this.chat.shift();
+          if (!isNew) return;
+          setTimeout(function () { item.fresh = false; var i = self.chat.indexOf(item); if (i !== -1) self.chat.splice(i, 1, Object.assign({}, item)); }, 5000);
+          // Balon kata di atas tokoh (kanvas) dan penanda pesan belum dibaca saat bermain
+          G.says[m.id] = { text: item.text, until: performance.now() + 4000 + item.text.length * 60 };
+          if (!mine && this.inGame() && !this.chatOpen) this.chatUnread++;
+          this.$nextTick(function () { document.querySelectorAll('[data-chat-log]').forEach(function (el) { el.scrollTop = el.scrollHeight; }); });
+        },
+        sendChat: function (text) {
+          var clean = String(text || '').trim();
+          if (!clean) return;
+          if (!this.live || this.live.readyState !== 1) return this.showChatNote('Obrolan belum tersambung.');
+          this.sendLive({ t: 'chat', text: clean });
+          if (text === this.chatText) this.chatText = '';
+        },
+        showChatNote: function (text) {
+          var self = this;
+          this.chatNote = text;
+          clearTimeout(this._noteTimer);
+          this._noteTimer = setTimeout(function () { self.chatNote = ''; }, 2500);
+        },
+        toggleChat: function () {
+          var self = this;
+          this.chatOpen = !this.chatOpen; this.chatUnread = 0;
+          G.keys.left = G.keys.right = G.keys.jump = false;
+          this.$nextTick(function () {
+            document.querySelectorAll('[data-chat-log]').forEach(function (el) { el.scrollTop = el.scrollHeight; });
+            if (self.chatOpen && !window.matchMedia('(pointer: coarse)').matches) { var input = self.$refs.stage.querySelector('input'); if (input) input.focus(); }
+          });
+        },
         syncPlayers: function (list) {
           var self = this;
           var colorOf = {}; this.players.forEach(function (p) { colorOf[p.id] = p.color; });
@@ -414,6 +499,9 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
             if (this.phase === 'play' || this.phase === 'reveal' || this.phase === 'countdown') return this.fail(new Error(m.message));
             this.error = m.message; return;
           }
+          if (m.t === 'chat') return this.onChat(m, true);
+          if (m.t === 'chat-hist') { this.chat = []; m.items.forEach(function (c) { self.onChat(c, false); }); return; }
+          if (m.t === 'chat-slow') return this.showChatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
           if (m.t === 'moved-away') { this.left = true; return this.fail(new Error('Ruang ini dibuka di tab lain.')); }
           if (m.t === 'room') {
             this.room = m;
@@ -864,6 +952,8 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           G.avatars.filter(function (a) { return !a.isMe; }).concat(G.avatars.filter(function (a) { return a.isMe; })).forEach(function (a) {
             if (a.dead) return;
             drawAvatar(ctx, a, now, G.scale);
+            var say = G.says[a.id];
+            if (say && now < say.until) drawBubble(ctx, a, say.text);
           });
           G.sparkles.forEach(function (s) {
             ctx.fillStyle = 'rgba(255,193,7,' + s.life + ')';
@@ -879,6 +969,21 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
       ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
       ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
       ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+    }
+
+    // Balon kata obrolan di atas tokoh (satu baris, dipotong jika terlalu panjang)
+    function drawBubble(ctx, a, text) {
+      ctx.save();
+      ctx.font = '700 15px Inter, sans-serif';
+      var t = text;
+      if (ctx.measureText(t).width > 220) { while (t.length > 1 && ctx.measureText(t + '…').width > 220) t = t.slice(0, -1); t += '…'; }
+      var w = ctx.measureText(t).width + 20, h = 28, x = Math.max(4, Math.min(LW - w - 4, a.x - w / 2)), y = a.y - PLAYER_H - 70;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      roundRect(ctx, x, y, w, h, 10); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(a.x - 6, y + h); ctx.lineTo(a.x + 6, y + h); ctx.lineTo(a.x, y + h + 7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#121858'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(t, x + 10, y + h / 2 + 1);
+      ctx.restore();
     }
 
     // Tokoh sederhana: badan bulat berwarna, mata menghadap arah jalan, nama di atas

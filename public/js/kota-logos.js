@@ -366,6 +366,7 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Space') { input.jump = true; e.preventDefault(); }
   if (e.code === 'KeyE' || e.code === 'Enter') enterDoor();
+  if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -633,10 +634,13 @@ function connectLive() {
     else if (m.t === 'moved-away') { live.stopped = true; toast('Kota Logos dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
     else if (m.t === 'full') { live.stopped = true; toast('Kota sedang ramai. Kamu bermain sendiri dulu.'); }
     else if (m.t === 'snap') applySnapshot(m);
+    else if (m.t === 'chat') onChat(m, true);
+    else if (m.t === 'chat-hist') { chat.log.length = 0; clearChatLog(); (m.items || []).forEach((c) => onChat(c, false)); }
+    else if (m.t === 'chat-slow') chatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
   };
   ws.onclose = () => {
     live.ws = null;
-    others.forEach((o) => scene.remove(o.avatar.group)); others.clear(); setOnline(0);
+    others.forEach((o) => { removeBubble(o.avatar); scene.remove(o.avatar.group); }); others.clear(); setOnline(0);
     if (live.stopped) return;
     setTimeout(connectLive, live.retry); live.retry = Math.min(15000, live.retry * 2); // coba sambung lagi makin jarang
   };
@@ -659,7 +663,7 @@ function applySnapshot(m) {
     o.from.copy(o.avatar.group.position);
     o.to.set(p.x, p.y, p.z); o.h = p.h; o.at = now;
   });
-  others.forEach((o, id) => { if (!ids.has(id)) { scene.remove(o.avatar.group); others.delete(id); } });
+  others.forEach((o, id) => { if (!ids.has(id)) { removeBubble(o.avatar); scene.remove(o.avatar.group); others.delete(id); } });
   setOnline(m.online || 0);
 }
 function updateLive(dt, t) {
@@ -676,15 +680,138 @@ function updateLive(dt, t) {
     const bob = walking ? Math.sin(t * 12) * 0.08 : 0;
     o.avatar.body.position.y = 1.05 + bob; o.avatar.head.position.y = 2.2 + bob * 1.2;
   });
+  // Balon kata hilang setelah beberapa detik
+  bubbles.forEach((b, avatar) => { if (now > b.until) removeBubble(avatar); });
   // Kirim posisi sendiri jika berubah, paling sering 8 kali per detik
   if (live.ws && live.ws.readyState === 1 && live.shown && now - (live.sentAt || 0) > 125) {
     const msg = JSON.stringify({ t: 'pos', x: +state.x.toFixed(2), z: +state.z.toFixed(2), y: +state.y.toFixed(2), h: +state.heading.toFixed(2) });
     if (msg !== live.lastSent) { live.ws.send(msg); live.lastSent = msg; live.sentAt = now; }
   }
 }
+
+// ---------- Obrolan kota ----------
+// Pesan dari server selalu dipasang sebagai teks (textContent) atau digambar di kanvas, tidak pernah sebagai HTML.
+const chat = { log: [], unread: 0, open: false };
+const chatUi = {
+  panel: $('kota-chat'), log: $('kota-chat-log'), empty: $('kota-chat-empty'), badge: $('kota-chat-badge'), openBtn: $('kota-chat-open'),
+  form: $('kota-chat-form'), input: $('kota-chat-input'), quick: $('kota-chat-quick'), note: $('kota-chat-note')
+};
+const bubbles = new Map(); // tokoh -> { sprite, until }
+let noteTimer = 0;
+function chatNote(text) {
+  if (!chatUi.note) return;
+  chatUi.note.textContent = text; chatUi.note.classList.remove('hidden');
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => chatUi.note.classList.add('hidden'), 2500);
+}
+function setBadge() {
+  chatUi.badge.textContent = chat.unread > 9 ? '9+' : String(chat.unread);
+  chatUi.badge.classList.toggle('hidden', chat.unread === 0);
+}
+function openChat(focus) {
+  chat.open = true; chat.unread = 0; setBadge();
+  chatUi.panel.classList.remove('hidden');
+  chatUi.openBtn.setAttribute('aria-expanded', 'true');
+  chatUi.log.scrollTop = chatUi.log.scrollHeight;
+  if (focus && chatUi.input) chatUi.input.focus();
+}
+function closeChat() {
+  chat.open = false;
+  chatUi.panel.classList.add('hidden');
+  chatUi.openBtn.setAttribute('aria-expanded', 'false');
+  if (chatUi.input) chatUi.input.blur();
+}
+function clearChatLog() { chatUi.log.querySelectorAll('[data-chat]').forEach((el) => el.remove()); chatUi.empty.classList.remove('hidden'); }
+function addChatLine(m, mine) {
+  const row = document.createElement('p');
+  row.dataset.chat = '1';
+  row.className = 'leading-snug break-words';
+  const who = document.createElement('b');
+  who.className = mine ? 'text-highlight' : 'text-white';
+  who.textContent = (mine ? 'Kamu' : String(m.n || 'Pemain')) + ': ';
+  const text = document.createElement('span');
+  text.className = 'text-white/90';
+  text.textContent = String(m.text || '');
+  row.append(who, text);
+  chatUi.log.appendChild(row);
+  chatUi.empty.classList.add('hidden');
+  while (chatUi.log.querySelectorAll('[data-chat]').length > 40) chatUi.log.querySelector('[data-chat]').remove();
+  chatUi.log.scrollTop = chatUi.log.scrollHeight;
+}
+function onChat(m, isNew) {
+  const mine = m.i === live.you;
+  chat.log.push({ name: m.n, text: m.text, mine });
+  if (chat.log.length > 40) chat.log.shift();
+  addChatLine(m, mine);
+  if (!isNew) return;
+  const avatar = mine ? me : (others.get(m.i) || {}).avatar;
+  if (avatar) showBubble(avatar, String(m.text || ''));
+  if (!chat.open && !mine) { chat.unread++; setBadge(); }
+}
+// Balon kata di atas kepala tokoh (maks. 2 baris)
+function showBubble(avatar, text) {
+  removeBubble(avatar);
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 150;
+  const g = cv.getContext('2d');
+  g.font = '700 34px Inter, sans-serif';
+  const words = text.split(' '), lines = [''];
+  words.forEach((w) => {
+    const next = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+    if (g.measureText(next).width <= 460 || !lines[lines.length - 1]) lines[lines.length - 1] = next;
+    else lines.push(w);
+  });
+  const shown = lines.slice(0, 2);
+  if (lines.length > 2) shown[1] = fit(g, shown[1] + '…', 460);
+  shown[0] = fit(g, shown[0], 460);
+  const w = Math.min(500, Math.max(...shown.map((l) => g.measureText(l).width)) + 44), h = shown.length * 42 + 30;
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  roundRect(g, (512 - w) / 2, 4, w, h, 24); g.fill();
+  g.beginPath(); g.moveTo(240, h + 3); g.lineTo(272, h + 3); g.lineTo(256, h + 22); g.closePath(); g.fill();
+  g.fillStyle = '#121858'; g.font = '700 34px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  shown.forEach((l, i) => g.fillText(l, 256, 4 + 15 + 21 + i * 42));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  sprite.scale.set(3.4, 1, 1); sprite.position.y = 3.75;
+  avatar.group.add(sprite);
+  bubbles.set(avatar, { sprite, until: performance.now() + 4000 + text.length * 60 });
+}
+function removeBubble(avatar) {
+  const b = bubbles.get(avatar);
+  if (!b) return;
+  avatar.group.remove(b.sprite);
+  b.sprite.material.map.dispose(); b.sprite.material.dispose();
+  bubbles.delete(avatar);
+}
+function sendChat(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return false;
+  if (!live.ws || live.ws.readyState !== 1 || !live.shown) { chatNote('Obrolan belum tersambung. Coba lagi sebentar.'); return false; }
+  live.ws.send(JSON.stringify({ t: 'chat', text: clean }));
+  return true;
+}
+chatUi.openBtn.addEventListener('click', () => (chat.open ? closeChat() : openChat(!coarse)));
+$('kota-chat-close').addEventListener('click', closeChat);
+if (chatUi.form) {
+  chatUi.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (sendChat(chatUi.input.value)) chatUi.input.value = '';
+  });
+  // Saat mengetik, tombol huruf tidak menggerakkan tokoh; Esc menutup obrolan
+  chatUi.input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); });
+  (data.chatQuick || []).forEach((phrase) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'shrink-0 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold whitespace-nowrap';
+    b.textContent = phrase;
+    b.addEventListener('click', () => sendChat(phrase));
+    chatUi.quick.appendChild(b);
+  });
+}
+
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }) };
 
 applyQuality();
 const clock = new THREE.Clock();
