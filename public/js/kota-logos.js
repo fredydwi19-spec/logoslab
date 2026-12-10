@@ -39,7 +39,7 @@ const ui = {
   loading: $('kota-loading'), error: $('kota-error'), region: $('kota-region'), toast: $('kota-toast'),
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
-  jump: $('kota-jump'), tangga: $('kota-tangga')
+  jump: $('kota-jump'), tangga: $('kota-tangga'), enterProgress: $('kota-enter-progress')
 };
 
 // ---------- Renderer ----------
@@ -107,7 +107,7 @@ const solids = []; // bangunan yang tidak boleh ditembus kamera
 const signs = []; // papan nama melayang; disembunyikan jika terlalu dekat dengan kamera
 
 // Label melayang (teks digambar di kanvas, jadi judul dari pengguna tidak pernah menjadi HTML)
-function label(lines, { bg = 'rgba(18,24,88,0.88)', fg = '#FFFFFF', sub = '#FFC107', width = 512 } = {}) {
+function label(lines, { bg = 'rgba(18,24,88,0.88)', fg = '#FFFFFF', sub = '#FFC107', width = 512, progress = null } = {}) {
   const cv = document.createElement('canvas');
   cv.width = width; cv.height = 160;
   const g = cv.getContext('2d');
@@ -117,7 +117,12 @@ function label(lines, { bg = 'rgba(18,24,88,0.88)', fg = '#FFFFFF', sub = '#FFC1
   g.fillStyle = sub; g.font = '800 34px Poppins, Inter, sans-serif';
   g.fillText(lines[0], width / 2, 50);
   g.fillStyle = fg; g.font = '700 44px Inter, sans-serif';
-  g.fillText(fit(g, lines[1] || '', width - 50), width / 2, 108);
+  g.fillText(fit(g, lines[1] || '', width - 50), width / 2, progress === null ? 108 : 100);
+  if (progress !== null) {
+    // Batang kemajuan di bawah judul: abu-abu = belum, kuning = sudah, hijau jika selesai semua
+    g.fillStyle = 'rgba(255,255,255,0.2)'; roundRect(g, 60, 132, width - 120, 12, 6); g.fill();
+    if (progress > 0) { g.fillStyle = progress >= 1 ? '#22C55E' : '#FFC107'; roundRect(g, 60, 132, Math.max(12, (width - 120) * Math.min(1, progress)), 12, 6); g.fill(); }
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
@@ -166,6 +171,34 @@ const cityName = label(['SELAMAT DATANG DI', 'Kota Logos'], { width: 600 });
 cityName.position.set(0, 5.6, 0);
 scene.add(cityName);
 
+// ---------- Kemajuan pemain ----------
+// place.progress hanya ada jika pemain login: game = level lulus/total, materi = selesai (0/1) + persen baca
+function isDone(place) { return !!place.progress && place.progress.total > 0 && place.progress.done >= place.progress.total; }
+function progressText(place) {
+  const pr = place.progress;
+  if (!pr) return place.levels ? place.levels + ' level' : '';
+  if (isDone(place)) return 'Selesai';
+  if (place.kind === 'MATERI') return pr.percent > 0 ? pr.percent + '% dibaca' : 'Belum dibaca';
+  return pr.done > 0 ? pr.done + '/' + pr.total + ' level lulus' : 'Belum dimainkan';
+}
+function progressRatio(place) {
+  const pr = place.progress;
+  if (!pr) return null;
+  return place.kind === 'MATERI' ? (isDone(place) ? 1 : pr.percent / 100) : (pr.total ? pr.done / pr.total : 0);
+}
+// Bintang emas berputar di atas gedung yang sudah selesai
+const stars = [];
+function starMesh() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.45 : 1, a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: false });
+  geo.center();
+  return mesh(geo, C.highlight, 0, 0, 0, { emissive: C.highlight, emissiveIntensity: 0.55 });
+}
+
 // ---------- Gedung ----------
 const doors = []; // { x, z, place }
 function building(place, x, z, faceX, faceZ) {
@@ -193,9 +226,16 @@ function building(place, x, z, faceX, faceZ) {
   g.rotation.y = Math.atan2(faceX - x, faceZ - z);
   scene.add(g); solids.push(g);
   colliders.push({ x, z, r: 3.6 });
-  const sign = label([kind.label.toUpperCase(), place.title], soon ? { bg: 'rgba(100,116,139,0.85)', sub: '#E2E8F0' } : {});
+  const extra = soon ? '' : progressText(place);
+  const head = kind.label.toUpperCase() + (extra ? ' · ' + extra.toUpperCase() : '');
+  const sign = label([head, place.title], soon ? { bg: 'rgba(100,116,139,0.85)', sub: '#E2E8F0' } : { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
   sign.position.set(x, h + 2.2, z);
   scene.add(sign);
+  if (!soon && isDone(place)) {
+    const star = starMesh();
+    star.position.set(x, h + 4.3, z);
+    scene.add(star); stars.push(star);
+  }
   if (!soon) {
     const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
     // yaw: arah kamera supaya pemain terlihat dari belakang, menghadap pintu
@@ -237,8 +277,8 @@ REGIONS.forEach((r, ri) => {
     building(place, r.x + ox, r.z + oz, r.x, r.z);
   }
   const sign = label(['WILAYAH', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
-  sign.position.set(r.x, 4.2, r.z); scene.add(sign);
-  scene.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8), C.trunk, r.x, 1.6, r.z));
+  sign.position.set(r.x, 5, r.z); sign.scale.multiplyScalar(0.75); scene.add(sign);
+  scene.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), C.trunk, r.x, 2.1, r.z));
   colliders.push({ x: r.x, z: r.z, r: 0.3 });
 });
 tower();
@@ -411,8 +451,17 @@ function buildList() {
     const text = document.createElement('div'); text.className = 'flex-1 min-w-0';
     const t = document.createElement('div'); t.className = 'font-bold truncate'; t.textContent = d.place.title;
     const s = document.createElement('div'); s.className = 'text-[11px] uppercase tracking-widest text-highlight';
-    s.textContent = (KIND[d.place.kind] || KIND.SOON).label + ' · ' + d.region;
+    const extra = progressText(d.place);
+    s.textContent = (KIND[d.place.kind] || KIND.SOON).label + ' · ' + d.region + (extra ? ' · ' + extra : '');
     text.append(t, s);
+    // Ikon status: centang hijau = selesai, setengah = sedang berjalan, lingkaran = belum (hanya jika login)
+    if (d.place.progress) {
+      const ratio = progressRatio(d.place);
+      const icon = document.createElement('i');
+      icon.className = 'shrink-0 text-lg bi ' + (isDone(d.place) ? 'bi-check-circle-fill text-success' : ratio > 0 ? 'bi-circle-half text-highlight' : 'bi-circle text-white/40');
+      icon.setAttribute('aria-label', extra);
+      row.append(icon);
+    }
     const go = document.createElement('button');
     go.type = 'button'; go.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-white/10 hover:bg-white/20 rounded-lg px-3 py-2';
     go.textContent = 'Antar';
@@ -426,6 +475,16 @@ function buildList() {
   });
 }
 buildList();
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+(function summary() {
+  const bar = $('kota-progress-bar');
+  if (!bar) return; // tamu: tautan masuk akun sudah tampil
+  const items = data.places.filter((p) => p.progress);
+  const done = items.filter(isDone).length;
+  $('kota-progress-text').textContent = done + '/' + items.length;
+  bar.style.width = (items.length ? Math.round(done * 100 / items.length) : 0) + '%';
+  if (items.length) $('kota-progress').classList.remove('hidden');
+})();
 $('kota-list-open').addEventListener('click', () => ui.list.classList.remove('hidden'));
 $('kota-list-close').addEventListener('click', () => ui.list.classList.add('hidden'));
 ui.quality.addEventListener('click', () => { lightMode = !lightMode; localStorage.setItem('kota-grafik', lightMode ? 'ringan' : 'bagus'); applyQuality(); });
@@ -442,11 +501,15 @@ function toast(text) {
 const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
+  // Saat Daftar Gedung / Menara terbuka, pemain diam supaya tidak berjalan tanpa sengaja
+  const paused = !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
+  if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
-  let fx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + input.jx;
-  let fz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + input.jz;
+  const k = paused ? {} : keys;
+  let fx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + input.jx;
+  let fz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + input.jz;
   const len = Math.hypot(fx, fz);
-  const running = keys.ShiftLeft || keys.ShiftRight || Math.hypot(input.jx, input.jz) > 0.92;
+  const running = k.ShiftLeft || k.ShiftRight || Math.hypot(input.jx, input.jz) > 0.92;
   let moving = false;
   if (len > 0.08) {
     fx /= Math.max(1, len); fz /= Math.max(1, len);
@@ -456,6 +519,12 @@ function update(dt, t) {
     state.x += wx * speed * dt; state.z += wz * speed * dt;
     state.heading = Math.atan2(wx, wz);
     moving = true;
+    // Di HP (joystick) kamera pelan-pelan berputar ke belakang pemain, jadi tidak perlu sering menggeser layar
+    if (joyId !== null && drags.size === 0 && input.jz < 0.3) {
+      let turn = state.heading + Math.PI - state.yaw;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      state.yaw += turn * Math.min(1, dt * 0.9) * Math.min(1, Math.abs(input.jx));
+    }
   }
   // Tabrakan sederhana dengan gedung, pohon, tembok, danau
   colliders.forEach((c) => {
@@ -505,19 +574,24 @@ function update(dt, t) {
     if (near) {
       ui.enterTitle.textContent = near.place.title;
       ui.enterKind.textContent = (KIND[near.place.kind] || KIND.SOON).label;
+      const extra = near.place.kind === 'TANGGA' ? '' : progressText(near.place);
+      ui.enterProgress.textContent = extra;
+      ui.enterProgress.classList.toggle('hidden', !extra);
       ui.enter.classList.remove('hidden');
+      if (navigator.vibrate && coarse) navigator.vibrate(15); // getar singkat di HP saat sampai di pintu
     } else ui.enter.classList.add('hidden');
   }
   signs.forEach((sp) => { sp.visible = camera.position.distanceTo(sp.position) > 7; });
   // Awan dan perahu bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
   if (reduceMotion) return;
+  stars.forEach((st) => { st.rotation.y = t * 1.5; st.position.y += Math.sin(t * 2) * 0.004; });
   clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 90) c.position.x = -90; });
   boat.position.set(52 + Math.cos(t * 0.2) * 6, Math.sin(t * 1.5) * 0.08, 52 + Math.sin(t * 0.2) * 6);
   boat.rotation.y = -t * 0.2;
 }
 
 // Uji otomatis membaca keadaan lewat objek ini (posisi, wilayah, pintu terdekat); tidak berisi data rahasia
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title })) };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length };
 
 applyQuality();
 const clock = new THREE.Clock();

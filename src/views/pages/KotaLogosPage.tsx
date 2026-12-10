@@ -1,13 +1,15 @@
 import { FAVICON_TAGS } from "../../utils/html";
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
-export type KotaPlace = { id: number; title: string; kind: string };
+// progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
+export type KotaProgress = { done: number; total: number; percent: number };
+export type KotaPlace = { id: number; title: string; kind: string; progress: KotaProgress | null; levels?: number };
 
 // Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
-export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; playerName: string }) {
+export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPlace[]; playerName: string; loggedIn: boolean }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -24,6 +26,15 @@ export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; pla
     .font-heading { font-family: Poppins, Inter, sans-serif; }
     .kota-touch { display: none; }
     @media (pointer: coarse) { .kota-touch { display: flex; } .kota-keys { display: none; } }
+    /* HP mendatar (layar pendek): joystick dan tombol lompat dikecilkan supaya tidak menutupi dunia */
+    @media (pointer: coarse) and (max-height: 500px) {
+      #kota-joy { width: 6.5rem; height: 6.5rem; bottom: 0.75rem; }
+      #kota-knob { width: 2.75rem; height: 2.75rem; }
+      #kota-jump { width: 4rem; height: 4rem; bottom: 1rem; }
+      #kota-enter { bottom: 1rem; max-width: 20rem; }
+      #kota-progress { display: none; }
+    }
+    button, a { touch-action: manipulation; }
   </style>
 </head>
 <body class="bg-primary-dark font-sans antialiased h-[100dvh] overflow-hidden text-white select-none">
@@ -35,11 +46,17 @@ export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; pla
     <a href="/" aria-label="Keluar dari Kota Logos" class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-sm font-bold hover:bg-primary-dark">
       <i class="bi bi-box-arrow-left"></i><span class="hidden sm:inline">Keluar</span>
     </a>
-    <div class="flex-1 flex justify-center">
+    <div class="flex-1 flex flex-col items-center">
       <div class="rounded-xl bg-primary-dark/80 backdrop-blur px-4 py-2 text-center">
         <div class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Kota Logos</div>
         <div id="kota-region" class="font-heading font-extrabold text-sm sm:text-base leading-tight">Alun-alun Kota</div>
       </div>
+      ${loggedIn ? `
+      <div id="kota-progress" class="hidden mt-1.5 mx-auto w-40 sm:w-48 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5" aria-live="polite">
+        <div class="flex items-center justify-between text-[11px] font-bold"><span><i class="bi bi-star-fill text-highlight"></i> Gedung selesai</span><span id="kota-progress-text"></span></div>
+        <div class="mt-1 h-1.5 rounded-full bg-white/15 overflow-hidden"><div id="kota-progress-bar" class="h-full bg-highlight rounded-full" style="width:0%"></div></div>
+      </div>` : `
+      <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> Masuk agar kemajuanmu tercatat</a>`}
     </div>
     <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
       <button type="button" id="kota-list-open" aria-label="Daftar Gedung" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold">
@@ -50,7 +67,7 @@ export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; pla
   </div>
 
   <!-- Pesan singkat saat masuk wilayah baru -->
-  <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-24 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
+  <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-32 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
 
   ${places.length === 0 ? `
   <div class="fixed top-36 left-1/2 -translate-x-1/2 w-[90vw] max-w-sm rounded-2xl bg-primary-dark/90 p-4 text-center text-sm">
@@ -65,6 +82,7 @@ export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; pla
       <div class="flex-1 min-w-0">
         <div id="kota-enter-kind" class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight"></div>
         <div id="kota-enter-title" class="font-heading font-extrabold truncate"></div>
+        <div id="kota-enter-progress" class="hidden text-[11px] font-bold text-white/70"></div>
       </div>
       <button type="button" id="kota-enter-btn" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-black">
         <i class="bi bi-door-open-fill"></i> Masuk <span class="kota-keys text-[10px] font-bold opacity-80">(E)</span>
@@ -140,7 +158,7 @@ export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; pla
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=3"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=6"></script>
 </body>
 </html>`;
 }

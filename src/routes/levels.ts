@@ -141,7 +141,7 @@ export async function buildCatalogInfo(games: Project[], userId: number): Promis
 }
 
 // Peta level untuk pemain: hanya level yang sudah terbit. Level 1 selalu terbuka; level berikutnya terbuka jika level sebelumnya lulus.
-async function buildProgress(project: Project, userId: number | null) {
+export async function buildProgress(project: Project, userId: number | null) {
   const levels: { level: number; maxScore: number; bestScore: number; percent: number; passed: boolean; unlocked: boolean }[] = [];
   for (let level = 1; level <= project.publishedLevelCount; level++) {
     const { maxScore } = await loadLevelContent(project, level);

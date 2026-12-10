@@ -15,7 +15,7 @@ import { chatRoutes, projectChatRoutes } from "./routes/chat";
 import { userDashboardRoutes } from "./routes/userDashboard";
 import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
-import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo } from "./routes/levels";
+import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
 import { adventureRoutes } from "./routes/adventure";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
@@ -27,7 +27,7 @@ import { PublicGamePlayer } from "./views/components/PublicGamePlayer";
 import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
 import { db } from "./db/db";
-import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, questionBank } from "./db/schema";
+import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, questionBank, materiReadProgress } from "./db/schema";
 import { publicQuizQuestion } from "./utils/level";
 import { KetuaTimDashboard } from "./views/components/KetuaTimDashboard";
 import { PembuatGameDashboard } from "./views/components/PembuatGameDashboard";
@@ -895,17 +895,31 @@ const app = new Elysia()
   .get("/kota", async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     let playerName = "Tamu";
+    let userId: number | null = null;
     if (payload) {
-      const [me] = await db.select({ name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
-      if (me?.name) playerName = me.name;
+      const [me] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
+      if (me) { userId = me.id; playerName = me.name || playerName; }
     }
-    const published = await db
-      .select({ id: projects.id, title: projects.title, type: projects.type, gameType: projects.gameType })
-      .from(projects)
-      .where(eq(projects.status, "PUBLISHED"))
-      .orderBy(projects.id);
-    const places = published.map((p) => ({ id: p.id, title: p.title, kind: p.type === "MATERI" ? "MATERI" : (p.gameType || "QUIZ") }));
-    return new Response(KotaLogosPage({ places, playerName }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    const published = await db.select().from(projects).where(eq(projects.status, "PUBLISHED")).orderBy(projects.id);
+    // Kemajuan pemain per gedung (hanya jika login): jumlah level lulus untuk game, persen baca untuk materi
+    const readRows = userId
+      ? await db.select().from(materiReadProgress).where(eq(materiReadProgress.userId, userId))
+      : [];
+    const places = await Promise.all(published.map(async (p) => {
+      const kind = p.type === "MATERI" ? "MATERI" : (p.gameType || "QUIZ");
+      if (p.type === "MATERI") {
+        const rows = readRows.filter((r) => r.projectId === p.id);
+        const done = rows.some((r) => r.isCompleted);
+        const percent = done ? 100 : Math.max(0, ...rows.map((r) => Math.max(r.scrollPercentage ?? 0, r.videoWatchedPercentage ?? 0)));
+        return { id: p.id, title: p.title, kind, progress: userId ? { done: done ? 1 : 0, total: 1, percent } : null };
+      }
+      if (!userId) return { id: p.id, title: p.title, kind, progress: null, levels: p.publishedLevelCount };
+      const { levels } = await buildProgress(p, userId);
+      const passed = levels.filter((l) => l.passed).length;
+      const percent = levels.length ? Math.round((passed * 100) / levels.length) : 0;
+      return { id: p.id, title: p.title, kind, progress: { done: passed, total: levels.length, percent }, levels: levels.length };
+    }));
+    return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Tangga Yakub: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
   .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {
