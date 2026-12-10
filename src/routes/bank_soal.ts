@@ -529,27 +529,6 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     }
   })
 
-  // Debug endpoint: inspect CSV headers & first 3 rows (remove after debugging)
-  .post("/debug-csv", async ({ body }) => {
-    const formData = body as any;
-    const file = formData?.file;
-    if (!file || !(file instanceof Blob)) return { error: "no file" };
-    const text = await file.text();
-    const clean = text.startsWith('\uFEFF') ? text.slice(1) : text;
-    const firstLine = clean.split('\n')[0] || '';
-    const commaCount = (firstLine.match(/,/g) || []).length;
-    const semicolonCount = (firstLine.match(/;/g) || []).length;
-    const delim = semicolonCount > commaCount ? ';' : ',';
-    const lines = clean.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l => l.trim());
-    return {
-      delimiter: delim,
-      totalLines: lines.length,
-      header: lines[0],
-      row1: lines[1] || '',
-      row2: lines[2] || ''
-    };
-  })
-
   // ============================================================
   // AUTO-GENERATE Soal ke Project
   // ============================================================
