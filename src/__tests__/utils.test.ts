@@ -3,7 +3,7 @@ import { describe, it, expect } from "bun:test";
 import { escapeHtml } from "../utils/html";
 import {
   toLevel, firstEditableLevel, isProjectTeam, findMissingLevel,
-  publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid,
+  publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid, shuffled,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
@@ -209,5 +209,19 @@ describe("Unggah lampiran materi (file yang ditolak tidak pernah ditulis ke disk
     expect(await isValidMateriFileUrl(5, "/public/uploads/materi/6/0b6c9c52-1f7a-4d0b-9a35-5b8c3a1d2e4f.pdf", "PDF")).toBe(false);
     // Bentuk benar tetapi file tidak ada di disk
     expect(await isValidMateriFileUrl(5, "/public/uploads/materi/5/0b6c9c52-1f7a-4d0b-9a35-5b8c3a1d2e4f.pdf", "PDF")).toBe(false);
+  });
+});
+
+describe("Acak urutan soal", () => {
+  it("isi tetap sama, daftar asli tidak berubah, dan urutan benar-benar berganti", () => {
+    const soal = Array.from({ length: 30 }, (_, i) => ({ id: i + 1 }));
+    const salinan = soal.map(q => q.id);
+    const hasil = shuffled(soal);
+    expect(hasil.map(q => q.id).sort((a, b) => a - b)).toEqual(salinan);
+    expect(soal.map(q => q.id)).toEqual(salinan);
+    // 20 kali acak 30 soal: hampir mustahil semuanya sama persis dengan urutan asli
+    const urutanBerbeda = Array.from({ length: 20 }, () => shuffled(soal).map(q => q.id).join(",")).filter(u => u !== salinan.join(","));
+    expect(urutanBerbeda.length).toBeGreaterThan(0);
+    expect(shuffled([])).toEqual([]);
   });
 });

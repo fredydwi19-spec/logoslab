@@ -3,7 +3,7 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
 import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, userScores, levelAttempts, users } from "../db/schema";
 import { eq, and, max, isNull, lt, or, sql, inArray } from "drizzle-orm";
-import { publicQuizQuestion, publicFtbQuestion } from "../utils/level";
+import { publicQuizQuestion, publicFtbQuestion, shuffled } from "../utils/level";
 import { publicAdventureScene, type AdventureScene } from "../utils/adventure";
 import { loadAdventureScenes } from "./adventure";
 import { recordActivity } from "../services/streakService";
@@ -242,11 +242,12 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
     const attemptId = crypto.randomUUID();
     await db.insert(levelAttempts).values({ id: attemptId, userId: user?.id ?? null, projectId: project.id, level: levelNumber, answers: JSON.stringify(initialState) });
 
+    // Urutan soal diacak setiap kali level dimulai. Jawaban tetap dinilai per ID soal, jadi urutan tidak memengaruhi skor.
     let questions: unknown[] = [];
     if (project.gameType === "QUIZ" && "questions" in content) {
-      questions = (content.questions as (typeof questionBank.$inferSelect)[]).map(publicQuizQuestion);
+      questions = shuffled(content.questions as (typeof questionBank.$inferSelect)[]).map(publicQuizQuestion);
     } else if (project.gameType === "FILL_THE_BLANK" && "questions" in content) {
-      questions = (content.questions as (typeof gameFillTheBlank.$inferSelect)[]).map(publicFtbQuestion);
+      questions = shuffled(content.questions as (typeof gameFillTheBlank.$inferSelect)[]).map(publicFtbQuestion);
     }
     return { success: true, attemptId, level: levelNumber, maxScore: content.maxScore, questions, scene: startScene ? publicAdventureScene(startScene) : null };
   })
