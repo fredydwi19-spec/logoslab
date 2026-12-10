@@ -5,6 +5,10 @@ import { users, verificationTokens } from "../db/schema";
 import { sendVerificationEmail } from "../utils/mailer";
 import { eq, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { clientIp, lockedSeconds, recordFailure, recordSuccess } from "../services/loginLimiter";
+
+// Hash bcrypt acak untuk menyamakan waktu cek password saat akun tidak ditemukan
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 export const authRoutes = new Elysia({ prefix: "/api/auth" })
   .use(
@@ -15,8 +19,17 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
   )
   .post(
     "/login",
-    async ({ body, jwt, set, cookie }) => {
+    async ({ body, jwt, set, cookie, request, server }) => {
       const { username, password } = body;
+
+      // Batas percobaan login (src/services/loginLimiter.ts)
+      const ip = clientIp(request, server?.requestIP(request)?.address);
+      const waitSeconds = lockedSeconds(username, ip);
+      if (waitSeconds > 0) {
+        set.status = 429;
+        set.headers["Retry-After"] = String(waitSeconds);
+        return { error: `Terlalu banyak percobaan login yang gagal. Coba lagi dalam ${Math.ceil(waitSeconds / 60)} menit.` };
+      }
 
       // Find user by username or email
       const [user] = await db
@@ -24,17 +37,14 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         .from(users)
         .where(or(eq(users.username, username), eq(users.email, username)));
 
-      if (!user || !user.password) {
+      // Password tetap dicek walau akun tidak ada, agar waktu balasan sama (penyerang tidak bisa menebak akun mana yang ada)
+      const isMatch = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
+      if (!user || !user.password || !isMatch) {
+        recordFailure(username, ip);
         set.status = 401;
-        return { error: "Invalid credentials" };
+        return { error: "Username/email atau password salah." };
       }
-
-      // Check password
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) {
-        set.status = 401;
-        return { error: "Invalid credentials" };
-      }
+      recordSuccess(username, ip);
 
       // Check if verified
       if (!user.isVerified) {

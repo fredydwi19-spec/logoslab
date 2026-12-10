@@ -6,6 +6,7 @@ import {
   publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
+import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
 describe("escapeHtml", () => {
   it("mengubah karakter HTML menjadi teks biasa", () => {
@@ -130,5 +131,45 @@ describe("Adventure", () => {
     expect(story).toEqual({ sceneKey: "S1", sceneType: "STORY", title: "Judul", content: "Isi", choices: ["Tolong", "Abaikan"] });
     const challenge = publicAdventureScene(scene({ sceneKey: "T1", sceneType: "CHALLENGE", question: "?", optionA: "a", optionB: "b", optionC: "c", optionD: "d", correctAnswer: "b", nextCorrect: "S2", nextWrong: "S3", explanation: "x" }));
     expect(JSON.stringify(challenge)).not.toMatch(/correctAnswer|nextCorrect|nextWrong|explanation/);
+  });
+});
+
+describe("Batas percobaan login", () => {
+  const IP = "10.0.0.1";
+  it("akun + IP terkunci setelah 5 kali gagal, lalu terbuka lagi setelah 15 menit", () => {
+    resetLoginLimiter();
+    const t0 = 1_000_000;
+    for (let i = 0; i < MAX_FAILS_PER_ACCOUNT - 1; i++) recordFailure("budi", IP, t0);
+    expect(lockedSeconds("budi", IP, t0)).toBe(0);
+    recordFailure("budi", IP, t0);
+    expect(lockedSeconds("budi", IP, t0)).toBe(15 * 60);
+    expect(lockedSeconds("BUDI ", IP, t0)).toBe(15 * 60); // huruf besar/spasi dianggap sama
+    expect(lockedSeconds("budi", "10.0.0.2", t0)).toBe(0); // IP lain tidak ikut terkunci
+    expect(lockedSeconds("budi", IP, t0 + WINDOW_MS + 1)).toBe(0);
+  });
+
+  it("login berhasil menghapus hitungan gagal akun itu", () => {
+    resetLoginLimiter();
+    for (let i = 0; i < MAX_FAILS_PER_ACCOUNT - 1; i++) recordFailure("sari", IP);
+    recordSuccess("sari", IP);
+    recordFailure("sari", IP);
+    expect(lockedSeconds("sari", IP)).toBe(0);
+  });
+
+  it("satu IP yang mencoba banyak akun terkunci setelah 20 kali gagal", () => {
+    resetLoginLimiter();
+    for (let i = 0; i < MAX_FAILS_PER_IP; i++) recordFailure("akun" + i, IP);
+    expect(lockedSeconds("akun-baru", IP)).toBeGreaterThan(0);
+    expect(lockedSeconds("akun-baru", "10.0.0.2")).toBe(0);
+  });
+
+  it("X-Forwarded-For hanya dipakai jika TRUST_PROXY=true, dan yang dipakai nilai terakhir", () => {
+    const req = new Request("http://x/", { headers: { "x-forwarded-for": "1.1.1.1, 9.9.9.9" } });
+    const before = process.env.TRUST_PROXY;
+    delete process.env.TRUST_PROXY;
+    expect(clientIp(req, "127.0.0.1")).toBe("127.0.0.1");
+    process.env.TRUST_PROXY = "true";
+    expect(clientIp(req, "127.0.0.1")).toBe("9.9.9.9");
+    if (before === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = before;
   });
 });
