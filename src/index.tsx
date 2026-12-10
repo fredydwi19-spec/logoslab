@@ -92,7 +92,7 @@ const app = new Elysia()
       headers: { "Content-Type": "text/html; charset=utf-8" }
     });
   })
-  .onError(({ code, error, set }) => {
+  .onError(({ code, error, set, request }) => {
     if (code === 'NOT_FOUND') {
       set.status = 404;
       return {
@@ -104,9 +104,12 @@ const app = new Elysia()
 
     // Detail error hanya dicatat di log server; browser hanya menerima pesan umum
     // agar isi kode, query, dan lokasi file tidak bocor (OWASP: mode produksi).
-    console.error(`[Error] ${code}:`, error);
+    // Penolakan biasa (data salah 422/400, belum login 401, akses ditolak 403) cukup satu baris;
+    // rincian lengkap hanya untuk error server sungguhan (500).
+    const where = `${request.method} ${new URL(request.url).pathname}`;
     if (code === 'VALIDATION' || code === 'PARSE') {
       set.status = code === 'VALIDATION' ? 422 : 400;
+      console.warn(`[Ditolak ${set.status}] ${where}`);
       return {
         status: set.status,
         error: "Data yang dikirim tidak lengkap atau tidak sesuai.",
@@ -117,12 +120,14 @@ const app = new Elysia()
     // tetap memakai status itu, bukan 500.
     const presetStatus = Number(set.status);
     if (presetStatus === 401 || presetStatus === 403) {
+      console.warn(`[Ditolak ${presetStatus}] ${where}`);
       return {
         status: presetStatus,
         error: presetStatus === 401 ? "Silakan login terlebih dahulu." : "Akses ditolak.",
         code: presetStatus === 401 ? "UNAUTHORIZED" : "FORBIDDEN"
       };
     }
+    console.error(`[Error ${code}] ${where}:`, error);
     set.status = 500;
     return {
       status: 500,
