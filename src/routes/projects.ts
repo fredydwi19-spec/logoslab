@@ -263,7 +263,21 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     let targetUserId = project.idPembuat;
     let notificationMsg = "";
 
+    // Pakar dan Ketua hanya boleh memberi keputusan ACCEPT atau REVISI; revisi wajib disertai catatan
+    if (user.role === "PAKAR" || user.role === "KETUA_TIM") {
+      if (statusGiven !== "ACCEPT" && statusGiven !== "REVISI") {
+        return new Response(JSON.stringify({ error: "Keputusan review harus ACCEPT atau REVISI." }), { status: 400 });
+      }
+      if (statusGiven === "REVISI" && !String(feedback ?? "").trim()) {
+        return new Response(JSON.stringify({ error: "Tuliskan catatan revisi untuk Pembuat." }), { status: 400 });
+      }
+    }
+
     if (user.role === "PAKAR") {
+      // Hanya Pakar yang ditugaskan di proyek ini
+      if (project.idPakar !== user.id) {
+        return new Response(JSON.stringify({ error: "Anda bukan Pakar yang ditugaskan untuk proyek ini." }), { status: 403 });
+      }
       if (!["REVIEW_PAKAR", "REVISI_PAKAR"].includes(currentStatus)) {
         return new Response(JSON.stringify({ error: "Proyek tidak dalam antrean review Pakar" }), { status: 400 });
       }
@@ -298,8 +312,16 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
         notificationMsg = `Ketua Tim membutuhkan revisi pada ${subject}. Mohon cek feedback.`;
       }
     } else if (user.role === "PEMBUAT_GAME" || user.role === "PEMBUAT_MATERI") {
+      // Hanya Pembuat yang ditugaskan di proyek ini
+      if (project.idPembuat !== user.id) {
+        return new Response(JSON.stringify({ error: "Anda bukan Pembuat yang ditugaskan untuk proyek ini." }), { status: 403 });
+      }
       if (!["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"].includes(currentStatus)) {
         return new Response(JSON.stringify({ error: "Hanya proyek Draft atau Revisi yang bisa dikirim" }), { status: 400 });
+      }
+      // Tanpa Pakar, proyek akan tertahan di antrean review selamanya
+      if (!project.idPakar) {
+        return new Response(JSON.stringify({ error: "Proyek ini belum punya Pakar. Minta Ketua Tim memilih Pakar lebih dulu." }), { status: 400 });
       }
 
       // Quiz & Fill the Blank: setiap level 1..N wajib berisi minimal satu soal
@@ -359,18 +381,13 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
         }
       }
 
-      // Smart Routing: If this is a revision from Chairman, go back to Chairman.
-      // Otherwise, go to Expert (Pakar).
-      if (currentStatus === "REVISI_KETUA") {
-        newStatus = "REVIEW_KETUA";
-        const [ketuaTim] = await db.select().from(users).where(eq(users.role, "KETUA_TIM")).limit(1);
-        targetUserId = ketuaTim?.id || 0;
-        notificationMsg = `Pembuat Konten telah menyelesaikan revisi ${subject}. Silakan lakukan review akhir.`;
-      } else {
-        newStatus = "REVIEW_PAKAR";
-        targetUserId = project.idPakar || 0;
-        notificationMsg = `${isNewLevelReview ? "Level baru proyek" : "Proyek"} "${project.title}" siap untuk di-review oleh Pakar.`;
-      }
+      // Selalu ke Pakar dulu, termasuk hasil revisi dari Ketua: isi yang berubah setelah disetujui Pakar
+      // harus diperiksa Pakar lagi sebelum terbit
+      newStatus = "REVIEW_PAKAR";
+      targetUserId = project.idPakar ?? 0;
+      notificationMsg = currentStatus === "REVISI_KETUA"
+        ? `Pembuat telah menyelesaikan revisi dari Ketua Tim pada ${subject}. Silakan periksa ulang sebelum diteruskan ke Ketua.`
+        : `${isNewLevelReview ? "Level baru proyek" : "Proyek"} "${project.title}" siap untuk di-review oleh Pakar.`;
     } else {
       return new Response(JSON.stringify({ error: "Akses Ditolak" }), { status: 403 });
     }

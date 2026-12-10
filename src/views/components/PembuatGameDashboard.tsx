@@ -1144,11 +1144,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             <div x-show="!isReadOnly()" class="pt-10 flex flex-col items-center gap-3">
                <button @click="submitForReview()" class="bg-accent text-white px-12 py-5 rounded-[2rem] font-black uppercase tracking-[0.3em] shadow-2xl hover:bg-accent-hover transition-all transform hover:scale-110 active:scale-95 flex items-center gap-4">
-                  <span x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? 'KIRIM KE KETUA TIM' : 'KIRIM KE PAKAR'"></span>
+                  <span>KIRIM KE PAKAR</span>
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
                </button>
                <p class="text-xs text-slate-400 font-bold"
-                  x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Proyek akan dikirim ke Ketua Tim untuk review akhir' : '→ Proyek akan dikirim ke Pakar yang ditugaskan untuk review konten'">
+                  x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Hasil revisi dari Ketua diperiksa ulang oleh Pakar, lalu diteruskan ke Ketua Tim' : '→ Proyek akan dikirim ke Pakar yang ditugaskan untuk review konten'">
                </p>
             </div>
           </div>

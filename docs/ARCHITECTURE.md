@@ -72,13 +72,14 @@ public/uploads/            # File yang diunggah pengguna (foto profil)
 ## 04 Alur Data
 Alur terpenting: proyek konten dari dibuat sampai terbit.
 1. Ketua Tim membuat proyek (judul, jenis GAME/MATERI, pembuat, pakar, deadline). Status: `DRAFT`.
-2. Pembuat mengisi soal atau materi, lalu klik Kirim. Server mengecek bahwa dia pemilik proyek dan statusnya DRAFT/REVISI. Status menjadi `REVIEW_PAKAR`, dan Pakar mendapat notifikasi.
-3. Pakar memilih:
+2. Pembuat mengisi soal atau materi, lalu klik Kirim. Server mengecek bahwa dia Pembuat yang ditugaskan (`id_pembuat`), statusnya DRAFT/REVISI, dan proyek punya Pakar. Status menjadi `REVIEW_PAKAR`, dan Pakar mendapat notifikasi.
+3. Pakar yang ditugaskan (`id_pakar`; Pakar lain ditolak 403) memilih:
    - ACCEPT → `ACCEPTED_PAKAR`, Ketua mendapat notifikasi.
    - REVISI + feedback → `REVISI_PAKAR`, Pembuat mendapat notifikasi, kembali ke langkah 2.
 4. Ketua memilih:
    - ACCEPT → `PUBLISHED`, konten tampil untuk publik.
-   - REVISI → `REVISI_KETUA`. Setelah diperbaiki, Pembuat mengirim ulang ke `REVIEW_KETUA` (tidak lewat Pakar lagi).
+   - REVISI → `REVISI_KETUA`. Setelah diperbaiki, Pembuat mengirim ulang ke `REVIEW_PAKAR`: Pakar memeriksa ulang isi yang berubah, lalu kembali ke langkah 3 (sejak 10 Des 2026; dulu langsung ke `REVIEW_KETUA`). Status `REVIEW_KETUA` tidak dipakai lagi untuk proyek baru, tetapi Ketua tetap bisa memproses proyek lama yang masih berstatus itu.
+   - Keputusan Pakar dan Ketua hanya `ACCEPT` atau `REVISI` (lainnya ditolak 400), dan `REVISI` wajib disertai catatan.
 5. Setiap keputusan dicatat di tabel `reviews_history` dan notifikasinya di tabel `notifications`. Semua perubahan status lewat satu pintu: `POST /api/projects/:id/review`.
 6. Ketua bisa menarik konten yang sudah terbit → `UNPUBLISHED`.
 
