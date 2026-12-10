@@ -25,7 +25,7 @@ export const Navbar = ({ user }: { user: any }) => {
                 </div>
                 <div class="flex flex-col overflow-hidden">
                   <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(user.name || user.username)}</span>
-                  <span class="text-slate-500 text-xs truncate">${escapeHtml(user.email || (user.username.toLowerCase().replace(/\s+/g, '') + '@logoslab.com'))}</span>
+                  ${user.email ? `<span class="text-slate-500 text-xs truncate">${escapeHtml(user.email)}</span>` : ''}
                   <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${user.role ? user.role.replace('_', ' ') : 'MEMBER'}</span>
                 </div>
               </div>
