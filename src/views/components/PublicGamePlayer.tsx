@@ -10,17 +10,32 @@ export const PublicGamePlayer = () => {
          <div class="bg-white w-full max-w-5xl h-[95vh] md:h-[90vh] rounded-[2rem] md:rounded-[3rem] shadow-2xl flex flex-col overflow-hidden relative border-4 md:border-8 border-white/20">
             
             <template x-if="isPlaying && !gameFinished && !showLevelMap && activeGame?.gameType !== 'WORD_SEARCH' && activeGame?.gameType !== 'CROSSWORD' && activeGame?.gameType !== 'ADVENTURE'">
-               <div class="relative flex flex-col h-full">
-                  <!-- Game Header -->
-                  <div class="relative z-20 bg-primary px-4 md:px-10 py-2.5 md:py-6 text-white flex justify-between items-center gap-3 border-b-4 border-highlight">
-                     <div class="flex items-center gap-3 md:gap-4">
-                        <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="hidden sm:block h-8 md:h-10 w-auto bg-white p-1 rounded-lg" />
-                        <div>
-                           <h3 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight" x-text="activeGame?.title"></h3>
-                           <p class="text-[9px] font-medium opacity-60 uppercase tracking-widest" x-text="(levelCount() > 1 ? 'Level ' + currentLevel + ' · ' : '') + 'Soal ' + (currentIndex + 1) + ' dari ' + questions.length"></p>
+               <!-- Layar main Quiz/FTB: panggung biru tua, ilustrasi Alkitab di kiri, soal dalam balon pikiran di kanan,
+                    progres per soal di rel kanan (tablet/desktop) atau bilah atas (HP) -->
+               <div class="relative flex flex-col h-full bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden">
+                  <!-- Hiasan latar: tanda tanya dan kilau samar -->
+                  <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                     <span class="absolute -left-6 bottom-6 text-[10rem] font-black leading-none text-white/5 font-heading">?</span>
+                     <span class="absolute right-24 -top-10 text-[8rem] font-black leading-none text-white/5 font-heading rotate-12">?</span>
+                     <i class="bi bi-stars absolute left-[8%] top-1/3 text-3xl text-highlight/20"></i>
+                  </div>
+
+                  <!-- Header: waktu (Quiz), judul & nomor soal, lalu streak, skor, suara, keluar -->
+                  <div class="relative z-20 px-3 md:px-8 pt-3 md:pt-5 pb-2 flex justify-between items-start gap-3">
+                     <div class="flex items-start gap-3 md:gap-4 min-w-0">
+                        <!-- Kotak waktu seperti jam pertandingan; merah dan berdenyut di 5 detik terakhir -->
+                        <div x-show="activeGame?.gameType === 'QUIZ'" class="shrink-0 h-12 w-12 md:h-16 md:w-16 rounded-xl md:rounded-2xl flex flex-col items-center justify-center shadow-lg transition-colors"
+                             :class="timeLeft <= 5 && !showFeedback ? 'bg-red-600 anim-pulse' : 'bg-accent'" :aria-label="'Sisa waktu ' + timeLeft + ' detik'">
+                           <span class="text-lg md:text-2xl font-black leading-none tabular-nums" x-text="showFeedback ? '–' : timeLeft"></span>
+                           <span class="text-[9px] md:text-[10px] font-bold uppercase tracking-widest opacity-90">dtk</span>
+                        </div>
+                        <div x-show="activeGame?.gameType !== 'QUIZ'" class="shrink-0 h-12 w-12 md:h-16 md:w-16 rounded-xl md:rounded-2xl bg-highlight text-primary flex items-center justify-center text-2xl shadow-lg"><i class="bi bi-input-cursor-text"></i></div>
+                        <div class="min-w-0 pt-1">
+                           <h3 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight truncate" x-text="activeGame?.title"></h3>
+                           <p class="text-[10px] md:text-xs font-medium text-white/70 uppercase tracking-widest" x-text="(levelCount() > 1 ? 'Level ' + currentLevel + ' · ' : '') + 'Soal ' + (currentIndex + 1) + ' dari ' + questions.length"></p>
                         </div>
                      </div>
-                     <div class="flex items-center gap-4 md:gap-6">
+                     <div class="flex items-center gap-3 md:gap-6 shrink-0">
                         <!-- Penanda streak: muncul mulai 2 benar beruntun, berdenyut tiap bertambah, menyala Highlight mulai 5 -->
                         <template x-for="n in (streak >= 2 ? [streak] : [])" :key="n">
                            <div class="flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs md:text-sm font-black anim-bump" :class="streak >= 5 ? 'ring-2 ring-highlight shadow-[0_0_14px_rgba(255,193,7,0.7)]' : ''" :title="streak + ' jawaban benar beruntun'">
@@ -44,112 +59,157 @@ export const PublicGamePlayer = () => {
                      </div>
                   </div>
 
-                  <!-- HP: satu bilah kemajuan + "5/30" + jumlah benar (30 titik terlalu kecil di layar sempit) -->
-                  <div class="sm:hidden flex items-center gap-3 w-full bg-white px-4 py-2 border-b border-slate-100">
-                     <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                  <!-- Bilah hitung mundur Quiz (habis waktu = dianggap salah) -->
+                  <div x-show="activeGame?.gameType === 'QUIZ' && !showFeedback" class="relative z-10 px-3 md:px-8">
+                     <div class="h-1.5 bg-white/15 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-1000 ease-linear" :class="timeLeft <= 5 ? 'bg-red-500' : 'bg-highlight'" :style="'width: ' + (timeLeft / QUIZ_SECONDS * 100) + '%'"></div>
+                     </div>
+                  </div>
+
+                  <!-- HP: satu bilah kemajuan + "5/30" + jumlah benar -->
+                  <div class="sm:hidden relative z-10 flex items-center gap-3 w-full px-3 pt-2">
+                     <div class="flex-1 h-2.5 bg-white/15 rounded-full overflow-hidden">
                         <div class="h-full bg-highlight rounded-full transition-all duration-500" :style="'width: ' + (questions.length ? ((correctCount + wrongCount) / questions.length * 100) : 0) + '%'"></div>
                      </div>
-                     <span class="text-xs font-black text-primary tabular-nums" x-text="(currentIndex + 1) + '/' + questions.length"></span>
-                     <span class="text-xs font-black text-green-600 tabular-nums flex items-center gap-1" title="Jawaban benar"><i class="bi bi-check-circle-fill"></i><span x-text="correctCount"></span></span>
+                     <span class="text-xs font-black tabular-nums" x-text="(currentIndex + 1) + '/' + questions.length"></span>
+                     <span class="text-xs font-black text-green-400 tabular-nums flex items-center gap-1" title="Jawaban benar"><i class="bi bi-check-circle-fill"></i><span x-text="correctCount"></span></span>
                   </div>
-                  <!-- Tablet/desktop: progres per soal: hijau benar, merah salah, kuning soal sekarang -->
-                  <div class="hidden sm:flex gap-1 w-full bg-white px-4 md:px-10 py-2 border-b border-slate-100">
-                     <template x-for="(q, qi) in questions" :key="qi">
-                        <div class="h-2 flex-1 rounded-full transition-colors duration-300"
-                             :class="answerLog[qi] === true ? 'bg-green-500' : (answerLog[qi] === false ? 'bg-red-500' : (qi === currentIndex ? 'bg-highlight' : 'bg-slate-200'))"></div>
-                     </template>
-                  </div>
-                  <!-- Hitung mundur Quiz (habis waktu = dianggap salah) -->
-                  <div x-show="activeGame?.gameType === 'QUIZ' && !showFeedback" class="w-full bg-white px-4 md:px-10 pb-2 flex items-center gap-3">
-                     <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full rounded-full transition-all duration-1000 ease-linear" :class="timeLeft <= 5 ? 'bg-red-500' : 'bg-primary'" :style="'width: ' + (timeLeft / QUIZ_SECONDS * 100) + '%'"></div>
-                     </div>
-                     <span class="text-xs font-black tabular-nums w-10 text-right" :class="timeLeft <= 5 ? 'text-red-600 anim-pulse' : 'text-primary'" x-text="timeLeft + 's'"></span>
-                  </div>
+
                   <!-- Pop-up combo -->
-                  <div x-show="comboText" x-transition.opacity class="absolute left-1/2 -translate-x-1/2 top-28 md:top-32 z-30 bg-accent text-white px-5 py-2 rounded-full font-black uppercase tracking-widest text-xs md:text-sm whitespace-nowrap shadow-xl anim-pop pointer-events-none">
+                  <div x-show="comboText" x-transition.opacity class="absolute left-1/2 -translate-x-1/2 top-24 md:top-28 z-30 bg-accent text-white px-5 py-2 rounded-full font-black uppercase tracking-widest text-xs md:text-sm whitespace-nowrap shadow-xl anim-pop pointer-events-none">
                      <i class="bi bi-fire"></i> <span x-text="comboText"></span>
                   </div>
-                  
-                  <!-- Question Body -->
-                  <div class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 flex justify-center relative">
-                     <div class="w-full max-w-3xl text-center my-auto">
-                        <div class="inline-block bg-primary text-white px-4 py-1 rounded-full text-[9px] md:text-[10px] font-medium uppercase tracking-widest mb-4 md:mb-6" x-text="questions[currentIndex]?.difficulty + ' (+' + (questions[currentIndex]?.score || getPoints(questions[currentIndex]?.difficulty)) + ' POIN)'"></div>
-                        
-                        <!-- Quiz Content -->
-                        <template x-if="activeGame?.gameType === 'QUIZ'">
-                          <div>
-                            <!-- Soal sebagai pusat perhatian: besar dan tebal -->
-                            <h2 class="text-lg md:text-2xl font-bold text-primary mb-6 md:mb-8 leading-snug" x-text="questions[currentIndex]?.question"></h2>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-                               <template x-for="opt in ['A', 'B', 'C', 'D']">
-                                  <button @click="selectAnswer(opt)" 
-                                     :class="{
-                                        'border-highlight bg-yellow-50 scale-105': selectedAnswer === opt && !showFeedback,
-                                        'border-green-500 bg-green-50 shadow-green-100 anim-correct': showFeedback && opt === quizFeedback?.correctAnswer,
-                                        'border-red-500 bg-red-50 shadow-red-100 anim-shake': showFeedback && selectedAnswer === opt && opt !== quizFeedback?.correctAnswer,
-                                        'border-slate-100 bg-white hover:border-primary hover:shadow-xl hover:-translate-y-1': !showFeedback && selectedAnswer !== opt,
-                                        'opacity-50': showFeedback && opt !== quizFeedback?.correctAnswer && selectedAnswer !== opt
-                                     }"
-                                     class="border-4 p-3 md:p-5 rounded-xl md:rounded-2xl text-left flex items-center gap-3 transition-all group active:scale-95 disabled:cursor-default"
-                                     :disabled="showFeedback">
-                                     <span class="h-8 w-8 md:h-10 md:w-10 rounded-lg md:rounded-xl flex-shrink-0 flex items-center justify-center font-bold text-sm transition-colors" 
-                                           :class="showFeedback && opt === quizFeedback?.correctAnswer ? 'bg-green-500 text-white' : 'bg-slate-100 group-hover:bg-highlight group-hover:text-primary text-slate-400'">
-                                        <span x-text="opt"></span>
-                                     </span>
-                                     <span class="text-primary font-semibold text-sm md:text-base leading-snug" x-text="questions[currentIndex] ? questions[currentIndex]['option' + opt] : ''"></span>
-                                  </button>
-                               </template>
-                            </div>
-                          </div>
-                        </template>
 
-                        <!-- Fill The Blank Content -->
-                        <template x-if="activeGame?.gameType === 'FILL_THE_BLANK'">
-                          <div class="flex flex-col items-center">
-                            <div class="text-lg md:text-base font-medium text-primary mb-10 leading-relaxed bg-white p-5 md:p-6 rounded-[2rem] md:rounded-[3rem] shadow-inner border-2 border-slate-100 w-full" 
-                                 x-html="renderFTB(questions[currentIndex])"></div>
-                            
-                            <div class="mt-4" x-show="!showFeedback">
-                              <button @click="checkAnswerFTB()" class="bg-accent text-white px-10 py-2.5 rounded-2xl font-black uppercase tracking-widest shadow-xl hover:bg-accent-hover transition-all transform hover:scale-105">PERIKSA JAWABAN</button>
-                            </div>
-                          </div>
-                        </template>
+                  <!-- Isi: ilustrasi (tablet/desktop) | soal & jawaban | rel progres -->
+                  <div class="relative z-10 flex-1 min-h-0 flex">
+                     <!-- Ilustrasi Alkitab terbuka bercahaya dengan tanda tanya (SVG, tanpa gambar dari luar) -->
+                     <div class="hidden md:flex w-5/12 items-end justify-center pl-6 pb-6" aria-hidden="true">
+                        <svg viewBox="0 0 400 400" class="w-full max-w-sm anim-bob">
+                           <circle cx="200" cy="250" r="160" fill="#FFC107" opacity="0.08"/>
+                           <circle cx="200" cy="250" r="105" fill="#FFC107" opacity="0.10"/>
+                           <g stroke="#FFC107" stroke-width="5" stroke-linecap="round" opacity="0.55">
+                              <line x1="200" y1="175" x2="200" y2="95"/><line x1="160" y1="182" x2="120" y2="112"/><line x1="240" y1="182" x2="280" y2="112"/>
+                              <line x1="128" y1="200" x2="66" y2="152"/><line x1="272" y1="200" x2="334" y2="152"/>
+                           </g>
+                           <path d="M60 312 C110 298 160 300 200 322 C240 300 290 298 340 312 L340 300 C290 287 240 290 200 310 C160 290 110 287 60 300 Z" fill="#FFC107"/>
+                           <path d="M200 312 C160 292 112 290 66 300 L66 180 C112 168 160 170 200 192 Z" fill="#E2E8F0"/>
+                           <path d="M200 312 C240 292 288 290 334 300 L334 180 C288 168 240 170 200 192 Z" fill="#E2E8F0"/>
+                           <path d="M200 302 C160 282 112 280 72 290 L72 172 C112 160 160 162 200 184 Z" fill="#FFFFFF"/>
+                           <path d="M200 302 C240 282 288 280 328 290 L328 172 C288 160 240 162 200 184 Z" fill="#FFFFFF"/>
+                           <line x1="200" y1="184" x2="200" y2="302" stroke="#CBD5E1" stroke-width="3"/>
+                           <g stroke="#CBD5E1" stroke-width="4" stroke-linecap="round">
+                              <line x1="92" y1="200" x2="182" y2="208"/><line x1="92" y1="218" x2="182" y2="226"/><line x1="92" y1="236" x2="182" y2="244"/><line x1="92" y1="254" x2="160" y2="260"/>
+                              <line x1="218" y1="226" x2="308" y2="218"/><line x1="218" y1="244" x2="308" y2="236"/><line x1="218" y1="262" x2="290" y2="256"/>
+                           </g>
+                           <g fill="#FF5722"><rect x="257" y="186" width="8" height="28" rx="2"/><rect x="247" y="194" width="28" height="8" rx="2"/></g>
+                           <path d="M206 306 L222 306 L222 362 L214 352 L206 362 Z" fill="#FF5722"/>
+                           <text x="282" y="112" font-size="120" font-weight="900" fill="#FFFFFF" transform="rotate(12 282 112)" font-family="Poppins, sans-serif">?</text>
+                           <text x="62" y="118" font-size="84" font-weight="900" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.8" transform="rotate(-14 62 118)" font-family="Poppins, sans-serif">?</text>
+                           <text x="338" y="258" font-size="54" font-weight="900" fill="none" stroke="#FFC107" stroke-width="3" opacity="0.8" transform="rotate(20 338 258)" font-family="Poppins, sans-serif">?</text>
+                        </svg>
+                     </div>
 
-                        <!-- Educational Feedback -->
-                        <div x-show="showFeedback" x-transition class="mt-8 md:mt-10 p-6 md:p-5 rounded-2xl md:rounded-2xl text-left border-4 border-dashed"
-                             :class="isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'">
-                           <div class="flex items-center gap-3 mb-2 md:mb-3">
-                              <i class="bi text-base md:text-lg" :class="isCorrect ? 'bi-check-circle-fill text-green-600' : (timedOut ? 'bi-alarm-fill text-red-600' : 'bi-lightbulb-fill text-red-600')"></i>
-                              <h4 class="font-black uppercase tracking-widest text-xs md:text-sm" :class="isCorrect ? 'text-green-800' : 'text-red-800'">
-                                 <span x-text="isCorrect ? (streak >= 2 ? 'Tepat! ' + streak + ' benar beruntun' : 'Jawaban Kamu Tepat!') : (lostStreak >= 3 ? 'Streak ' + lostStreak + ' terputus. ' : '') + (timedOut ? 'Waktu Habis! Ini Penjelasannya:' : 'Belum Tepat, Ini Penjelasannya:')"></span>
-                              </h4>
+                     <!-- Soal dan jawaban (bisa digulir) -->
+                     <div class="flex-1 min-w-0 overflow-y-auto px-4 md:px-6 py-4 md:py-6">
+                        <div class="w-full max-w-xl mx-auto min-h-full flex flex-col justify-center">
+                           <div class="text-center md:text-left mb-3">
+                              <span class="inline-flex items-center gap-1 bg-white/10 border border-white/20 text-highlight px-3 py-1 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest" x-text="questions[currentIndex]?.difficulty + ' · +' + (questions[currentIndex]?.score || getPoints(questions[currentIndex]?.difficulty)) + ' poin'"></span>
                            </div>
-                           
-                           <div class="space-y-3">
-                             <template x-if="activeGame?.gameType === 'QUIZ'">
-                               <p class="text-slate-700 font-bold italic text-sm md:text-base leading-relaxed" x-text="quizFeedback?.explanation"></p>
-                             </template>
-                             <template x-if="activeGame?.gameType === 'FILL_THE_BLANK'">
-                               <div class="space-y-3">
-                                 <template x-for="(res, ridx) in submissionResults" :key="ridx">
-                                   <div class="text-xs md:text-sm font-bold border-l-4 pl-4 py-1" :class="res.isCorrect ? 'border-green-400 bg-green-100/30' : 'border-red-400 bg-red-100/30'">
-                                     <span class="text-primary uppercase tracking-tighter" x-text="res.correctAnswer"></span>: 
-                                     <span class="text-slate-500 italic" x-text="res.explanation"></span>
-                                   </div>
+
+                           <!-- Balon pikiran berisi soal; titik-titik kecil mengarah ke ilustrasi -->
+                           <div class="relative mb-5 md:mb-6">
+                              <div class="relative bg-white text-primary rounded-[2rem] md:rounded-[2.5rem] px-5 py-6 md:px-8 md:py-8 shadow-2xl ring-4 ring-white/20">
+                                 <template x-if="activeGame?.gameType === 'QUIZ'">
+                                    <h2 class="font-heading text-lg md:text-2xl font-bold leading-snug text-center" x-text="questions[currentIndex]?.question"></h2>
                                  </template>
-                               </div>
-                             </template>
+                                 <template x-if="activeGame?.gameType === 'FILL_THE_BLANK'">
+                                    <div class="text-base md:text-lg font-medium leading-relaxed text-center" x-html="renderFTB(questions[currentIndex])"></div>
+                                 </template>
+                              </div>
+                              <span class="hidden md:block absolute -left-5 bottom-4 h-5 w-5 rounded-full bg-white ring-4 ring-white/20"></span>
+                              <span class="hidden md:block absolute -left-11 bottom-0 h-3 w-3 rounded-full bg-white ring-2 ring-white/20"></span>
+                              <span class="md:hidden absolute left-10 -bottom-3 h-6 w-6 rotate-45 bg-white"></span>
                            </div>
-                           
-                           <!-- Tablet/desktop: tombol di dalam kotak penjelasan. HP: tombol menempel di bawah layar (lihat di bawah) -->
-                           <div class="hidden md:flex mt-6 justify-end">
-                              <button @click="nextQuestion()" class="bg-primary text-white px-8 py-2 rounded-full font-black uppercase tracking-widest hover:bg-primary-dark transition-all shadow-lg flex items-center gap-2 text-sm">
-                                 <span x-text="currentIndex === questions.length - 1 ? 'LIHAT HASIL AKHIR' : 'SOAL BERIKUTNYA'"></span>
-                                 <i class="bi bi-arrow-right"></i>
-                              </button>
+
+                           <!-- Pilihan jawaban Quiz: tombol putih bertumpuk; benar hijau + centang, salah merah + silang -->
+                           <template x-if="activeGame?.gameType === 'QUIZ'">
+                              <div class="grid grid-cols-1 gap-2.5 md:gap-3 md:max-w-md md:mx-auto w-full">
+                                 <template x-for="opt in ['A', 'B', 'C', 'D']">
+                                    <button @click="selectAnswer(opt)"
+                                       :class="{
+                                          'border-highlight bg-yellow-50 scale-[1.02]': selectedAnswer === opt && !showFeedback,
+                                          'border-green-500 bg-green-50 anim-correct': showFeedback && opt === quizFeedback?.correctAnswer,
+                                          'border-red-500 bg-red-50 anim-shake': showFeedback && selectedAnswer === opt && opt !== quizFeedback?.correctAnswer,
+                                          'border-transparent bg-white hover:border-highlight hover:-translate-y-0.5': !showFeedback && selectedAnswer !== opt,
+                                          'border-transparent bg-white opacity-50': showFeedback && opt !== quizFeedback?.correctAnswer && selectedAnswer !== opt
+                                       }"
+                                       class="w-full border-4 px-3 py-2.5 md:px-4 md:py-3 rounded-xl md:rounded-2xl text-left flex items-center gap-3 transition-all group shadow-lg active:scale-95 disabled:cursor-default"
+                                       :disabled="showFeedback">
+                                       <span class="h-8 w-8 md:h-9 md:w-9 rounded-lg md:rounded-xl flex-shrink-0 flex items-center justify-center font-bold text-sm transition-colors"
+                                             :class="showFeedback && opt === quizFeedback?.correctAnswer ? 'bg-green-500 text-white' : (showFeedback && selectedAnswer === opt ? 'bg-red-500 text-white' : 'bg-primary/10 text-primary group-hover:bg-highlight')">
+                                          <span x-text="opt"></span>
+                                       </span>
+                                       <span class="flex-1 text-primary font-semibold text-sm md:text-base leading-snug" x-text="questions[currentIndex] ? questions[currentIndex]['option' + opt] : ''"></span>
+                                       <i x-show="showFeedback && opt === quizFeedback?.correctAnswer" class="bi bi-check-circle-fill text-green-600 text-lg"></i>
+                                       <i x-show="showFeedback && selectedAnswer === opt && opt !== quizFeedback?.correctAnswer" class="bi bi-x-circle-fill text-red-600 text-lg"></i>
+                                    </button>
+                                 </template>
+                              </div>
+                           </template>
+
+                           <!-- Fill the Blank: tombol periksa -->
+                           <template x-if="activeGame?.gameType === 'FILL_THE_BLANK'">
+                              <div class="text-center mt-2 md:mt-0" x-show="!showFeedback">
+                                 <button @click="checkAnswerFTB()" class="bg-accent text-white px-10 py-3 rounded-xl font-black uppercase tracking-widest shadow-xl hover:bg-accent-hover transition-all active:scale-95">Periksa Jawaban</button>
+                              </div>
+                           </template>
+
+                           <!-- Pembahasan setelah menjawab -->
+                           <div x-show="showFeedback" x-transition x-effect="if (showFeedback) setTimeout(() => $el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150)" class="mt-5 md:mt-6 p-4 md:p-5 rounded-2xl text-left bg-white text-slate-700 border-l-8 shadow-xl md:max-w-md md:mx-auto w-full"
+                                :class="isCorrect ? 'border-green-500' : 'border-red-500'">
+                              <div class="flex items-center gap-2 mb-2">
+                                 <i class="bi text-base md:text-lg" :class="isCorrect ? 'bi-check-circle-fill text-green-600' : (timedOut ? 'bi-alarm-fill text-red-600' : 'bi-lightbulb-fill text-red-600')"></i>
+                                 <h4 class="font-black uppercase tracking-widest text-xs md:text-sm" :class="isCorrect ? 'text-green-800' : 'text-red-800'">
+                                    <span x-text="isCorrect ? (streak >= 2 ? 'Tepat! ' + streak + ' benar beruntun' : 'Jawaban Kamu Tepat!') : (lostStreak >= 3 ? 'Streak ' + lostStreak + ' terputus. ' : '') + (timedOut ? 'Waktu Habis! Ini Penjelasannya:' : 'Belum Tepat, Ini Penjelasannya:')"></span>
+                                 </h4>
+                              </div>
+                              <template x-if="activeGame?.gameType === 'QUIZ'">
+                                 <p class="font-semibold italic text-sm md:text-base leading-relaxed" x-text="quizFeedback?.explanation"></p>
+                              </template>
+                              <template x-if="activeGame?.gameType === 'FILL_THE_BLANK'">
+                                 <div class="space-y-2">
+                                    <template x-for="(res, ridx) in submissionResults" :key="ridx">
+                                       <div class="text-xs md:text-sm font-bold border-l-4 pl-3 py-1" :class="res.isCorrect ? 'border-green-400 bg-green-50' : 'border-red-400 bg-red-50'">
+                                          <span class="text-primary uppercase tracking-tighter" x-text="res.correctAnswer"></span>:
+                                          <span class="text-slate-500 italic" x-text="res.explanation"></span>
+                                       </div>
+                                    </template>
+                                 </div>
+                              </template>
+                              <!-- Tablet/desktop: tombol lanjut. HP: tombol menempel di bilah bawah -->
+                              <div class="hidden md:flex mt-4 justify-end">
+                                 <button @click="nextQuestion()" class="bg-accent text-white px-6 py-2.5 rounded-xl font-black uppercase tracking-widest hover:bg-accent-hover transition-all shadow-lg flex items-center gap-2 text-xs">
+                                    <span x-text="currentIndex === questions.length - 1 ? 'Lihat Hasil Akhir' : 'Soal Berikutnya'"></span>
+                                    <i class="bi bi-arrow-right"></i>
+                                 </button>
+                              </div>
                            </div>
                         </div>
+                     </div>
+
+                     <!-- Rel progres (tablet/desktop): titik per soal, hijau benar, merah salah; soal sekarang berupa lingkaran bernomor -->
+                     <div class="hidden sm:flex flex-col items-center w-14 md:w-16 shrink-0 py-4 md:py-6 border-l border-white/10 bg-white/5" :aria-label="'Soal ' + (currentIndex + 1) + ' dari ' + questions.length">
+                        <span class="text-[10px] font-black text-white/60 tabular-nums mb-2" x-text="(currentIndex + 1) + '/' + questions.length"></span>
+                        <div class="flex-1 min-h-0 flex flex-col items-center justify-between gap-0.5 w-full">
+                           <template x-for="(q, qi) in questions" :key="qi">
+                              <div class="flex items-center justify-center w-full min-h-0" :class="qi === currentIndex ? 'shrink-0' : 'flex-1 max-h-4'">
+                                 <span x-show="qi === currentIndex" class="h-8 w-8 rounded-full bg-highlight text-primary text-xs font-black flex items-center justify-center ring-4 ring-highlight/30 tabular-nums" x-text="qi + 1"></span>
+                                 <span x-show="qi !== currentIndex" class="h-full max-h-2.5 w-2.5 rounded-full transition-colors duration-300"
+                                       :class="answerLog[qi] === true ? 'bg-green-400' : (answerLog[qi] === false ? 'bg-red-400' : 'bg-white/25')"></span>
+                              </div>
+                           </template>
+                        </div>
+                        <span class="mt-2 text-[10px] font-black text-green-400 tabular-nums flex flex-col items-center" title="Jawaban benar"><i class="bi bi-check-circle-fill"></i><span x-text="correctCount"></span></span>
                      </div>
                   </div>
 
@@ -529,9 +589,13 @@ export const PublicGamePlayer = () => {
       @keyframes lgBump { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
       .anim-correct { animation: lgPop 0.35s ease-out, lgGlow 0.8s ease-out; }
       .anim-bump { animation: lgBump 0.4s ease-out; }
+      /* Ilustrasi layar Quiz bergerak naik-turun pelan */
+      @keyframes lgBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+      .anim-bob { animation: lgBob 4s ease-in-out infinite; }
+      .font-heading { font-family: 'Poppins', sans-serif; }
       .confetti-piece { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: lgConfetti 2.5s ease-in forwards; }
       @media (prefers-reduced-motion: reduce) {
-        .anim-pop, .anim-shake, .anim-pulse, .anim-float, .anim-count, .anim-star, .anim-correct, .anim-bump { animation: none; }
+        .anim-pop, .anim-shake, .anim-pulse, .anim-float, .anim-count, .anim-star, .anim-correct, .anim-bump, .anim-bob { animation: none; }
         .confetti-piece { display: none; }
       }
     </style>

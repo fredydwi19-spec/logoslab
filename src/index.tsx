@@ -861,6 +861,7 @@ const app = new Elysia()
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
         <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
       </head>
       <body class="bg-slate-100 font-sans antialiased h-screen flex flex-col">
