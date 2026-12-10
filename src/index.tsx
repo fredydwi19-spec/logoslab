@@ -39,6 +39,7 @@ import { MateriViewer, MateriViewerScript } from "./views/components/MateriViewe
 import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { DuelArenaPage } from "./views/pages/DuelArenaPage";
 import { TanggaYakubGame } from "./views/pages/TanggaYakubPage";
+import { KotaLogosPage } from "./views/pages/KotaLogosPage";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
@@ -888,6 +889,23 @@ const app = new Elysia()
     return new Response(pageHtml, {
       headers: { "Content-Type": "text/html; charset=utf-8" }
     });
+  })
+  // Kota Logos: dunia 3D untuk menjelajah dan masuk ke game/materi yang sudah terbit. Terbuka untuk semua;
+  // aturan masuk (misalnya wajib login untuk Tangga Yakub) tetap dicek di halaman game masing-masing.
+  .get("/kota", async ({ jwt, cookie }) => {
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    let playerName = "Tamu";
+    if (payload) {
+      const [me] = await db.select({ name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
+      if (me?.name) playerName = me.name;
+    }
+    const published = await db
+      .select({ id: projects.id, title: projects.title, type: projects.type, gameType: projects.gameType })
+      .from(projects)
+      .where(eq(projects.status, "PUBLISHED"))
+      .orderBy(projects.id);
+    const places = published.map((p) => ({ id: p.id, title: p.title, kind: p.type === "MATERI" ? "MATERI" : (p.gameType || "QUIZ") }));
+    return new Response(KotaLogosPage({ places, playerName }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Tangga Yakub: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
   .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {

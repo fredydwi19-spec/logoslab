@@ -273,6 +273,7 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
                 : `<a href="${tryHref}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> Coba Main Sekarang</a>
                    <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all">Daftar Gratis</button>`}
             </div>
+            <a href="/kota" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-white hover:text-highlight transition-colors"><i class="bi bi-buildings text-highlight"></i> Jelajahi Kota Logos, dunia 3D berisi semua game <i class="bi bi-arrow-right"></i></a>
             ${user ? "" : `<p class="mt-4 text-sm text-white/70"><i class="bi bi-check-circle-fill text-highlight"></i> Gratis, tanpa daftar: Level 1 setiap game langsung bisa dimainkan</p>`}
             <div class="mt-10 flex flex-wrap justify-center ${demo ? "lg:justify-start" : ""} gap-2 text-xs font-bold">
               ${Object.entries(GAME_TYPE_LABELS).map(([type, label]) => `<span class="bg-white/10 border border-white/20 px-3 py-1.5 rounded-full flex items-center gap-1"><i class="bi ${coverOf(type).icon} text-highlight"></i> ${label}</span>`).join("")}

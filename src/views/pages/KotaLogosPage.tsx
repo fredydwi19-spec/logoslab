@@ -1,0 +1,147 @@
+import { FAVICON_TAGS } from "../../utils/html";
+
+// Satu gedung di Kota Logos = satu proyek yang sudah terbit
+export type KotaPlace = { id: number; title: string; kind: string };
+
+// Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
+// Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
+export function KotaLogosPage({ places, playerName }: { places: KotaPlace[]; playerName: string }) {
+  // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
+  const dataJson = JSON.stringify({ places, playerName }).replace(/</g, "\\u003c");
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">${FAVICON_TAGS}
+  <title>Kota Logos - Logos Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/public/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+  <style>
+    html, body { overscroll-behavior: none; }
+    .font-heading { font-family: Poppins, Inter, sans-serif; }
+    .kota-touch { display: none; }
+    @media (pointer: coarse) { .kota-touch { display: flex; } .kota-keys { display: none; } }
+  </style>
+</head>
+<body class="bg-primary-dark font-sans antialiased h-[100dvh] overflow-hidden text-white select-none">
+  <script type="application/json" id="kota-data">${dataJson}</script>
+  <div id="kota-stage" class="fixed inset-0"></div>
+
+  <!-- Bar atas: keluar, nama wilayah, daftar gedung, kualitas grafik -->
+  <div class="fixed top-0 inset-x-0 p-3 flex items-start gap-2 pointer-events-none" style="padding-top: max(0.75rem, env(safe-area-inset-top))">
+    <a href="/" aria-label="Keluar dari Kota Logos" class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-sm font-bold hover:bg-primary-dark">
+      <i class="bi bi-box-arrow-left"></i><span class="hidden sm:inline">Keluar</span>
+    </a>
+    <div class="flex-1 flex justify-center">
+      <div class="rounded-xl bg-primary-dark/80 backdrop-blur px-4 py-2 text-center">
+        <div class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Kota Logos</div>
+        <div id="kota-region" class="font-heading font-extrabold text-sm sm:text-base leading-tight">Alun-alun Kota</div>
+      </div>
+    </div>
+    <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
+      <button type="button" id="kota-list-open" aria-label="Daftar Gedung" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold">
+        <i class="bi bi-list-ul"></i><span class="hidden sm:inline">Daftar Gedung</span>
+      </button>
+      <button type="button" id="kota-quality" class="rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-xs font-bold hover:bg-primary-dark">Grafik</button>
+    </div>
+  </div>
+
+  <!-- Pesan singkat saat masuk wilayah baru -->
+  <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-24 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
+
+  ${places.length === 0 ? `
+  <div class="fixed top-36 left-1/2 -translate-x-1/2 w-[90vw] max-w-sm rounded-2xl bg-primary-dark/90 p-4 text-center text-sm">
+    <i class="bi bi-hourglass-split text-highlight text-xl"></i>
+    <p class="mt-1 font-bold">Belum ada game atau materi yang terbit.</p>
+    <p class="text-white/70">Gedung-gedung akan terbuka setelah karya disetujui Pakar.</p>
+  </div>` : ""}
+
+  <!-- Tombol masuk gedung (muncul saat dekat pintu) -->
+  <div id="kota-enter" class="hidden fixed left-1/2 -translate-x-1/2 bottom-40 sm:bottom-8 w-[92vw] max-w-sm">
+    <div class="rounded-2xl bg-primary-dark/90 backdrop-blur p-3 flex items-center gap-3 shadow-xl border border-white/10">
+      <div class="flex-1 min-w-0">
+        <div id="kota-enter-kind" class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight"></div>
+        <div id="kota-enter-title" class="font-heading font-extrabold truncate"></div>
+      </div>
+      <button type="button" id="kota-enter-btn" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-black">
+        <i class="bi bi-door-open-fill"></i> Masuk <span class="kota-keys text-[10px] font-bold opacity-80">(E)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Petunjuk keyboard (layar besar) -->
+  <div class="kota-keys fixed bottom-3 left-3 rounded-xl bg-primary-dark/70 px-3 py-2 text-[11px] text-white/80 leading-relaxed">
+    <b class="text-white">W A S D</b> / panah: jalan · <b class="text-white">Shift</b>: lari · <b class="text-white">Spasi</b>: lompat<br>
+    Geser mouse: putar kamera · Roda: zoom · <b class="text-white">E</b>: masuk gedung
+  </div>
+
+  <!-- Kontrol sentuh (HP) -->
+  <div id="kota-joy" class="kota-touch fixed left-5 bottom-6 w-32 h-32 rounded-full bg-white/15 border-2 border-white/30 touch-none" style="margin-bottom: env(safe-area-inset-bottom)" aria-label="Joystick untuk berjalan">
+    <div id="kota-knob" class="absolute left-1/2 top-1/2 w-14 h-14 rounded-full bg-white/80 shadow-lg" style="transform: translate(-50%, -50%)"></div>
+  </div>
+  <button type="button" id="kota-jump" class="kota-touch fixed right-5 bottom-10 w-20 h-20 rounded-full bg-accent/90 items-center justify-center text-sm font-black shadow-lg touch-none" style="margin-bottom: env(safe-area-inset-bottom)">
+    <span class="flex flex-col items-center"><i class="bi bi-arrow-up-circle-fill text-2xl"></i>Lompat</span>
+  </button>
+
+  <!-- Daftar gedung: cara lain untuk masuk tanpa berjalan -->
+  <div id="kota-list" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-list-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-buildings text-highlight text-xl"></i>
+        <h2 id="kota-list-title" class="flex-1 font-heading font-extrabold text-lg">Daftar Gedung</h2>
+        <button type="button" id="kota-list-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-list-body" class="p-4 overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Pilihan Quiz untuk Menara Tangga Yakub -->
+  <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-bar-chart-steps text-highlight text-xl"></i>
+        <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Tangga Yakub</h2>
+        <button type="button" id="kota-tangga-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <p class="px-4 pt-3 text-sm text-white/70">Pilih Quiz yang ingin kamu daki bersama para bot. Wajib masuk akun.</p>
+      <div id="kota-tangga-list" class="p-4 overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Sedang memuat -->
+  <div id="kota-loading" class="fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3">
+    <i class="bi bi-buildings text-highlight text-5xl animate-pulse"></i>
+    <p class="font-heading font-extrabold text-xl">Membangun Kota Logos...</p>
+    <p class="text-sm text-white/60">Sebentar ya, dunia 3D sedang disiapkan.</p>
+  </div>
+
+  <!-- Gagal: perangkat tidak mendukung 3D atau pustaka gagal dimuat -->
+  <div id="kota-error" class="hidden fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3 p-6 text-center">
+    <i class="bi bi-exclamation-triangle text-highlight text-5xl"></i>
+    <p class="font-heading font-extrabold text-xl">Kota Logos tidak bisa dibuka di perangkat ini</p>
+    <p class="text-sm text-white/70 max-w-sm">Browser kamu belum mendukung grafik 3D, atau koneksi sedang lambat. Kamu tetap bisa bermain lewat daftar game.</p>
+    <div class="flex flex-wrap justify-center gap-2 mt-2">
+      <a href="/dashboard/games" class="rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-bold">Lihat Daftar Game</a>
+      <a href="/" class="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 font-bold">Kembali ke Beranda</a>
+    </div>
+  </div>
+  <noscript><div class="fixed inset-0 bg-primary-dark flex items-center justify-center p-6 text-center">Aktifkan JavaScript untuk membuka Kota Logos.</div></noscript>
+
+  <script>
+    // Jika dunia belum tampil dalam 20 detik (pustaka 3D gagal dimuat), tampilkan pesan gagal
+    setTimeout(function () {
+      var loading = document.getElementById('kota-loading');
+      if (loading && !loading.classList.contains('hidden')) {
+        loading.classList.add('hidden');
+        document.getElementById('kota-error').classList.remove('hidden');
+      }
+    }, 20000);
+  </script>
+  <script type="module" src="/public/js/kota-logos.js?v=3"></script>
+</body>
+</html>`;
+}
+
