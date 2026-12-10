@@ -7,6 +7,7 @@ import {
   randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
+import { planBots, BOT_ACCURACY, BOT_NAMES } from "../utils/tangga";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
@@ -252,5 +253,25 @@ describe("Acak urutan pilihan jawaban Quiz", () => {
       expect(toShownLetter("C", rusak)).toBe("C");
     }
     expect(toOriginalLetter("X", "CADB")).toBe("X");
+  });
+});
+
+describe("Tangga Yakub: pilihan bot", () => {
+  it("9 bot dengan nama, setiap pilihan berupa huruf A–D", () => {
+    expect(BOT_NAMES.length).toBe(BOT_ACCURACY.length);
+    const plan = planBots("C");
+    expect(plan.length).toBe(9);
+    for (const l of plan) expect(["A", "B", "C", "D"]).toContain(l);
+  });
+
+  it("bot benar sesuai peluangnya, dan pilihan salah tidak pernah sama dengan jawaban benar", () => {
+    expect(planBots("B", () => 0)).toEqual(Array(9).fill("B")); // angka acak 0: semua bot benar
+    const allWrong = planBots("B", () => 0.99); // angka acak 0,99: semua bot salah
+    expect(allWrong.every(l => l !== "B")).toBe(true);
+    // Rata-rata 2.000 soal: bot paling pintar ~85% benar, bot terakhir ~40%
+    const hits = Array(9).fill(0);
+    for (let i = 0; i < 2000; i++) planBots("A").forEach((l, b) => { if (l === "A") hits[b]++; });
+    expect(hits[0] / 2000).toBeGreaterThan(0.8);
+    expect(hits[8] / 2000).toBeLessThan(0.46);
   });
 });

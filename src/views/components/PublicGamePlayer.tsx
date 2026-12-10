@@ -257,6 +257,10 @@ export const PublicGamePlayer = () => {
                            <button @click="beginCountdown()" class="w-full bg-accent text-white py-4 rounded-xl font-black uppercase tracking-widest hover:bg-accent-hover transition-all shadow-xl flex items-center justify-center gap-2">
                               <i class="bi bi-play-fill text-xl"></i> Mulai
                            </button>
+                           <!-- Mode Tangga Yakub: soal Quiz yang sama, dijawab dengan melompat ke kotak jawaban melawan bot -->
+                           <a x-show="activeGame?.gameType === 'QUIZ'" :href="'/play/' + activeGame?.id + '/tangga'" class="mt-3 w-full bg-white/10 hover:bg-white/20 border-2 border-highlight/60 text-white py-3 rounded-xl font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 text-sm">
+                              <i class="bi bi-bar-chart-steps text-highlight text-lg"></i> Main Tangga Yakub
+                           </a>
                            <button @click="quitGame()" class="mt-3 text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali</button>
                         </div>
                      </template>

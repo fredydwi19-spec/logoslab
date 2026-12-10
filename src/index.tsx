@@ -38,6 +38,7 @@ import { KetuaTimAllProjects } from "./views/components/KetuaTimAllProjects";
 import { MateriViewer, MateriViewerScript } from "./views/components/MateriViewer";
 import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { DuelArenaPage } from "./views/pages/DuelArenaPage";
+import { TanggaYakubGame } from "./views/pages/TanggaYakubPage";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
@@ -887,6 +888,44 @@ const app = new Elysia()
     return new Response(pageHtml, {
       headers: { "Content-Type": "text/html; charset=utf-8" }
     });
+  })
+  // Tangga Yakub: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
+  .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {
+    const projectId = Number(params.id);
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    if (!payload) {
+      set.status = 302;
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent(`/play/${projectId}/tangga`);
+      return "";
+    }
+    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+    if (!project || project.type !== "GAME" || project.gameType !== "QUIZ" || project.status !== "PUBLISHED") {
+      set.status = 404;
+      return "Game Quiz tidak ditemukan";
+    }
+    await db.insert(gamePlayLogs).values({ projectId });
+
+    const pageHtml = `
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
+        <title>Tangga Yakub: ${escapeHtml(project.title)} - Logos Lab</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="/public/js/tailwind-config.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
+        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+      </head>
+      <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
+        <main class="flex-1 min-h-0">
+          ${TanggaYakubGame({ projectId, title: project.title })}
+        </main>
+      </body>
+      </html>
+    `;
+    return new Response(pageHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   .get("/duel/:id", async ({ params, jwt, cookie, set }) => {
     const auth = cookie.auth;
