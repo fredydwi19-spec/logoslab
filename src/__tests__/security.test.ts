@@ -121,3 +121,15 @@ describe("Situs publik", () => {
     expect(res.headers.get("content-type")).toContain("icon");
   });
 });
+
+describe("Header keamanan", () => {
+  it("halaman, API, file statis, dan 404 membawa header keamanan", async () => {
+    for (const path of ["/", "/api/projects/0", "/public/favicon.png", "/halaman-yang-tidak-ada"]) {
+      const res = await fetch(`${BASE_URL}${path}`);
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
+      expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    }
+  });
+});

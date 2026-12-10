@@ -45,7 +45,27 @@ import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
 import { authCookieOptions } from "./utils/authCookie";
 
+// Header keamanan untuk semua balasan (halaman, API, file statis):
+// - nosniff: browser tidak menebak jenis file (file unggahan tidak dijalankan sebagai skrip)
+// - SAMEORIGIN / frame-ancestors: halaman hanya boleh dimuat dalam iframe situs ini sendiri (cegah clickjacking)
+// - Referrer-Policy: alamat lengkap halaman tidak dikirim ke situs lain
+// - Permissions-Policy: kamera, mikrofon, dan lokasi tidak dipakai
+// - HSTS hanya jika SITE_URL memakai https (browser selalu memakai HTTPS untuk situs ini)
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Content-Security-Policy": "frame-ancestors 'self'",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  ...((process.env.SITE_URL ?? "").trim().startsWith("https://")
+    ? { "Strict-Transport-Security": "max-age=15552000" }
+    : {}),
+};
+
 const app = new Elysia()
+  .onRequest(({ set }) => {
+    Object.assign(set.headers, SECURITY_HEADERS);
+  })
   .use(staticPlugin({
     assets: "public",
     prefix: "/public"
