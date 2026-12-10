@@ -27,7 +27,7 @@ Catatan: percobaan memindahkan sebagian halaman ke React (Agustus 2026) beserta 
 | Ekspor/impor dokumen | xlsx (impor & template Excel Bank Soal) | ^0.18.5 |
 | Email | Nodemailer lewat SMTP | ^8.0.7 |
 | AI | Google Gemini (chat), Hugging Face FLUX.1-schnell + Pollinations (thumbnail) | – |
-| Hosting | **[perlu diisi]** | |
+| Hosting | VPS (server sewaan); penyedia belum dipilih | |
 | Lingkungan lokal | `bun run dev` → http://localhost:3000 | |
 
 ## 03 Struktur Folder
@@ -97,7 +97,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - AI: `GEMINI_API_KEY`, `HF_TOKEN`
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
 - **Lokal:** http://localhost:3000
-- **Produksi:** **[perlu diisi]**
+- **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli.
 
 ## 06 Situs Publik
 Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/materi/:id`).
@@ -105,7 +105,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 - `sitemap.xml` berisi daftar halaman publik. Status: **belum ada**.
 - Favicon persegi dan `favicon.ico` di folder publik paling atas. Status: **belum ada**.
 - Setiap halaman punya `<title>` dan `<meta name="description">` yang jelas. Status: sudah ada di `MainLayout.tsx`; halaman dashboard hanya punya `<title>`.
-- Situs terdaftar di Google Search Console. File verifikasi `google....html` jangan dihapus. Status: **[perlu diisi]**.
+- Situs terdaftar di Google Search Console. File verifikasi `google....html` jangan dihapus. Status: **belum didaftarkan** (menunggu domain).
 
 ## 07 Pertumbuhan Aplikasi
 - Satu fitur = satu file di `src/routes/` (API) + komponen di `src/views/`. Jangan menumpuk semua fitur di `src/index.tsx`.

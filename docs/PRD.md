@@ -17,7 +17,7 @@
 - Belum ada wadah tempat pakar, guru, dan mahasiswa bisa bersama-sama menyusun, meninjau, dan menerbitkan konten belajar Alkitab yang akurat secara teologis.
 
 ## 03 Tujuan
-**[perlu diisi]** Satu tujuan yang bisa diukur. Contoh bentuknya: "Pada [tahun], [jumlah] game dan materi terbit lewat alur review tim, dan [jumlah] pengguna aktif menyelesaikan minimal satu aktivitas per minggu."
+Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit lewat alur review tim, 100 mahasiswa terdaftar sebagai Pengguna, dan 30 pengguna aktif menyelesaikan minimal satu game atau materi per minggu.
 
 ## 04 Pengguna dan Hak Akses
 | Peran | Siapa orangnya | Boleh melakukan |
@@ -123,11 +123,12 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu 
 - Aplikasi mobile Android/iOS
 
 ## 07 Ukuran Keberhasilan
-**[perlu diisi]** Contoh yang bisa diukur dari data yang sudah tercatat di sistem:
-- Jumlah proyek yang terbit per bulan.
-- Rata-rata waktu dari DRAFT sampai PUBLISHED.
-- Jumlah pengguna yang menyelesaikan minimal satu game/materi per minggu.
+Target uji coba sampai awal semester genap 2027 (sekitar Februari 2027). Semua angka diukur dari data yang sudah tercatat di sistem:
+- 10 game dan materi berstatus PUBLISHED.
+- 100 akun Pengguna (`USER`) terdaftar.
+- 30 pengguna menyelesaikan minimal satu game atau materi per minggu.
 - Tidak ada konten yang terbit tanpa persetujuan Pakar.
+- Dipantau juga: jumlah proyek yang terbit per bulan dan rata-rata waktu dari DRAFT sampai PUBLISHED.
 
 ## 08 Batasan dan Ketentuan
 - **Data pribadi/rahasia:** ada. Email, password (disimpan dalam bentuk hash), foto profil, skor, dan jurnal refleksi pengguna. Jurnal refleksi bersifat pribadi dan hanya boleh dilihat pemiliknya. Data pengguna tidak boleh tampil di halaman publik selain nama tampilan.
@@ -135,4 +136,4 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu 
   - Semua konten wajib lolos review Pakar sebelum terbit (akurasi teologis).
   - UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
   - Gambar dan materi yang diunggah tidak boleh melanggar hak cipta.
-- **Tenggat:** **[perlu diisi]**
+- **Tenggat:** awal semester genap 2027 (sekitar Februari 2027). Website sudah live di server produksi dan dipakai mahasiswa.
