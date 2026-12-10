@@ -215,7 +215,9 @@ export async function getDashboardKpiSummary() {
 export async function getUserDashboardSummary(userId: number) {
   // 1. KPI
   const scoresResult = await db.select({ score: userScores.score, projectId: userScores.projectId }).from(userScores).where(eq(userScores.userId, userId));
-  const totalXP = scoresResult.reduce((sum, s) => sum + s.score, 0);
+  // XP diambil dari users.total_xp (sumber yang sama dengan dashboard pemain & leaderboard)
+  const [xpRow] = await db.select({ totalXp: users.totalXp }).from(users).where(eq(users.id, userId));
+  const totalXP = xpRow?.totalXp ?? 0;
 
   const badgesResult = await db.select({ count: sql<number>`count(*)` }).from(achievements).where(eq(achievements.userId, userId));
   const badges = Number(badgesResult[0]?.count ?? 0);

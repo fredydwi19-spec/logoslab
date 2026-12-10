@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
-import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, userScores, levelAttempts } from "../db/schema";
+import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, userScores, levelAttempts, users } from "../db/schema";
 import { eq, and, max, isNull, lt, or, sql, inArray } from "drizzle-orm";
 import { publicQuizQuestion, publicFtbQuestion } from "../utils/level";
 import { publicAdventureScene, type AdventureScene } from "../utils/adventure";
@@ -387,11 +387,22 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
 
     const before = await buildProgress(project, user.id);
     const target = before.levels.find(l => l.level === attempt.level);
-    await db.insert(userScores).values({ userId: user.id, projectId: project.id, score, level: attempt.level });
+    // XP = kenaikan skor terbaik di level ini. Mengulang level tanpa memecahkan rekor tidak menambah XP,
+    // jadi XP tidak bisa "dipanen" dengan memainkan level yang sama berulang-ulang.
+    const previousBest = target?.bestScore ?? 0;
+    const xpEarned = Math.max(0, score - previousBest);
+    await db.transaction(async (tx) => {
+      await tx.insert(userScores).values({ userId: user.id, projectId: project.id, score, level: attempt.level });
+      if (xpEarned > 0) {
+        await tx.update(users).set({ totalXp: sql`COALESCE(${users.totalXp}, 0) + ${xpEarned}` }).where(eq(users.id, user.id));
+      }
+    });
     const nextLevel = before.levels.find(l => l.level === attempt.level + 1);
     return {
       ...result,
-      bestScore: Math.max(score, target?.bestScore ?? 0),
+      previousBest,
+      xpEarned,
+      bestScore: Math.max(score, previousBest),
       nextLevel: nextLevel && (passed || target?.passed) ? attempt.level + 1 : null,
       isLastLevel: !nextLevel,
       upcoming: before.upcoming,

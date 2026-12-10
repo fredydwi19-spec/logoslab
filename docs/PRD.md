@@ -39,6 +39,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 - **Quiz yang lebih hidup (pemutar `/play`):**
   - Quiz: hitung mundur 30 detik per soal. Waktu habis = jawaban dianggap salah ("Waktu Habis!"). Nilai tetap hanya dari jawaban benar, tanpa bonus kecepatan.
   - Quiz & Fill the Blank: penanda *streak* (jawaban benar beruntun) dan pop-up "Combo xN!" mulai 3 beruntun, animasi jawaban benar/salah (HP bergetar saat salah), progres per soal (hijau benar, merah salah, kuning soal sekarang), dan di layar hasil daftar "Pembahasan soal yang belum tepat" (jawabanmu, jawaban benar, pembahasan) serta streak terbaik.
+- **XP pemain:** XP bertambah dari (1) game: sebesar **kenaikan skor terbaik** di suatu level (main pertama dapat skor 500 = +500 XP; main lagi dapat 1000 = +500 XP; mengulang tanpa memecahkan rekor = +0 XP), (2) Jurnal Refleksi +20 XP, (3) menang Quiz Duel +100 XP. Pengunjung tanpa login tidak mendapat XP. Total XP tampil di dashboard pemain dan leaderboard.
 - **Layar hasil game:** ikon, lencana persentase, judul ("Kamu Lulus!" / "Permainan Selesai"), dan pesan mengikuti nilai sebenarnya (sempurna, lulus, hampir lulus, belum lulus).
 - **Kelola data akun (API `/users`):** hanya Ketua Tim. Halaman publik hanya bisa melihat jumlah pengguna.
 - **Game Quiz, Fill the Blank, Word Search, Teka-Teki Silang:** editor untuk Pembuat Game, player untuk Pengguna.
