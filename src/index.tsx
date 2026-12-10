@@ -41,7 +41,8 @@ import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
 import { eq, inArray, and, desc, sql } from "drizzle-orm";
-import { escapeHtml } from "./utils/html";
+import { escapeHtml, FAVICON_TAGS } from "./utils/html";
+import { seoRoutes } from "./routes/seo";
 
 const app = new Elysia()
   .use(staticPlugin({
@@ -146,6 +147,7 @@ const app = new Elysia()
   .use(journalsRoutes)
   .use(levelRoutes)
   .use(adventureRoutes)
+  .use(seoRoutes)
   .group("/dashboard", (app) =>
     app
       .onBeforeHandle(async ({ jwt, cookie, set }) => {
@@ -753,7 +755,7 @@ const app = new Elysia()
       <html lang="id">
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
         <title>${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
@@ -804,7 +806,7 @@ const app = new Elysia()
       <html lang="id">
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
         <title>${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
@@ -848,7 +850,7 @@ const app = new Elysia()
       <html lang="id">
       <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
         <title>Arena Duel - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>

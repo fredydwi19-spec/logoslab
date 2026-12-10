@@ -50,6 +50,7 @@ src/routes/                # Satu file per bagian fitur
   journals.ts              #   Jurnal Refleksi
   adventure.ts             #   Game Adventure: ambil & simpan cerita per level (hanya tim proyek)
   levels.ts                #   Peta level pemain, sesi main (mulai/cek jawaban/selesai) & penilaian skor per level
+  seo.ts                   #   robots.txt, sitemap.xml, dan /favicon.ico
   userDashboard.ts         #   data dashboard pengguna
   ai.ts                    #   Logos AI Assistant
 src/services/              # Logika bisnis yang dipakai bersama (dashboardService.ts)
@@ -95,15 +96,16 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - Login: `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
   - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
   - AI: `GEMINI_API_KEY`, `HF_TOKEN`
+  - Situs: `PORT` (bawaan 8000), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk)
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
 - **Lokal:** http://localhost:8000
 - **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli.
 
 ## 06 Situs Publik
 Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/materi/:id`).
-- `robots.txt` memblokir halaman `/dashboard`, `/profile`, `/api`, dan menyebut alamat sitemap. Status: **belum ada**.
-- `sitemap.xml` berisi daftar halaman publik. Status: **belum ada**.
-- Favicon persegi dan `favicon.ico` di folder publik paling atas. Status: **belum ada**.
+- `robots.txt` memblokir halaman `/dashboard`, `/profile`, `/api`, dan menyebut alamat sitemap. Status: **sudah ada** (`src/routes/seo.ts`).
+- `sitemap.xml` berisi daftar halaman publik: `/`, game terbit (`/play/:id`), dan materi terbit (`/materi/:id`), dibuat otomatis dari database. Alamatnya memakai `SITE_URL` dari `.env`. Status: **sudah ada** (`src/routes/seo.ts`).
+- Favicon persegi dan `favicon.ico` di folder publik paling atas. Status: **sudah ada**: `public/favicon.ico` (16/32/48 px, disajikan di `/favicon.ico`), `public/favicon.png` (192 px), `public/apple-touch-icon.png` (180 px, latar putih), dibuat dari ikon `public/assets/logo.png`. Tag `<link>`-nya ada di konstanta `FAVICON_TAGS` (`src/utils/html.ts`) dan dipakai di setiap `<head>`.
 - Setiap halaman punya `<title>` dan `<meta name="description">` yang jelas. Status: sudah ada di `MainLayout.tsx`; halaman dashboard hanya punya `<title>`.
 - Situs terdaftar di Google Search Console. File verifikasi `google....html` jangan dihapus. Status: **belum didaftarkan** (menunggu domain).
 

@@ -2,6 +2,7 @@ import { Sidebar } from "../components/Sidebar";
 import { FloatingChatWidget } from "../components/FloatingChatWidget";
 import { ProjectChatDrawer } from "../components/ProjectChatDrawer";
 import { escapeHtml } from "../../utils/html";
+import { FAVICON_TAGS } from "../../utils/html";
 
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
   const unreadCount = notifications.filter(n => !n.isRead).length;
@@ -19,7 +20,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
     <html lang="id">
     <head>
       <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />${FAVICON_TAGS}
       <title>${safeTitle} | Logos LAB Dashboard</title>
       <script src="https://cdn.tailwindcss.com"></script>
       <script src="/public/js/tailwind-config.js"></script>
