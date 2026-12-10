@@ -382,7 +382,7 @@ export const PublicGamePlayer = () => {
                      </div>
                   </template>
                   <div class="relative w-full max-w-2xl my-auto">
-                     <div class="mb-6 md:mb-10 relative inline-block">
+                     <div class="mt-8 md:mt-4 mb-6 md:mb-10 relative inline-block">
                         <!-- Ikon dan pesan mengikuti nilai sebenarnya -->
                         <div class="text-6xl md:text-8xl mb-4" :class="levelResult?.passed ? 'animate-bounce' : ''"><i class="bi" :class="levelResult?.passed ? 'bi-trophy-fill text-highlight' : 'bi-arrow-repeat text-primary'"></i></div>
                         <div x-show="levelResult && !levelResult.error" class="absolute -top-4 -right-4 bg-highlight text-primary h-10 w-10 md:h-12 md:w-12 rounded-full flex items-center justify-center font-bold shadow-xl ring-4 ring-white text-xs md:text-sm" x-text="(levelResult?.percent ?? 0) + '%'"></div>
@@ -409,8 +409,14 @@ export const PublicGamePlayer = () => {
                               <span x-show="levelResult.xpEarned > 0" class="inline-flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest anim-pop"><i class="bi bi-lightning-charge-fill"></i> <span x-text="'+' + levelResult.xpEarned + ' XP'"></span></span>
                            </div>
                            <p x-show="!levelResult.needLogin && !levelResult.error && levelResult.previousBest > 0 && !isNewRecord()" class="mt-2 text-xs font-bold text-slate-400" x-text="'Skor terbaikmu: ' + levelResult.bestScore + ' (XP hanya bertambah saat rekor terpecahkan)'"></p>
+                           <!-- Pengunjung tanpa login: ajakan daftar yang jelas (skor permainan ini tidak bisa disimpan belakangan) -->
                            <template x-if="levelResult.needLogin">
-                              <p class="mt-3 text-sm font-bold text-amber-700">Skor belum tersimpan. Login untuk menyimpan skor dan membuka level berikutnya.</p>
+                              <div class="mt-4 rounded-2xl bg-primary text-white p-4 text-left">
+                                 <p class="text-sm font-black flex items-center gap-2"><i class="bi bi-cloud-slash text-highlight"></i> Skor ini belum tersimpan</p>
+                                 <p class="mt-1 text-xs text-white/80 leading-relaxed">Daftar gratis supaya skor dan XP-mu tersimpan, Level berikutnya terbuka, dan kamu bisa menantang teman berduel.</p>
+                                 <a :href="'/?auth=daftar&kembali=' + encodeURIComponent(location.pathname)" class="mt-3 w-full bg-accent hover:bg-accent-hover text-white py-3 rounded-xl font-black uppercase tracking-widest text-xs shadow-md transition-colors flex items-center justify-center gap-2"><i class="bi bi-person-plus-fill text-base"></i> Daftar gratis</a>
+                                 <a :href="'/?auth=masuk&kembali=' + encodeURIComponent(location.pathname)" class="mt-2 block text-center text-xs font-bold text-highlight hover:underline">Sudah punya akun? Masuk</a>
+                              </div>
                            </template>
                            <template x-if="levelResult.error">
                               <p class="mt-3 text-sm font-bold text-red-600" x-text="levelResult.error"></p>

@@ -60,6 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // Dibuka dari halaman lain (/play, /materi, /duel): ?auth=masuk atau ?auth=daftar langsung membuka jendela login/daftar
+    const authParam = new URLSearchParams(window.location.search).get('auth');
+    if (authParam === 'masuk' || authParam === 'daftar') {
+      authModal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+      if (authParam === 'daftar') authContainer.classList.add('right-panel-active');
+    }
+
     // Handle Login Submission
     if (loginForm) {
       loginForm.addEventListener('submit', async (e) => {
@@ -81,7 +89,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const result = await response.json();
 
           if (response.ok) {
-            window.location.href = result.redirect;
+            // Kembali ke halaman asal (misalnya game yang sedang dimainkan) jika alamatnya aman: diawali "/" tapi bukan "//", tanpa spasi, garis miring terbalik, atau karakter kontrol
+            const backTo = new URLSearchParams(window.location.search).get('kembali') || '';
+            window.location.href = /^\/(?!\/)/.test(backTo) && !/[\s\\\x00-\x1f]/.test(backTo) ? backTo : result.redirect;
           } else {
             loginError.textContent = result.error || 'Login gagal. Silakan coba lagi.';
             loginError.style.display = 'block';

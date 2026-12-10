@@ -52,14 +52,15 @@ export const Navbar = ({ user }: { user: any }) => {
           </div>
         </div>
       ` : `
-        <button class="btn-login" id="btn-login-trigger">
+        <!-- Halaman ini tidak punya jendela login: tautan ke halaman depan yang langsung membuka jendela login, lalu kembali ke halaman ini -->
+        <a href="/?auth=masuk" id="btn-login-trigger" onclick="this.href='/?auth=masuk&kembali=' + encodeURIComponent(location.pathname)" class="btn-login inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-full text-sm font-bold no-underline">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
             <polyline points="10 17 15 12 10 7"/>
             <line x1="15" y1="12" x2="3" y2="12"/>
           </svg>
           Masuk / Daftar
-        </button>
+        </a>
       `}
     </nav>
     <style>
