@@ -1,6 +1,7 @@
 export const FloatingChatWidget = ({ role, currentPage }: { role: string; currentPage: string }): string => {
   // Sanitize currentPage for safe injection into JS string
-  const safePage = currentPage.replace(/'/g, "\\'").replace(/\n/g, " ");
+  // Disisipkan ke dalam <script>: pakai JSON dan ganti "<" agar judul tidak bisa menutup tag script
+  const safePage = JSON.stringify(currentPage.replace(/\n/g, " ")).replace(/</g, "\\u003c");
 
   return `
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -187,7 +188,7 @@ export const FloatingChatWidget = ({ role, currentPage }: { role: string; curren
           messages: [],
           unreadCount: 0,
           msgIdCounter: 0,
-          currentPage: '${safePage}',
+          currentPage: ${safePage},
 
           init() {
             this.loadFromStorage();
@@ -196,7 +197,9 @@ export const FloatingChatWidget = ({ role, currentPage }: { role: string; curren
           parseMarkdown(text) {
             if (!text) return '';
             // If marked library is loaded, use it. Otherwise return text as is.
-            return window.marked ? window.marked.parse(text) : text;
+            // Escape HTML dulu agar balasan AI atau pesan tidak bisa menyisipkan tag/script; markdown tetap jalan
+            const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return window.marked ? window.marked.parse(safe) : safe;
           },
 
           toggleWidget() {

@@ -1,19 +1,26 @@
 import { Sidebar } from "../components/Sidebar";
 import { FloatingChatWidget } from "../components/FloatingChatWidget";
 import { ProjectChatDrawer } from "../components/ProjectChatDrawer";
+import { escapeHtml } from "../../utils/html";
 
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   // Show AI widget for all team roles (not for regular USER)
   const showChatWidget = role !== 'USER';
   const widgetPageContext = currentPage || title;
+  // Data dari database/pengguna di-escape sebelum masuk ke HTML (cegah XSS)
+  const safeTitle = escapeHtml(title);
+  const safeUsername = escapeHtml(username);
+  const safeEmail = escapeHtml(email);
+  const safeAvatarUrl = escapeHtml(avatarUrl);
+  const safeInitial = escapeHtml((username || '?').charAt(0).toUpperCase());
   return `
     <!DOCTYPE html>
     <html lang="id">
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>${title} | Logos LAB Dashboard</title>
+      <title>${safeTitle} | Logos LAB Dashboard</title>
       <script src="https://cdn.tailwindcss.com"></script>
       <script src="/public/js/tailwind-config.js"></script>
       <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -43,7 +50,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
                <button type="button" @click="mobileNavOpen = true" class="lg:hidden text-primary text-2xl leading-none" aria-label="Buka menu"><i class="bi bi-list"></i></button>
                ${(title.toLowerCase() !== 'dashboard' && !title.toLowerCase().startsWith('bank soal')) ? `
                <div class="h-6 w-1 bg-highlight rounded-full shrink-0"></div>
-               <h1 class="text-lg md:text-xl font-bold text-primary uppercase tracking-widest leading-tight truncate">${title}</h1>
+               <h1 class="text-lg md:text-xl font-bold text-primary uppercase tracking-widest leading-tight truncate">${safeTitle}</h1>
                ` : ''}
             </div>
 
@@ -65,7 +72,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
                   <div class="max-h-[500px] overflow-y-auto divide-y divide-slate-50">
                     ${notifications.length === 0 ? '<div class="p-10 text-center text-xs text-slate-400 font-bold italic uppercase tracking-widest opacity-50">Tidak ada notifikasi baru.</div>' : notifications.map(n => `
                       <a href="/dashboard/${role.toLowerCase().split('_')[0]}" class="block p-6 hover:bg-slate-50 transition-all ${!n.isRead ? 'bg-blue-50/30' : ''} group">
-                        <p class="text-sm md:text-base text-slate-800 ${!n.isRead ? 'font-black' : 'font-medium'} group-hover:text-primary transition-colors leading-relaxed">${n.message}</p>
+                        <p class="text-sm md:text-base text-slate-800 ${!n.isRead ? 'font-black' : 'font-medium'} group-hover:text-primary transition-colors leading-relaxed">${escapeHtml(n.message)}</p>
                         <p class="text-[10px] text-slate-400 mt-2 font-black uppercase tracking-tighter">${new Date(n.createdAt).toLocaleString('id-ID')}</p>
                       </a>
                     `).join('')}
@@ -76,7 +83,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
               <!-- User Profile (Corner Right) -->
               <div x-data="{ openProfile: false }" class="relative">
                 <button @click="openProfile = !openProfile" @click.away="openProfile = false" class="flex items-center justify-center h-10 w-10 rounded-full border border-slate-200 shadow-inner group transition-transform hover:scale-105 bg-gradient-to-br from-primary to-blue-600 text-white font-black overflow-hidden ring-2 ring-white hover:ring-highlight">
-                  ${avatarUrl ? `<img src="${avatarUrl}" alt="${username}" class="w-full h-full object-cover">` : username.charAt(0).toUpperCase()}
+                  ${avatarUrl ? `<img src="${safeAvatarUrl}" alt="${safeUsername}" class="w-full h-full object-cover">` : safeInitial}
                 </button>
 
                 <!-- Dropdown Menu -->
@@ -84,11 +91,11 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
                   <div class="p-3">
                     <div class="bg-slate-50 p-3 rounded-xl flex items-center gap-3">
                       <div class="w-12 h-12 rounded-full bg-primary text-white font-bold flex items-center justify-center text-lg shadow-sm shrink-0 overflow-hidden">
-                        ${avatarUrl ? `<img src="${avatarUrl}" alt="${username}" class="w-full h-full object-cover">` : username.charAt(0).toUpperCase()}
+                        ${avatarUrl ? `<img src="${safeAvatarUrl}" alt="${safeUsername}" class="w-full h-full object-cover">` : safeInitial}
                       </div>
                       <div class="flex flex-col overflow-hidden">
-                        <span class="font-bold text-slate-800 text-sm truncate">${username}</span>
-                        ${email ? `<span class="text-slate-500 text-xs truncate">${email}</span>` : ''}
+                        <span class="font-bold text-slate-800 text-sm truncate">${safeUsername}</span>
+                        ${email ? `<span class="text-slate-500 text-xs truncate">${safeEmail}</span>` : ''}
                         <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${role.replace('_', ' ')}</span>
                       </div>
                     </div>

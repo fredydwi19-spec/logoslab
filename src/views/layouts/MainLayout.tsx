@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab dan Berpikir Kritis" }: { children: string, title?: string }) => `
 <!DOCTYPE html>
 <html lang="id">
@@ -5,7 +7,7 @@ export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab da
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Logos LAB — Platform edukasi Alkitab dan berpikir kritis. Belajar melalui game interaktif, materi PDF, dan video pembelajaran.">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <link rel="icon" href="/public/assets/logo.png" type="image/png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/public/css/style.css?v=3.3">

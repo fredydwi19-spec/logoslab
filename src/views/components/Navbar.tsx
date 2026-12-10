@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const Navbar = ({ user }: { user: any }) => {
   const isLoggedIn = !!user;
   const rolePath = user?.role ? user.role.toLowerCase().split('_')[0] : 'member';
@@ -7,7 +9,7 @@ export const Navbar = ({ user }: { user: any }) => {
       ${isLoggedIn ? `
         <div x-data="{ openProfile: false }" class="relative">
           <button @click="openProfile = !openProfile" @click.away="openProfile = false" class="flex items-center justify-center h-10 w-10 rounded-full border border-slate-200 shadow-inner group transition-transform hover:scale-105 bg-gradient-to-br from-primary to-blue-600 text-white font-black overflow-hidden ring-2 ring-white hover:ring-highlight">
-            ${user.avatarUrl || user.profilePicture ? `<img src="${user.avatarUrl || user.profilePicture}" alt="${user.name || user.username}" class="w-full h-full object-cover">` : (user.name || user.username).charAt(0).toUpperCase()}
+            ${user.avatarUrl || user.profilePicture ? `<img src="${escapeHtml(user.avatarUrl || user.profilePicture)}" alt="${escapeHtml(user.name || user.username)}" class="w-full h-full object-cover">` : escapeHtml((user.name || user.username).charAt(0).toUpperCase())}
           </button>
 
           <div x-show="openProfile" style="display:none;" 
@@ -19,11 +21,11 @@ export const Navbar = ({ user }: { user: any }) => {
             <div class="p-3">
               <div class="bg-slate-50 p-3 rounded-xl flex items-center gap-3">
                 <div class="w-12 h-12 rounded-full bg-primary text-white font-bold flex items-center justify-center text-lg shadow-sm shrink-0 overflow-hidden">
-                  ${user.avatarUrl || user.profilePicture ? `<img src="${user.avatarUrl || user.profilePicture}" alt="${user.name || user.username}" class="w-full h-full object-cover">` : (user.name || user.username).charAt(0).toUpperCase()}
+                  ${user.avatarUrl || user.profilePicture ? `<img src="${escapeHtml(user.avatarUrl || user.profilePicture)}" alt="${escapeHtml(user.name || user.username)}" class="w-full h-full object-cover">` : escapeHtml((user.name || user.username).charAt(0).toUpperCase())}
                 </div>
                 <div class="flex flex-col overflow-hidden">
-                  <span class="font-bold text-slate-800 text-sm truncate">${user.name || user.username}</span>
-                  <span class="text-slate-500 text-xs truncate">${user.email || (user.username.toLowerCase().replace(/\s+/g, '') + '@logoslab.com')}</span>
+                  <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(user.name || user.username)}</span>
+                  <span class="text-slate-500 text-xs truncate">${escapeHtml(user.email || (user.username.toLowerCase().replace(/\s+/g, '') + '@logoslab.com'))}</span>
                   <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${user.role ? user.role.replace('_', ' ') : 'MEMBER'}</span>
                 </div>
               </div>

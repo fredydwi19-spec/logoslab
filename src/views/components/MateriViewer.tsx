@@ -586,6 +586,7 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
 
           applyTooltips(text) {
              if (!text) return "";
+             const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
              let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
              const glossary = this.activeMateri?.materialGlossary || [];
              
@@ -596,7 +597,7 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
                 // simple case-insensitive regex for whole word
                 const regex = new RegExp(\`\\\\b(\${g.word})\\\\b\`, 'gi');
                 html = html.replace(regex, (match) => {
-                  return \`<span class="relative group cursor-help font-bold text-accent border-b-2 border-dotted border-accent hover:bg-orange-50 transition-colors rounded px-1">\${match}<span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-primary text-white text-xs font-normal p-3 rounded-xl shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 z-50 leading-relaxed pointer-events-none">\${g.definition}</span></span>\`;
+                  return \`<span class="relative group cursor-help font-bold text-accent border-b-2 border-dotted border-accent hover:bg-orange-50 transition-colors rounded px-1">\${match}<span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-primary text-white text-xs font-normal p-3 rounded-xl shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 z-50 leading-relaxed pointer-events-none">\${esc(g.definition)}</span></span>\`;
                 });
              });
              return html;

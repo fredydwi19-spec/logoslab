@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const MateriSection = ({ allMateris }: { allMateris: any[] }) => {
   return `
     <section class="section materi-layout" id="materi" style="background: #f8fafc; padding: 100px 0;">
@@ -13,14 +15,14 @@ export const MateriSection = ({ allMateris }: { allMateris: any[] }) => {
             <a href="/materi/${materi.id}" style="text-decoration:none; color:inherit; display:block;">
               <div class="materi-card reveal">
                 <div class="materi-card__img">
-                  <img src="${materi.thumbnailUrl || '/public/assets/games/game1.png'}" alt="${materi.title}" onerror="this.src='/public/assets/games/game1.png'">
+                  <img src="${escapeHtml(materi.thumbnailUrl || '/public/assets/games/game1.png')}" alt="${escapeHtml(materi.title)}" onerror="this.src='/public/assets/games/game1.png'">
                   <div class="materi-card__badge ${materi.materiType === 'VIDEO' ? 'badge-video' : 'badge-teks'}">
                     ${materi.materiType === 'VIDEO' ? '🎬 Video' : '📄 Teks'}
                   </div>
                 </div>
                 <div class="materi-card__info">
-                  <h3>${materi.title}</h3>
-                  <p class="category">${materi.category || 'Edukasi'}</p>
+                  <h3>${escapeHtml(materi.title)}</h3>
+                  <p class="category">${escapeHtml(materi.category || 'Edukasi')}</p>
                 </div>
               </div>
             </a>

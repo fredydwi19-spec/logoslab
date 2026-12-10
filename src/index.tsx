@@ -41,6 +41,7 @@ import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
 import { eq, inArray, and, desc, sql } from "drizzle-orm";
+import { escapeHtml } from "./utils/html";
 
 const app = new Elysia()
   .use(staticPlugin({
@@ -753,7 +754,7 @@ const app = new Elysia()
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${project.title} - Logos Lab</title>
+        <title>${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -804,7 +805,7 @@ const app = new Elysia()
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${project.title} - Logos Lab</title>
+        <title>${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">

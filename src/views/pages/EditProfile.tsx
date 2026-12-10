@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const ProfilePage = ({ user }: { user: any }) => {
   const isUser = user.role === "USER";
   const userInterests = user.interests ? user.interests.split(",") : [];
@@ -68,16 +70,16 @@ export const ProfilePage = ({ user }: { user: any }) => {
             <div class="bg-white p-5 rounded-[32px] shadow-sm border border-slate-100 flex flex-col items-center text-center">
               <div class="shield-frame mb-6">
                 <div class="shield-inner">
-                  <img id="profile-preview" src="${user.avatarUrl || user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.username)}&background=1A237E&color=fff`}" alt="Avatar">
+                  <img id="profile-preview" src="${escapeHtml(user.avatarUrl || user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.username)}&background=1A237E&color=fff`)}" alt="Avatar">
                 </div>
               </div>
-              <h2 class="text-base font-bold text-slate-800">${user.name}</h2>
+              <h2 class="text-base font-bold text-slate-800">${escapeHtml(user.name)}</h2>
               <p class="text-sm text-slate-500 font-medium px-3 py-1 bg-slate-100 rounded-full mt-2 uppercase tracking-wider">${user.role.replace('_', ' ')}</p>
               
               <div class="w-full border-t border-slate-50 mt-8 pt-6">
                 <div class="flex justify-between text-sm mb-2">
                   <span class="text-slate-400">Email</span>
-                  <span class="text-slate-700 font-medium truncate ml-4">${user.email}</span>
+                  <span class="text-slate-700 font-medium truncate ml-4">${escapeHtml(user.email)}</span>
                 </div>
                 <div class="flex justify-between text-sm">
                   <span class="text-slate-400">Bergabung</span>
@@ -103,7 +105,7 @@ export const ProfilePage = ({ user }: { user: any }) => {
                   <div class="grid grid-cols-1 gap-6">
                     <div class="space-y-2">
                       <label class="text-sm font-bold text-slate-700 ml-1">Nama Lengkap</label>
-                      <input type="text" name="name" value="${user.name}" placeholder="Nama Anda" required
+                      <input type="text" name="name" value="${escapeHtml(user.name)}" placeholder="Nama Anda" required
                         class="w-full px-5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all font-medium">
                     </div>
                     <div class="space-y-2">

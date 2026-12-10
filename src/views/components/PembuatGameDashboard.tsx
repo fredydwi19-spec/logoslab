@@ -477,12 +477,21 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             renderFTB(q) {
               if (!q || !q.fullText) return '';
-              let text = q.fullText;
+              // Teks soal di-escape dulu (cegah XSS), lalu kata jawaban diganti kotak isian (pencocokan teks biasa, bukan regex)
+              const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+              let text = esc(q.fullText);
               const answers = q.answers || [];
               const sortedAnswers = [...answers].sort((a, b) => b.word.length - a.word.length);
               sortedAnswers.forEach((ans, i) => {
-                const regex = new RegExp(ans.word, 'gi');
-                text = text.replace(regex, '<input type="text" class="ftb-input border-b-2 border-blue-800 outline-none text-center px-2 text-orange-600 bg-slate-50 rounded-t w-24 mx-1" placeholder="..." onchange="window.updateFTB(' + i + ', this.value)">');
+                const word = esc(ans.word);
+                if (!word) return;
+                const inputHtml = '<input type="text" class="ftb-input border-b-2 border-blue-800 outline-none text-center px-2 text-orange-600 bg-slate-50 rounded-t w-24 mx-1" placeholder="..." onchange="window.updateFTB(' + i + ', this.value)">';
+                let out = '', rest = text, idx;
+                while ((idx = rest.toLowerCase().indexOf(word.toLowerCase())) !== -1) {
+                  out += rest.slice(0, idx) + inputHtml;
+                  rest = rest.slice(idx + word.length);
+                }
+                text = out + rest;
               });
               window.updateFTB = (idx, val) => { this.userFTBAnswers[idx] = val; };
               return text;

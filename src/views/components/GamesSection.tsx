@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const GamesSection = ({ allGames, popularGames }: { allGames: any[], popularGames: any[] }) => {
   return `
     <section class="section games-layout" id="games">
@@ -16,11 +18,11 @@ export const GamesSection = ({ allGames, popularGames }: { allGames: any[], popu
                 <a href="javascript:void(0)" onclick="if(window.triggerPublicGame) window.triggerPublicGame(${game.id})" style="text-decoration:none; color:inherit; display:block;">
                   <div class="game-card-mini reveal">
                     <div class="game-card-mini__img">
-                      <img src="/public/assets/games/game${Math.floor(Math.random() * 4) + 1}.png" alt="${game.title}">
+                      <img src="/public/assets/games/game${Math.floor(Math.random() * 4) + 1}.png" alt="${escapeHtml(game.title)}">
                     </div>
                     <div class="game-card-mini__info">
-                      <h3>${game.title}</h3>
-                      <span>${game.category || 'General'}</span>
+                      <h3>${escapeHtml(game.title)}</h3>
+                      <span>${escapeHtml(game.category || 'General')}</span>
                     </div>
                   </div>
                 </a>
@@ -41,11 +43,11 @@ export const GamesSection = ({ allGames, popularGames }: { allGames: any[], popu
                   <div class="popular-item reveal">
                     <div class="popular-item__rank">${index + 1}</div>
                     <div class="popular-item__img">
-                      <img src="/public/assets/games/game${Math.floor(Math.random() * 4) + 1}.png" alt="${game.title}">
+                      <img src="/public/assets/games/game${Math.floor(Math.random() * 4) + 1}.png" alt="${escapeHtml(game.title)}">
                     </div>
                     <div class="popular-item__info">
-                      <h4>${game.title}</h4>
-                      <p>${game.category || 'Edukasi'}</p>
+                      <h4>${escapeHtml(game.title)}</h4>
+                      <p>${escapeHtml(game.category || 'Edukasi')}</p>
                     </div>
                   </div>
                 </a>

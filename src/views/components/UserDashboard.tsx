@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../utils/html";
+
 export const UserDashboard = ({ username }: { username: string }) => {
   return `
     <script>
@@ -52,7 +54,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
       <div class="bg-gradient-to-r from-primary to-blue-800 rounded-3xl p-8 shadow-xl text-white relative overflow-hidden">
         <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
         <div class="relative z-10">
-          <h1 class="text-3xl font-black mb-2">Halo, ${username}! 👋</h1>
+          <h1 class="text-3xl font-black mb-2">Halo, ${escapeHtml(username)}! 👋</h1>
           <p class="text-blue-100 font-medium">Siap melanjutkan petualangan Alkitab hari ini?</p>
         </div>
       </div>

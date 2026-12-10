@@ -3,13 +3,14 @@ import { WordSearchEditorScript } from "./WordSearchEditor";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { AdventurePreview, AdventurePreviewScript } from "./AdventurePreview";
 import { ProjectHeader } from "./ProjectHeader";
+import { escapeHtml } from "../../utils/html";
 
 export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris = [], pakars = [] }: { allProjects: any[], pembuatGames: any[], pembuatMateris?: any[], pakars?: any[] }) => {
   const allProjectsJson = JSON.stringify(allProjects).replace(/</g, '\\u003c');
   const pakarsJson = JSON.stringify(pakars).replace(/</g, '\\u003c');
-  const pembuatOptions = pembuatGames.map(u => `<option value="${u.id}">${u.name || u.username}</option>`).join('');
-  const pembuatMateriOptions = pembuatMateris.map(u => `<option value="${u.id}">${u.name || u.username}</option>`).join('');
-  const pakarOptions = pakars.map(u => `<option value="${u.id}">${u.name || u.username}</option>`).join('');
+  const pembuatOptions = pembuatGames.map(u => `<option value="${u.id}">${escapeHtml(u.name || u.username)}</option>`).join('');
+  const pembuatMateriOptions = pembuatMateris.map(u => `<option value="${u.id}">${escapeHtml(u.name || u.username)}</option>`).join('');
+  const pakarOptions = pakars.map(u => `<option value="${u.id}">${escapeHtml(u.name || u.username)}</option>`).join('');
 
   return `
     <script id="ketuaProjectsData" type="application/json">${allProjectsJson}</script>
@@ -279,6 +280,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
           applyTooltips(text) {
              if (!text) return "";
+             const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
              let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
              const glossary = this.activeProject?.materialGlossary || [];
              
@@ -287,7 +289,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
              sorted.forEach(g => {
                 const regex = new RegExp(\`\\\\b(\${g.word})\\\\b\`, 'gi');
                 html = html.replace(regex, (match) => {
-                  return \`<span class="relative group cursor-help font-bold text-accent border-b-2 border-dotted border-accent hover:bg-orange-50 transition-colors rounded px-1">\${match}<span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-primary text-white text-xs font-normal p-3 rounded-xl shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 z-50 leading-relaxed pointer-events-none">\${g.definition}</span></span>\`;
+                  return \`<span class="relative group cursor-help font-bold text-accent border-b-2 border-dotted border-accent hover:bg-orange-50 transition-colors rounded px-1">\${match}<span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-primary text-white text-xs font-normal p-3 rounded-xl shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 z-50 leading-relaxed pointer-events-none">\${esc(g.definition)}</span></span>\`;
                 });
              });
              return html;
@@ -295,12 +297,21 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
           renderFTB(q) {
             if (!q || !q.fullText) return '';
-            let text = q.fullText;
+            // Teks soal di-escape dulu (cegah XSS), lalu kata jawaban diganti kotak isian (pencocokan teks biasa, bukan regex)
+            const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+            let text = esc(q.fullText);
             const answers = q.answers || [];
             const sortedAnswers = [...answers].sort((a, b) => b.word.length - a.word.length);
             sortedAnswers.forEach((ans, i) => {
-              const regex = new RegExp(ans.word, 'gi');
-              text = text.replace(regex, '<input type="text" class="ftb-input border-b-2 border-blue-800 outline-none text-center px-2 text-orange-600 bg-slate-50 rounded-t w-24 mx-1" placeholder="..." onchange="window.updateKetuaFTB(' + i + ', this.value)">');
+              const word = esc(ans.word);
+              if (!word) return;
+              const inputHtml = '<input type="text" class="ftb-input border-b-2 border-blue-800 outline-none text-center px-2 text-orange-600 bg-slate-50 rounded-t w-24 mx-1" placeholder="..." onchange="window.updateKetuaFTB(' + i + ', this.value)">';
+              let out = '', rest = text, idx;
+              while ((idx = rest.toLowerCase().indexOf(word.toLowerCase())) !== -1) {
+                out += rest.slice(0, idx) + inputHtml;
+                rest = rest.slice(idx + word.length);
+              }
+              text = out + rest;
             });
             window.updateKetuaFTB = (idx, val) => { this.userFTBAnswers[idx] = val; };
             return text;
