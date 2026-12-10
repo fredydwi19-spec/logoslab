@@ -27,7 +27,8 @@ import { PublicGamePlayer } from "./views/components/PublicGamePlayer";
 import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
 import { db } from "./db/db";
-import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs } from "./db/schema";
+import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, questionBank } from "./db/schema";
+import { publicQuizQuestion } from "./utils/level";
 import { KetuaTimDashboard } from "./views/components/KetuaTimDashboard";
 import { PembuatGameDashboard } from "./views/components/PembuatGameDashboard";
 import { PembuatMateriDashboard } from "./views/components/PembuatMateriDashboard";
@@ -107,7 +108,30 @@ const app = new Elysia()
       playsByType: playsByType.map(r => ({ gameType: r.gameType ?? "LAINNYA", total: Number(r.total) })).sort((a, b) => b.total - a.total),
     };
 
-    const html = LandingPage({ games: publicGames, materials: publicMaterials, user, stats });
+    // Info kartu game: jumlah soal & level (sama dengan katalog pemain) dan berapa kali dimainkan
+    const catalogInfo = await buildCatalogInfo(publicGames, user?.id ?? 0);
+    const playRows = publicGames.length === 0 ? [] : await db.select({ projectId: gamePlayLogs.projectId, total: sql<number>`count(*)` })
+      .from(gamePlayLogs).where(inArray(gamePlayLogs.projectId, publicGames.map(g => g.id))).groupBy(gamePlayLogs.projectId);
+    const playsByGame = new Map(playRows.map(r => [r.projectId, Number(r.total)]));
+    const gameInfo = Object.fromEntries(publicGames.map(g => [g.id, {
+      questionCount: catalogInfo.get(g.id)?.questionCount ?? null,
+      levelCount: g.publishedLevelCount,
+      plays: playsByGame.get(g.id) ?? 0,
+    }]));
+
+    // Contoh soal di hero: satu soal acak dari Level 1 Quiz terbit terbaru (tanpa kunci jawaban;
+    // jawaban dicek lewat sesi main biasa di server)
+    const [demoGame] = await db.select().from(projects)
+      .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME"), eq(projects.gameType, "QUIZ"), sql`${projects.publishedLevelCount} >= 1`))
+      .orderBy(desc(projects.id)).limit(1);
+    const [demoQuestion] = demoGame
+      ? await db.select().from(questionBank).where(and(eq(questionBank.projectId, demoGame.id), eq(questionBank.level, 1))).orderBy(sql`RAND()`).limit(1)
+      : [];
+    const demo = demoGame && demoQuestion
+      ? { projectId: demoGame.id, title: demoGame.title, questionCount: catalogInfo.get(demoGame.id)?.questionCount ?? null, question: publicQuizQuestion(demoQuestion) }
+      : null;
+
+    const html = LandingPage({ games: publicGames, materials: publicMaterials, user, stats, gameInfo, demo });
     
     return new Response(html, {
       headers: { "Content-Type": "text/html; charset=utf-8" }
