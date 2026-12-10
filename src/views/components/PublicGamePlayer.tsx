@@ -10,11 +10,11 @@ export const PublicGamePlayer = () => {
          <div class="bg-white w-full max-w-5xl h-[95vh] md:h-[90vh] rounded-[2rem] md:rounded-[3rem] shadow-2xl flex flex-col overflow-hidden relative border-4 md:border-8 border-white/20">
             
             <template x-if="isPlaying && !gameFinished && !showLevelMap && activeGame?.gameType !== 'WORD_SEARCH' && activeGame?.gameType !== 'CROSSWORD' && activeGame?.gameType !== 'ADVENTURE'">
-               <div class="flex flex-col h-full">
+               <div class="relative flex flex-col h-full">
                   <!-- Game Header -->
-                  <div class="bg-primary px-6 md:px-10 py-2.5 md:py-6 text-white flex justify-between items-center border-b-4 border-highlight">
+                  <div class="relative z-20 bg-primary px-4 md:px-10 py-2.5 md:py-6 text-white flex justify-between items-center gap-3 border-b-4 border-highlight">
                      <div class="flex items-center gap-3 md:gap-4">
-                        <img src="/public/assets/Logo-LogosLAB.png" class="h-8 md:h-10 w-auto bg-white p-1 rounded-lg" />
+                        <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="hidden sm:block h-8 md:h-10 w-auto bg-white p-1 rounded-lg" />
                         <div>
                            <h3 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight" x-text="activeGame?.title"></h3>
                            <p class="text-[9px] font-medium opacity-60 uppercase tracking-widest" x-text="(levelCount() > 1 ? 'Level ' + currentLevel + ' · ' : '') + 'Soal ' + (currentIndex + 1) + ' dari ' + questions.length"></p>
@@ -24,9 +24,11 @@ export const PublicGamePlayer = () => {
                         <div x-show="streak >= 2" x-transition class="flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs font-black" :title="streak + ' jawaban benar beruntun'">
                            <i class="bi bi-fire"></i><span x-text="streak"></span>
                         </div>
-                        <div class="text-right hidden sm:block">
-                           <p class="text-[9px] font-medium uppercase opacity-60">Skor Saat Ini</p>
-                           <div class="text-base md:text-lg font-bold text-highlight" x-text="currentScore"></div>
+                        <!-- Skor selalu terlihat (juga di HP); "+poin" melayang saat jawaban benar -->
+                        <div class="text-right relative">
+                           <p class="text-[9px] font-medium uppercase opacity-60"><span class="hidden sm:inline">Skor Saat Ini</span><span class="sm:hidden">Skor</span></p>
+                           <div class="text-base md:text-lg font-bold text-highlight tabular-nums" :class="pointsPop ? 'anim-pop' : ''" x-text="currentScore"></div>
+                           <span x-show="pointsPop" class="absolute right-full mr-2 bottom-0 text-sm md:text-base font-black text-highlight whitespace-nowrap anim-float pointer-events-none" x-text="pointsPop"></span>
                         </div>
                         <button @click="quitGame()" class="bg-white/10 hover:bg-red-500 text-white p-2 md:p-3 rounded-full transition-all">
                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -54,15 +56,16 @@ export const PublicGamePlayer = () => {
                   </div>
                   
                   <!-- Question Body -->
-                  <div class="flex-1 overflow-y-auto p-6 md:p-6 bg-slate-50 flex items-center justify-center relative">
-                     <div class="w-full max-w-3xl text-center">
+                  <div class="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 flex justify-center relative">
+                     <div class="w-full max-w-3xl text-center my-auto">
                         <div class="inline-block bg-primary text-white px-4 py-1 rounded-full text-[9px] md:text-[10px] font-medium uppercase tracking-widest mb-4 md:mb-6" x-text="questions[currentIndex]?.difficulty + ' (+' + (questions[currentIndex]?.score || getPoints(questions[currentIndex]?.difficulty)) + ' POIN)'"></div>
                         
                         <!-- Quiz Content -->
                         <template x-if="activeGame?.gameType === 'QUIZ'">
                           <div>
-                            <h2 class="text-base md:text-lg font-bold text-primary mb-4 md:mb-8 leading-relaxed" x-text="questions[currentIndex]?.question"></h2>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+                            <!-- Soal sebagai pusat perhatian: besar dan tebal -->
+                            <h2 class="text-lg md:text-2xl font-bold text-primary mb-6 md:mb-8 leading-snug" x-text="questions[currentIndex]?.question"></h2>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                                <template x-for="opt in ['A', 'B', 'C', 'D']">
                                   <button @click="selectAnswer(opt)" 
                                      :class="{
@@ -77,7 +80,7 @@ export const PublicGamePlayer = () => {
                                            :class="showFeedback && opt === quizFeedback?.correctAnswer ? 'bg-green-500 text-white' : 'bg-slate-100 group-hover:bg-highlight group-hover:text-primary text-slate-400'">
                                         <span x-text="opt"></span>
                                      </span>
-                                     <span class="text-primary font-semibold text-xs md:text-sm" x-text="questions[currentIndex] ? questions[currentIndex]['option' + opt] : ''"></span>
+                                     <span class="text-primary font-semibold text-sm md:text-base leading-snug" x-text="questions[currentIndex] ? questions[currentIndex]['option' + opt] : ''"></span>
                                   </button>
                                </template>
                             </div>
@@ -122,14 +125,68 @@ export const PublicGamePlayer = () => {
                              </template>
                            </div>
                            
-                           <div class="mt-4 md:mt-6 flex justify-end">
-                              <button @click="nextQuestion()" class="bg-primary text-white px-6 md:px-8 py-2 md:py-2 rounded-full font-black uppercase tracking-widest hover:bg-primary-dark transition-all shadow-lg flex items-center gap-2 text-xs md:text-sm">
+                           <!-- Tablet/desktop: tombol di dalam kotak penjelasan. HP: tombol menempel di bawah layar (lihat di bawah) -->
+                           <div class="hidden md:flex mt-6 justify-end">
+                              <button @click="nextQuestion()" class="bg-primary text-white px-8 py-2 rounded-full font-black uppercase tracking-widest hover:bg-primary-dark transition-all shadow-lg flex items-center gap-2 text-sm">
                                  <span x-text="currentIndex === questions.length - 1 ? 'LIHAT HASIL AKHIR' : 'SOAL BERIKUTNYA'"></span>
-                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 md:h-5 md:w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                 <i class="bi bi-arrow-right"></i>
                               </button>
                            </div>
                         </div>
                      </div>
+                  </div>
+
+                  <!-- HP: bilah bawah tetap terlihat setelah menjawab, jadi tidak perlu menggulir untuk lanjut -->
+                  <div x-show="showFeedback" x-transition.opacity class="md:hidden bg-white border-t-2 px-4 py-3 flex items-center gap-3 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]" :class="isCorrect ? 'border-green-200' : 'border-red-200'">
+                     <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <i class="bi text-xl" :class="isCorrect ? 'bi-check-circle-fill text-green-600' : (timedOut ? 'bi-alarm-fill text-red-600' : 'bi-x-circle-fill text-red-600')"></i>
+                        <span class="text-sm font-black truncate" :class="isCorrect ? 'text-green-700' : 'text-red-700'" x-text="isCorrect ? 'Tepat!' : (timedOut ? 'Waktu habis' : 'Belum tepat')"></span>
+                     </div>
+                     <button @click="nextQuestion()" class="bg-primary text-white px-5 py-3 rounded-xl font-black uppercase tracking-widest hover:bg-primary-dark transition-all shadow-lg flex items-center gap-2 text-xs whitespace-nowrap">
+                        <span x-text="currentIndex === questions.length - 1 ? 'Lihat Hasil' : 'Berikutnya'"></span>
+                        <i class="bi bi-arrow-right"></i>
+                     </button>
+                  </div>
+
+                  <!-- Layar "Siap?" sebelum soal pertama: info level lalu hitung mundur 3-2-1 -->
+                  <div x-show="introStage !== null" x-transition.opacity class="absolute inset-0 z-40 bg-primary flex items-center justify-center p-6 text-center text-white">
+                     <template x-if="introStage === 'ready'">
+                        <div class="w-full max-w-md">
+                           <div class="mx-auto mb-5 h-16 w-16 rounded-2xl bg-highlight text-primary flex items-center justify-center text-3xl"><i class="bi" :class="activeGame?.gameType === 'QUIZ' ? 'bi-patch-question-fill' : 'bi-input-cursor-text'"></i></div>
+                           <p class="text-xs font-bold uppercase tracking-widest text-highlight mb-1" x-text="levelCount() > 1 ? 'Level ' + currentLevel : (activeGame?.gameType === 'QUIZ' ? 'Quiz' : 'Fill the Blank')"></p>
+                           <h2 class="text-2xl font-bold mb-6 leading-snug" x-text="activeGame?.title"></h2>
+                           <div class="grid gap-3 mb-8" :class="activeGame?.gameType === 'QUIZ' ? 'grid-cols-3' : 'grid-cols-2'">
+                              <div class="bg-white/10 rounded-2xl p-3">
+                                 <i class="bi bi-list-ol text-highlight text-xl"></i>
+                                 <div class="text-lg font-black mt-1" x-text="questions.length"></div>
+                                 <div class="text-[10px] uppercase tracking-widest opacity-70">Soal</div>
+                              </div>
+                              <div x-show="activeGame?.gameType === 'QUIZ'" class="bg-white/10 rounded-2xl p-3">
+                                 <i class="bi bi-stopwatch text-highlight text-xl"></i>
+                                 <div class="text-lg font-black mt-1" x-text="QUIZ_SECONDS + ' dtk'"></div>
+                                 <div class="text-[10px] uppercase tracking-widest opacity-70">Per soal</div>
+                              </div>
+                              <div class="bg-white/10 rounded-2xl p-3">
+                                 <i class="bi bi-flag-fill text-highlight text-xl"></i>
+                                 <div class="text-lg font-black mt-1" x-text="progress.passPercentage + '%'"></div>
+                                 <div class="text-[10px] uppercase tracking-widest opacity-70">Untuk lulus</div>
+                              </div>
+                           </div>
+                           <button @click="beginCountdown()" class="w-full bg-accent text-white py-4 rounded-xl font-black uppercase tracking-widest hover:bg-accent-hover transition-all shadow-xl flex items-center justify-center gap-2">
+                              <i class="bi bi-play-fill text-xl"></i> Mulai
+                           </button>
+                           <button @click="quitGame()" class="mt-3 text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali</button>
+                        </div>
+                     </template>
+                     <template x-if="typeof introStage === 'number'">
+                        <div>
+                           <p class="text-sm font-bold uppercase tracking-widest text-highlight mb-4">Siap?</p>
+                           <!-- x-for dengan key: elemen dibuat ulang tiap angka, jadi animasinya diputar ulang -->
+                           <template x-for="n in [introStage]" :key="n">
+                              <div class="text-8xl md:text-9xl font-black anim-count" x-text="n"></div>
+                           </template>
+                        </div>
+                     </template>
                   </div>
                </div>
             </template>
@@ -293,14 +350,29 @@ export const PublicGamePlayer = () => {
             <!-- Result Screen -->
             <template x-if="gameFinished && !showLevelMap">
                <!-- Bisa digulir: isi hasil (nilai, jurnal, tombol) lebih tinggi dari layar HP -->
-               <div class="h-full overflow-y-auto flex flex-col items-center p-6 md:p-6 bg-gradient-to-br from-white to-blue-50 text-center">
-                  <div class="w-full max-w-2xl my-auto">
+               <div class="relative h-full overflow-y-auto flex flex-col items-center p-6 md:p-6 bg-gradient-to-br from-white to-blue-50 text-center">
+                  <!-- Konfeti saat lulus (CSS saja, dimatikan bila pengguna memilih reduce motion) -->
+                  <template x-if="levelResult?.passed">
+                     <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+                        <template x-for="i in 40" :key="i">
+                           <span class="confetti-piece" :class="['bg-primary', 'bg-accent', 'bg-highlight', 'bg-green-500'][i % 4]" :style="'left:' + ((i * 37) % 100) + '%; animation-delay:' + ((i % 10) * 0.12) + 's; animation-duration:' + (2.2 + (i % 5) * 0.35) + 's;'"></span>
+                        </template>
+                     </div>
+                  </template>
+                  <div class="relative w-full max-w-2xl my-auto">
                      <div class="mb-6 md:mb-10 relative inline-block">
                         <!-- Ikon dan pesan mengikuti nilai sebenarnya -->
                         <div class="text-6xl md:text-8xl mb-4" :class="levelResult?.passed ? 'animate-bounce' : ''"><i class="bi" :class="levelResult?.passed ? 'bi-trophy-fill text-highlight' : 'bi-arrow-repeat text-primary'"></i></div>
                         <div x-show="levelResult && !levelResult.error" class="absolute -top-4 -right-4 bg-highlight text-primary h-10 w-10 md:h-12 md:w-12 rounded-full flex items-center justify-center font-bold shadow-xl ring-4 ring-white text-xs md:text-sm" x-text="(levelResult?.percent ?? 0) + '%'"></div>
                      </div>
                      
+                     <!-- Bintang: 1 = lulus, 2 = nilai di tengah antara batas lulus dan 100%, 3 = sempurna -->
+                     <div x-show="levelResult && !levelResult.error" class="flex justify-center gap-2 mb-4" :aria-label="starCount() + ' dari 3 bintang'">
+                        <template x-for="s in 3" :key="s">
+                           <i class="bi text-3xl md:text-4xl" :class="s <= starCount() ? 'bi-star-fill text-highlight anim-star' : 'bi-star text-slate-300'" :style="'animation-delay:' + (s * 0.25) + 's'"></i>
+                        </template>
+                     </div>
+
                      <h2 class="text-base md:text-base font-bold text-primary uppercase tracking-widest mb-2" x-text="levelResult?.passed ? 'Kamu Lulus!' : 'Permainan Selesai'"></h2>
                      <p class="text-slate-400 font-bold uppercase tracking-[0.2em] md:tracking-[0.3em] text-xs md:text-sm mb-8 md:mb-12" x-text="resultMessage()"></p>
 
@@ -310,6 +382,11 @@ export const PublicGamePlayer = () => {
                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1" x-text="levelCount() > 1 ? 'Hasil Level ' + currentLevel : 'Hasil Permainan'"></div>
                            <div class="text-4xl font-black" :class="levelResult.passed ? 'text-green-600' : 'text-accent'" x-text="levelResult.percent + '%'"></div>
                            <div class="text-xs font-bold text-slate-500 mt-1" x-text="'Nilai minimal lulus: ' + levelResult.passPercentage + '%'"></div>
+                           <div x-show="isNewRecord() || levelResult.xpEarned > 0" class="mt-3 flex flex-wrap justify-center gap-2">
+                              <span x-show="isNewRecord()" class="inline-flex items-center gap-1 bg-highlight text-primary px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest anim-pop"><i class="bi bi-award-fill"></i> Rekor baru!</span>
+                              <span x-show="levelResult.xpEarned > 0" class="inline-flex items-center gap-1 bg-accent text-white px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest anim-pop"><i class="bi bi-lightning-charge-fill"></i> <span x-text="'+' + levelResult.xpEarned + ' XP'"></span></span>
+                           </div>
+                           <p x-show="!levelResult.needLogin && !levelResult.error && levelResult.previousBest > 0 && !isNewRecord()" class="mt-2 text-xs font-bold text-slate-400" x-text="'Skor terbaikmu: ' + levelResult.bestScore + ' (XP hanya bertambah saat rekor terpecahkan)'"></p>
                            <template x-if="levelResult.needLogin">
                               <p class="mt-3 text-sm font-bold text-amber-700">Skor belum tersimpan. Login untuk menyimpan skor dan membuka level berikutnya.</p>
                            </template>
@@ -411,7 +488,19 @@ export const PublicGamePlayer = () => {
       .anim-pop { animation: lgPop 0.35s ease-out; }
       .anim-shake { animation: lgShake 0.4s ease-in-out; }
       .anim-pulse { animation: lgPulse 1s ease-in-out infinite; }
-      @media (prefers-reduced-motion: reduce) { .anim-pop, .anim-shake, .anim-pulse { animation: none; } }
+      /* "+poin" melayang di skor, angka hitung mundur 3-2-1, bintang hasil, dan konfeti saat lulus */
+      @keyframes lgFloat { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+      @keyframes lgCount { 0% { opacity: 0; transform: scale(1.8); } 40% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+      @keyframes lgStar { 0% { transform: scale(0) rotate(-30deg); } 70% { transform: scale(1.25) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+      @keyframes lgConfetti { 0% { opacity: 1; transform: translateY(-20px) rotate(0deg); } 100% { opacity: 0; transform: translateY(105vh) rotate(720deg); } }
+      .anim-float { animation: lgFloat 1.2s ease-out forwards; }
+      .anim-count { animation: lgCount 0.6s ease-out; }
+      .anim-star { display: inline-block; animation: lgStar 0.5s ease-out both; }
+      .confetti-piece { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: lgConfetti 2.5s ease-in forwards; }
+      @media (prefers-reduced-motion: reduce) {
+        .anim-pop, .anim-shake, .anim-pulse, .anim-float, .anim-count, .anim-star { animation: none; }
+        .confetti-piece { display: none; }
+      }
     </style>
     
     <script>
@@ -456,6 +545,11 @@ export const PublicGamePlayer = () => {
           comboTimer: null,
           answerLog: [],
           review: [],
+          pointsPop: '',
+          pointsPopTimer: null,
+          // Layar "Siap?" sebelum soal pertama: null = tidak tampil, 'ready' = info level, 3/2/1 = hitung mundur
+          introStage: null,
+          introTimer: null,
           // Adventure: scene yang sedang dibuka, umpan balik tantangan, scene berikutnya, dan jejak keputusan
           advScene: null,
           advFeedback: null,
@@ -470,6 +564,20 @@ export const PublicGamePlayer = () => {
             if (r.passed) return 'Kerja bagus!';
             if (r.percent >= r.passPercentage - 20) return 'Sedikit lagi, coba sekali lagi';
             return 'Jangan menyerah, pelajari pembahasannya lalu coba lagi';
+          },
+
+          // Jumlah bintang layar hasil
+          starCount() {
+            const r = this.levelResult;
+            if (!r || r.error || !r.passed) return 0;
+            if (r.percent >= 100) return 3;
+            return r.percent >= r.passPercentage + (100 - r.passPercentage) / 2 ? 2 : 1;
+          },
+
+          // Rekor baru: pemain login yang sudah pernah main level ini dan skornya lebih tinggi dari skor terbaik sebelumnya
+          isNewRecord() {
+            const r = this.levelResult;
+            return !!r && !r.error && !r.needLogin && r.previousBest > 0 && r.score > r.previousBest;
           },
 
           levelCount() {
@@ -507,6 +615,8 @@ export const PublicGamePlayer = () => {
             this.submissionResults = [];
             this.quizFeedback = null;
             this.stopQuestionTimer();
+            clearInterval(this.introTimer);
+            this.introStage = null;
             this.timedOut = false;
             this.streak = 0;
             this.bestStreak = 0;
@@ -549,7 +659,8 @@ export const PublicGamePlayer = () => {
             this.showLevelMap = false;
             this.gameFinished = false;
             this.isPlaying = true;
-            if (type === 'QUIZ') this.startQuestionTimer();
+            // Quiz & FTB: tampilkan layar "Siap?" dulu; hitung mundur soal baru jalan setelah 3-2-1
+            if (type === 'QUIZ' || type === 'FILL_THE_BLANK') this.introStage = 'ready';
           },
 
           // Akhir level: jawaban dikirim ke server untuk dinilai & disimpan (perlu login)
@@ -684,6 +795,18 @@ export const PublicGamePlayer = () => {
             this.advFeedback = null;
           },
 
+          // Hitung mundur 3-2-1 di layar "Siap?", lalu soal pertama dimulai
+          beginCountdown() {
+            clearInterval(this.introTimer);
+            this.introStage = 3;
+            this.introTimer = setInterval(() => {
+              if (this.introStage > 1) { this.introStage--; return; }
+              clearInterval(this.introTimer);
+              this.introStage = null;
+              if (this.activeGame?.gameType === 'QUIZ') this.startQuestionTimer();
+            }, 800);
+          },
+
           startQuestionTimer() {
             this.stopQuestionTimer();
             this.timeLeft = this.QUIZ_SECONDS;
@@ -699,6 +822,17 @@ export const PublicGamePlayer = () => {
           stopQuestionTimer() {
             if (this.timerId) clearInterval(this.timerId);
             this.timerId = null;
+          },
+
+          // Animasi "+poin" di samping skor (hanya saat dapat poin)
+          showPointsPop(points) {
+            if (!points) return;
+            clearTimeout(this.pointsPopTimer);
+            this.pointsPop = '';
+            this.$nextTick(() => {
+              this.pointsPop = '+' + points;
+              this.pointsPopTimer = setTimeout(() => { this.pointsPop = ''; }, 1200);
+            });
           },
 
           // Catat hasil satu soal: progres, streak/combo, getar saat salah, dan bahan pembahasan akhir
@@ -732,6 +866,7 @@ export const PublicGamePlayer = () => {
               this.isCorrect = json.isCorrect;
               this.quizFeedback = { correctAnswer: json.correctAnswer, explanation: json.explanation };
               this.currentScore += json.scoreEarned;
+              this.showPointsPop(json.scoreEarned);
               if (json.isCorrect) this.correctCount++; else this.wrongCount++;
               const optionText = (letter) => letter ? letter + '. ' + question['option' + letter] : '';
               this.recordResult(json.isCorrect, opt ? optionText(opt) : 'Waktu habis (tidak menjawab)', optionText(json.correctAnswer), json.explanation);
@@ -769,6 +904,7 @@ export const PublicGamePlayer = () => {
               const json = await this.sendAnswer(question.id, answer);
               this.isCorrect = json.allCorrect;
               this.currentScore += json.scoreEarned;
+              this.showPointsPop(json.scoreEarned);
               if(this.isCorrect) this.correctCount++; else this.wrongCount++;
               this.submissionResults = json.details;
               this.recordResult(json.allCorrect, json.details.map(d => d.userAnswer || '(kosong)').join(', '), json.details.map(d => d.correctAnswer).join(', '), json.details.map(d => d.explanation).filter(Boolean).join(' '));
@@ -797,6 +933,8 @@ export const PublicGamePlayer = () => {
 
           quitGame() {
             this.stopQuestionTimer();
+            clearInterval(this.introTimer);
+            this.introStage = null;
             this.isPlaying = false;
             this.activeGame = null;
             if (window.location.pathname.startsWith('/play/')) {
