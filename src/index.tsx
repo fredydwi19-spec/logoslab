@@ -43,6 +43,7 @@ import { UserJournalPage } from "./views/pages/UserJournalPage";
 import { eq, inArray, and, desc, sql } from "drizzle-orm";
 import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
+import { authCookieOptions } from "./utils/authCookie";
 
 const app = new Elysia()
   .use(staticPlugin({
@@ -720,9 +721,8 @@ const app = new Elysia()
       .where(eq(users.id, payload.id));
       
     const newToken = await jwt.sign({ ...payload, name, avatarUrl });
-    cookie.auth!.value = newToken;
-    cookie.auth!.maxAge = 7 * 86400;
-    cookie.auth!.path = '/';
+    // Atribut cookie sama dengan saat login (httpOnly, sameSite, secure)
+    cookie.auth!.set(authCookieOptions(newToken));
       
     return { success: true };
   })

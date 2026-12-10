@@ -6,6 +6,7 @@ import { sendVerificationEmail } from "../utils/mailer";
 import { eq, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { clientIp, lockedSeconds, recordFailure, recordSuccess } from "../services/loginLimiter";
+import { authCookieOptions } from "../utils/authCookie";
 
 // Hash bcrypt acak untuk menyamakan waktu cek password saat akun tidak ditemukan
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
@@ -62,12 +63,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         avatarUrl: user.avatarUrl
       });
 
-      cookie.auth!.set({
-        value: token,
-        httpOnly: true,
-        maxAge: 7 * 86400, // 7 days
-        path: "/",
-      });
+      cookie.auth!.set(authCookieOptions(token));
 
       // Redirect logic based on role
       let redirectUrl = "/";
@@ -184,12 +180,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         avatarUrl: user.avatarUrl
       });
 
-      cookie.auth!.set({
-        value: token,
-        httpOnly: true,
-        maxAge: 7 * 86400,
-        path: "/",
-      });
+      cookie.auth!.set(authCookieOptions(token));
 
       // 5. Redirect ke landing page (/)
       console.log(`✅ User ${user.email} logged in successfully as ${user.role}`);

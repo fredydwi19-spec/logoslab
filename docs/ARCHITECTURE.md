@@ -55,6 +55,7 @@ src/routes/                # Satu file per bagian fitur
   ai.ts                    #   Logos AI Assistant
 src/services/              # Logika bisnis yang dipakai bersama (dashboardService.ts, streakService.ts)
 src/utils/mailer.ts        # Pengirim email
+src/utils/authCookie.ts    # Pengaturan cookie login `auth` (httpOnly, sameSite, secure, umur 7 hari)
 src/views/components/AdventureEditor.tsx, AdventurePreview.tsx  # Editor cerita (Pembuat) dan Preview cerita (Pakar, Ketua, Simulasi Pembuat)
 src/utils/adventure.ts     # Aturan cerita Adventure: bentuk scene, pemeriksa alur, scene versi pemain
 src/utils/level.ts         # Fungsi bantu level (toLevel, findMissingLevel) dan versi soal tanpa kunci jawaban untuk pemain
@@ -96,7 +97,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - Login: `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
   - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
   - AI: `GEMINI_API_KEY`, `HF_TOKEN`
-  - Situs: `PORT` (bawaan 8000), `TRUST_PROXY` (`true` hanya jika server berada di belakang Nginx/proxy), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk)
+  - Situs: `PORT` (bawaan 8000), `TRUST_PROXY` (`true` hanya jika server berada di belakang Nginx/proxy), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk; jika diawali `https://`, cookie login otomatis diberi tanda `Secure`)
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
 - **Lokal:** http://localhost:8000
 - **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli.
@@ -127,6 +128,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 
 ## 08 Aturan Keamanan yang Sudah Diterapkan
 - **Login:** JWT di cookie `auth`, ditandatangani dengan `JWT_SECRET` dari `.env` (wajib; tidak ada nilai cadangan di kode). Isi sesi: `id`, `role`, `username`, `name`, `email`, `avatarUrl`.
+- **Cookie login (`src/utils/authCookie.ts`):** semua tempat yang memasang cookie `auth` (login biasa, login Google, simpan profil) memakai `authCookieOptions(token)`: `HttpOnly` (tidak bisa dibaca JavaScript), `SameSite=Lax` (tidak ikut terkirim pada POST dari situs lain), `Secure` jika `SITE_URL` diawali `https://` (hanya lewat HTTPS), umur 7 hari, path `/`. Jangan memasang cookie `auth` dengan pengaturan sendiri.
 - **Batas percobaan login (`src/services/loginLimiter.ts`):** 5 kali gagal untuk akun + IP yang sama dalam 15 menit → dikunci 15 menit; 20 kali gagal dari satu IP (akun apa saja) → IP itu dikunci 15 menit. Balasan 429 dengan header `Retry-After`. Akun tidak dikunci untuk semua IP, agar orang lain tidak bisa sengaja mengunci akun pengguna lain. Data disimpan di memori server (hilang saat restart; cukup untuk satu server). Pesan gagal sama untuk akun tidak ada dan password salah, dan bcrypt tetap dijalankan (hash tiruan) agar waktu balasan tidak membocorkan akun mana yang ada. Di belakang Nginx isi `TRUST_PROXY=true` agar IP diambil dari nilai terakhir `X-Forwarded-For`.
 - **Pesan error:** browser hanya menerima pesan umum ("Terjadi kesalahan di server", atau "Data yang dikirim tidak lengkap atau tidak sesuai" untuk data yang salah bentuk, status 422/400). Detail error dan stack trace hanya dicatat di log server (`onError` di `src/index.tsx`). Penolakan biasa (422, 400, 401, 403) dicatat satu baris saja, contoh `[Ditolak 422] POST /api/auth/login`; rincian lengkap hanya untuk error server (500), contoh `[Error UNKNOWN] GET /api/...`. Route tidak boleh mengirim `err.message` ke browser.
 - **`/users`:** hanya Ketua Tim (login + role dicek di server). Hash password tidak pernah dikirim. `/users/count` publik, hanya berisi jumlah pengguna.
