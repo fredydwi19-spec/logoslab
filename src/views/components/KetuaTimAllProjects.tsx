@@ -874,8 +874,8 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                 </div>
                 <div>
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">PIC Pakar</label>
-                  <select name="idPakar" :value="editProjectData?.idPakar" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
-                    <option value="">Pilih Pakar</option>
+                  <select name="idPakar" :value="editProjectData?.idPakar" required class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                    <option value="">Pilih Pakar (wajib)</option>
                     ${pakarOptions}
                   </select>
                 </div>

@@ -41,7 +41,7 @@ import { DuelArenaPage } from "./views/pages/DuelArenaPage";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
-import { eq, inArray, and, desc, sql } from "drizzle-orm";
+import { eq, inArray, and, desc, sql, ne } from "drizzle-orm";
 import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
 import { authCookieOptions } from "./utils/authCookie";
@@ -368,7 +368,8 @@ const app = new Elysia()
         console.log("LOG KETUA TIM - JUMLAH PROYEK DITEMUKAN:", allProjectsData.length);
         const pembuatGamesData = await db.select().from(users).where(eq(users.role, "PEMBUAT_GAME"));
         const pembuatMaterisData = await db.select().from(users).where(eq(users.role, "PEMBUAT_MATERI"));
-        const pakarData = await db.select().from(users).where(eq(users.role, "PAKAR"));
+        // Akun sistem Logos AI (peran PAKAR) tidak bisa mereview, jadi tidak ditawarkan sebagai PIC Pakar
+        const pakarData = await db.select().from(users).where(and(eq(users.role, "PAKAR"), ne(users.username, "logos_ai")));
         
         const dashboardContent = KetuaTimAllProjects({ allProjects: allProjectsData, pembuatGames: pembuatGamesData, pembuatMateris: pembuatMaterisData, pakars: pakarData });
         const userId = Number((user as any).id);

@@ -18,6 +18,37 @@ async function materiReadDenied(projectId: number, user: any): Promise<Response 
   return null;
 }
 
+const GAME_TYPES = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD", "ADVENTURE"];
+const MATERI_TYPES = ["TEKS", "VIDEO", "MANUAL"];
+// Akun sistem Logos AI berperan PAKAR untuk menulis di Diskusi Proyek, tetapi tidak bisa mereview proyek
+const SYSTEM_USERNAMES = ["logos_ai"];
+
+// Cek isian proyek dari Ketua: judul, jenis, Pembuat sesuai bidang, dan Pakar wajib. Mengembalikan pesan error atau null.
+async function validateProjectInput(input: { title: unknown; type: unknown; gameType: unknown; materiType: unknown; idPembuat: unknown; idPakar: unknown }): Promise<string | null> {
+  const title = String(input.title ?? "").trim();
+  if (!title) return "Judul proyek wajib diisi.";
+  if (title.length > 255) return "Judul proyek maksimal 255 karakter.";
+  if (input.type !== "GAME" && input.type !== "MATERI") return "Jenis proyek harus GAME atau MATERI.";
+  if (input.type === "GAME" && !GAME_TYPES.includes(String(input.gameType))) return "Pilih jenis game.";
+  if (input.type === "MATERI" && !MATERI_TYPES.includes(String(input.materiType))) return "Pilih jenis materi.";
+
+  const findUser = async (id: unknown) => {
+    const n = Number(id);
+    if (!Number.isInteger(n) || n <= 0) return null;
+    const [u] = await db.select({ role: users.role, username: users.username }).from(users).where(eq(users.id, n));
+    return u ?? null;
+  };
+  const pembuatRole = input.type === "GAME" ? "PEMBUAT_GAME" : "PEMBUAT_MATERI";
+  const pembuat = await findUser(input.idPembuat);
+  if (!pembuat || pembuat.role !== pembuatRole) return `Pilih ${input.type === "GAME" ? "Pembuat Game" : "Pembuat Materi"} sebagai PIC.`;
+  const pakar = await findUser(input.idPakar);
+  if (!pakar || pakar.role !== "PAKAR" || SYSTEM_USERNAMES.includes(pakar.username ?? "")) return "Pilih Pakar untuk proyek ini.";
+  return null;
+}
+
+// Teks notifikasi penugasan sesuai jenis proyek
+const projectKind = (type: string) => (type === "MATERI" ? "proyek materi" : "proyek game");
+
 function parsePassPercentage(value: unknown, fallback: number): number | null {
   if (value === undefined || value === null || value === "") return fallback;
   const n = Number(value);
@@ -73,6 +104,12 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     const { title, description, instructions, gameType, type, materiType, deadline, idPembuat, idPakar, category, thumbnailUrl } = body as any;
+    const projectType = type || "GAME";
+
+    const invalid = await validateProjectInput({ title, type: projectType, gameType, materiType, idPembuat, idPakar });
+    if (invalid) {
+      return new Response(JSON.stringify({ error: invalid }), { status: 400 });
+    }
 
     const passPercentage = parsePassPercentage((body as any).passPercentage, 70);
     if (passPercentage === null) {
@@ -80,36 +117,26 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     const [result] = await db.insert(projects).values({
-      title,
+      title: String(title).trim(),
       description,
       instructions,
-      gameType: gameType || null,
-      type: type || "GAME",
-      materiType: materiType || null,
+      gameType: projectType === "GAME" ? gameType : null,
+      type: projectType,
+      materiType: projectType === "MATERI" ? materiType : null,
       category: category || null,
       thumbnailUrl: thumbnailUrl || null,
       deadline: deadline ? new Date(deadline) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       idPembuat: Number(idPembuat),
-      idPakar: idPakar ? Number(idPakar) : null,
+      idPakar: Number(idPakar),
       passPercentage,
       status: "DRAFT"
     });
 
-    // Send notification to Pembuat Game
-    await db.insert(notifications).values({
-      userId: Number(idPembuat),
-      message: `Anda mendapat penugasan proyek game baru: ${title}`,
-      projectId: result.insertId
-    });
-
-    // Send notification to Pakar if assigned
-    if (idPakar) {
-      await db.insert(notifications).values({
-        userId: Number(idPakar),
-        message: `Anda ditunjuk sebagai Pakar untuk proyek: ${title}`,
-        projectId: result.insertId
-      });
-    }
+    // Notifikasi penugasan untuk Pembuat dan Pakar
+    await db.insert(notifications).values([
+      { userId: Number(idPembuat), message: `Anda mendapat penugasan ${projectKind(projectType)} baru: ${String(title).trim()}`, projectId: result.insertId },
+      { userId: Number(idPakar), message: `Anda ditunjuk sebagai Pakar untuk ${projectKind(projectType)}: ${String(title).trim()}`, projectId: result.insertId },
+    ]);
 
     return { success: true, projectId: result.insertId };
   })
@@ -668,6 +695,18 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     const { type, materiType } = body as any;
+    const projectType = type || project.type;
+    const newPembuat = idPembuat ? Number(idPembuat) : project.idPembuat;
+    const newPakar = idPakar ? Number(idPakar) : project.idPakar;
+
+    const invalid = await validateProjectInput({
+      title, type: projectType,
+      gameType: gameType || project.gameType, materiType: materiType || project.materiType,
+      idPembuat: newPembuat, idPakar: newPakar,
+    });
+    if (invalid) {
+      return new Response(JSON.stringify({ error: invalid }), { status: 400 });
+    }
 
     const passPercentage = parsePassPercentage((body as any).passPercentage, project.passPercentage);
     if (passPercentage === null) {
@@ -675,19 +714,26 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     await db.update(projects).set({
-      title,
+      title: String(title).trim(),
       description,
       instructions,
-      gameType,
-      type: type || project.type,
-      materiType: materiType || project.materiType,
+      gameType: projectType === "GAME" ? (gameType || project.gameType) : null,
+      type: projectType,
+      materiType: projectType === "MATERI" ? (materiType || project.materiType) : null,
       category: category || project.category,
       thumbnailUrl: thumbnailUrl || project.thumbnailUrl,
       deadline: deadline ? new Date(deadline) : project.deadline,
-      idPembuat: idPembuat ? Number(idPembuat) : project.idPembuat,
-      idPakar: idPakar ? Number(idPakar) : project.idPakar,
+      idPembuat: newPembuat,
+      idPakar: newPakar,
       passPercentage
     }).where(eq(projects.id, projectId));
+
+    // PIC yang baru ditunjuk mendapat notifikasi penugasan
+    const assigned = [
+      ...(newPembuat !== project.idPembuat ? [{ userId: newPembuat, message: `Anda mendapat penugasan ${projectKind(projectType)}: ${String(title).trim()}`, projectId }] : []),
+      ...(newPakar !== project.idPakar ? [{ userId: newPakar!, message: `Anda ditunjuk sebagai Pakar untuk ${projectKind(projectType)}: ${String(title).trim()}`, projectId }] : []),
+    ];
+    if (assigned.length > 0) await db.insert(notifications).values(assigned);
 
     return { success: true, message: "Proyek berhasil diperbarui" };
   })

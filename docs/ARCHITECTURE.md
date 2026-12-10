@@ -71,7 +71,7 @@ public/uploads/            # File yang diunggah pengguna (foto profil)
 
 ## 04 Alur Data
 Alur terpenting: proyek konten dari dibuat sampai terbit.
-1. Ketua Tim membuat proyek (judul, jenis GAME/MATERI, pembuat, pakar, deadline). Status: `DRAFT`.
+1. Ketua Tim membuat proyek (judul, jenis GAME/MATERI, pembuat, pakar, deadline). Status: `DRAFT`. Server memeriksa isian lewat `validateProjectInput` (`src/routes/projects.ts`): judul wajib (maks. 255), jenis game/materi valid, Pembuat sesuai bidang (`PEMBUAT_GAME` untuk game, `PEMBUAT_MATERI` untuk materi), dan Pakar wajib berperan `PAKAR` (akun sistem `logos_ai` tidak boleh). Aturan yang sama berlaku saat Ketua mengedit proyek DRAFT; PIC yang baru ditunjuk mendapat notifikasi.
 2. Pembuat mengisi soal atau materi, lalu klik Kirim. Server mengecek bahwa dia Pembuat yang ditugaskan (`id_pembuat`), statusnya DRAFT/REVISI, dan proyek punya Pakar. Status menjadi `REVIEW_PAKAR`, dan Pakar mendapat notifikasi.
 3. Pakar yang ditugaskan (`id_pakar`; Pakar lain ditolak 403) memilih:
    - ACCEPT → `ACCEPTED_PAKAR`, Ketua mendapat notifikasi.
