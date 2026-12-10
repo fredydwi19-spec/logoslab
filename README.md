@@ -46,7 +46,7 @@ Daftar fitur lengkap ada di [docs/PRD.md](docs/PRD.md).
 bun run start         # Jalankan server tanpa restart otomatis
 bun run db:generate   # Buat file migrasi setelah src/db/schema.ts diubah
 bun run db:studio     # Lihat isi database di browser
-bun test              # Jalankan tes
+bun test              # Jalankan tes (tes API butuh server bun run dev yang sedang menyala)
 bunx tsc --noEmit     # Cek error TypeScript
 ```
 

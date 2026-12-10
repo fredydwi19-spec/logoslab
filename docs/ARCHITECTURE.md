@@ -61,7 +61,7 @@ src/utils/level.ts         # Fungsi bantu level (toLevel, findMissingLevel) dan 
 src/views/layouts/         # Kerangka halaman (Layout.tsx untuk dashboard, MainLayout.tsx untuk publik)
 src/views/components/      # Bagian tampilan: dashboard per peran, editor & player game, widget chat
 src/views/pages/           # Halaman penuh: Landing, Profil, Duel, Jurnal, Katalog game & materi
-src/__tests__/             # Tes (bun test)
+src/__tests__/             # Tes (bun test): utils.test.ts (fungsi bantu, tanpa server), users.test.ts & security.test.ts (API; butuh server `bun run dev` yang menyala dan JWT_SECRET di .env)
 drizzle/                   # File migrasi database (dibuat otomatis oleh drizzle-kit), dimulai dari 0000_baseline.sql
 public/assets/             # Logo dan gambar resmi
 public/css/, public/js/    # CSS dan JS global (public/js/tailwind-config.js = warna palet untuk Tailwind)
