@@ -56,7 +56,10 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <div class="flex items-center justify-between text-[11px] font-bold"><span><i class="bi bi-star-fill text-highlight"></i> Gedung selesai</span><span id="kota-progress-text"></span></div>
         <div class="mt-1 h-1.5 rounded-full bg-white/15 overflow-hidden"><div id="kota-progress-bar" class="h-full bg-highlight rounded-full" style="width:0%"></div></div>
       </div>` : `
-      <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> Masuk agar kemajuanmu tercatat</a>`}
+      <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> Masuk agar kemajuanmu tercatat dan terlihat pemain lain</a>`}
+      <div id="kota-online" class="hidden mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-success/90 px-3 py-1 text-[11px] font-bold" aria-live="polite">
+        <span class="w-2 h-2 rounded-full bg-white animate-pulse motion-reduce:animate-none"></span><span id="kota-online-text"></span>
+      </div>
     </div>
     <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
       <button type="button" id="kota-list-open" aria-label="Daftar Gedung" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold">
@@ -158,7 +161,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=6"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=7"></script>
 </body>
 </html>`;
 }

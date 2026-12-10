@@ -39,7 +39,7 @@ const ui = {
   loading: $('kota-loading'), error: $('kota-error'), region: $('kota-region'), toast: $('kota-toast'),
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
-  jump: $('kota-jump'), tangga: $('kota-tangga'), enterProgress: $('kota-enter-progress')
+  jump: $('kota-jump'), tangga: $('kota-tangga'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
 };
 
 // ---------- Renderer ----------
@@ -331,18 +331,24 @@ for (let i = 0; i < 9; i++) {
 }
 
 // ---------- Pemain ----------
-const player = new THREE.Group();
-const body = mesh(new THREE.CapsuleGeometry(0.55, 0.9, 4, 10), C.accent, 0, 1.05, 0);
-const head = mesh(new THREE.SphereGeometry(0.48, 16, 12), C.skin, 0, 2.2, 0);
-const scarf = mesh(new THREE.TorusGeometry(0.42, 0.12, 6, 14), C.highlight, 0, 1.75, 0);
-scarf.rotation.x = Math.PI / 2;
-const eyeL = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, -0.17, 2.28, 0.42);
-const eyeR = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, 0.17, 2.28, 0.42);
-player.add(body, head, scarf, eyeL, eyeR);
-const nameTag = label(['', data.playerName], { bg: 'rgba(18,24,88,0.75)', width: 360 });
-nameTag.scale.set(1.7, 0.75, 1); nameTag.position.y = 2.9;
-player.add(nameTag);
-signs.splice(signs.indexOf(nameTag), 1);
+// Tokoh dibuat oleh satu fungsi, dipakai untuk pemain sendiri dan pemain lain
+function makeAvatar(bodyColor, scarfColor, name, tagBg) {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.CapsuleGeometry(0.55, 0.9, 4, 10), bodyColor, 0, 1.05, 0);
+  const h = mesh(new THREE.SphereGeometry(0.48, 16, 12), C.skin, 0, 2.2, 0);
+  const sc = mesh(new THREE.TorusGeometry(0.42, 0.12, 6, 14), scarfColor, 0, 1.75, 0);
+  sc.rotation.x = Math.PI / 2;
+  const eyeL = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, -0.17, 2.28, 0.42);
+  const eyeR = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, 0.17, 2.28, 0.42);
+  g.add(b, h, sc, eyeL, eyeR);
+  const tag = label(['', name], { bg: tagBg, width: 360 });
+  tag.scale.set(1.7, 0.75, 1); tag.position.y = 2.9;
+  g.add(tag);
+  signs.splice(signs.indexOf(tag), 1); // nama tokoh selalu tampil
+  return { group: g, body: b, head: h, tag };
+}
+const me = makeAvatar(C.accent, C.highlight, data.playerName, 'rgba(18,24,88,0.75)');
+const player = me.group, body = me.body, head = me.head;
 scene.add(player);
 
 const state = { x: 0, z: 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null };
@@ -591,7 +597,82 @@ function update(dt, t) {
 }
 
 // Uji otomatis membaca keadaan lewat objek ini (posisi, wilayah, pintu terdekat); tidak berisi data rahasia
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length };
+// ---------- Kota bersama: pemain lain (Tahap C) ----------
+// Pemain yang login mengirim posisinya ~8 kali per detik; server membalas posisi semua pemain.
+// Tamu hanya melihat. Nama pemain lain berasal dari server (nama tampilan di database), digambar di kanvas.
+const OTHER_COLORS = [[C.primary, C.highlight], [C.success, C.white], [C.primaryDark, C.highlight], [C.highlight, C.primary], [C.white, C.success]];
+const others = new Map(); // id sambungan -> { avatar, from, to, h, seen }
+const live = { ws: null, you: null, shown: false, retry: 1000, stopped: false, lastSent: '', online: 0 };
+function colorFor(id) { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return OTHER_COLORS[n % OTHER_COLORS.length]; }
+function setOnline(count) {
+  live.online = count;
+  if (!ui.online) return;
+  ui.onlineText.textContent = count + ' pemain di kota';
+  ui.online.classList.toggle('hidden', count < 1);
+}
+function connectLive() {
+  if (live.stopped || !('WebSocket' in window)) return;
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/kota');
+  live.ws = ws;
+  ws.onopen = () => { live.retry = 1000; live.lastSent = ''; };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; }
+    else if (m.t === 'moved-away') { live.stopped = true; toast('Kota Logos dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
+    else if (m.t === 'full') { live.stopped = true; toast('Kota sedang ramai. Kamu bermain sendiri dulu.'); }
+    else if (m.t === 'snap') applySnapshot(m);
+  };
+  ws.onclose = () => {
+    live.ws = null;
+    others.forEach((o) => scene.remove(o.avatar.group)); others.clear(); setOnline(0);
+    if (live.stopped) return;
+    setTimeout(connectLive, live.retry); live.retry = Math.min(15000, live.retry * 2); // coba sambung lagi makin jarang
+  };
+}
+function applySnapshot(m) {
+  const now = performance.now();
+  const ids = new Set();
+  (m.players || []).forEach((p) => {
+    if (p.i === live.you) return;
+    ids.add(p.i);
+    let o = others.get(p.i);
+    if (!o) {
+      const [bodyColor, scarfColor] = colorFor(p.i);
+      const avatar = makeAvatar(bodyColor, scarfColor, String(p.n || 'Pemain'), 'rgba(15,23,42,0.6)');
+      avatar.group.position.set(p.x, p.y, p.z);
+      scene.add(avatar.group);
+      o = { avatar, from: new THREE.Vector3(p.x, p.y, p.z), to: new THREE.Vector3(p.x, p.y, p.z), h: p.h, at: now };
+      others.set(p.i, o);
+    }
+    o.from.copy(o.avatar.group.position);
+    o.to.set(p.x, p.y, p.z); o.h = p.h; o.at = now;
+  });
+  others.forEach((o, id) => { if (!ids.has(id)) { scene.remove(o.avatar.group); others.delete(id); } });
+  setOnline(m.online || 0);
+}
+function updateLive(dt, t) {
+  // Gerak pemain lain dihaluskan di antara dua kiriman server (~150 ms)
+  const now = performance.now();
+  others.forEach((o) => {
+    const k = Math.min(1, (now - o.at) / 160);
+    const g = o.avatar.group;
+    const wasX = g.position.x, wasZ = g.position.z;
+    g.position.lerpVectors(o.from, o.to, k);
+    let diff = o.h - g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    g.rotation.y += diff * Math.min(1, dt * 10);
+    const walking = Math.hypot(g.position.x - wasX, g.position.z - wasZ) > 0.002 && g.position.y < 0.01;
+    const bob = walking ? Math.sin(t * 12) * 0.08 : 0;
+    o.avatar.body.position.y = 1.05 + bob; o.avatar.head.position.y = 2.2 + bob * 1.2;
+  });
+  // Kirim posisi sendiri jika berubah, paling sering 8 kali per detik
+  if (live.ws && live.ws.readyState === 1 && live.shown && now - (live.sentAt || 0) > 125) {
+    const msg = JSON.stringify({ t: 'pos', x: +state.x.toFixed(2), z: +state.z.toFixed(2), y: +state.y.toFixed(2), h: +state.heading.toFixed(2) });
+    if (msg !== live.lastSent) { live.ws.send(msg); live.lastSent = msg; live.sentAt = now; }
+  }
+}
+connectLive();
+
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live };
 
 applyQuality();
 const clock = new THREE.Clock();
@@ -599,6 +680,7 @@ let first = true;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   update(dt, clock.elapsedTime);
+  updateLive(dt, clock.elapsedTime);
   renderer.render(scene, camera);
   if (first) { first = false; ui.loading.classList.add('hidden'); }
 });

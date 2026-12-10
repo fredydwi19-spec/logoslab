@@ -16,6 +16,7 @@ import { userDashboardRoutes } from "./routes/userDashboard";
 import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
 import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
+import { kotaLiveRoutes } from "./routes/kotaLive";
 import { adventureRoutes } from "./routes/adventure";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
@@ -65,7 +66,8 @@ const SECURITY_HEADERS: Record<string, string> = {
     : {}),
 };
 
-const app = new Elysia()
+// Batas WebSocket (Kota Logos bersama, Tangga Yakub bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
+const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
   .onRequest(({ set }) => {
     Object.assign(set.headers, SECURITY_HEADERS);
   })
@@ -198,6 +200,7 @@ const app = new Elysia()
   .use(quizDuelsRoutes)
   .use(journalsRoutes)
   .use(levelRoutes)
+  .use(kotaLiveRoutes)
   .use(adventureRoutes)
   .use(seoRoutes)
   .group("/dashboard", (app) =>
