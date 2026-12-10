@@ -8,6 +8,16 @@ import { validateAdventure } from "../utils/adventure";
 import { loadAdventureScenes } from "./adventure";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
+// Isi materi (lampiran, section, glosarium) hanya boleh dibaca tim proyek, atau siapa pun jika materi sudah terbit.
+async function materiReadDenied(projectId: number, user: any): Promise<Response | null> {
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+  if (!project || project.type !== "MATERI") return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
+  if (project.status !== "PUBLISHED" && !isProjectTeam(user, project)) {
+    return new Response(JSON.stringify({ error: "Akses Ditolak" }), { status: 403 });
+  }
+  return null;
+}
+
 function parsePassPercentage(value: unknown, fallback: number): number | null {
   if (value === undefined || value === null || value === "") return fallback;
   const n = Number(value);
@@ -672,7 +682,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (project.type !== "MATERI") return new Response(JSON.stringify({ error: "Project is not MATERI" }), { status: 400 });
 
     // Validate RBAC & status
-    if (user.role === "PEMBUAT_MATERI" && project.idPembuat !== user.id) {
+    // Hanya Pembuat Materi yang ditugaskan di proyek ini yang boleh mengubah isinya
+    if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
     if (!["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"].includes(project.status)) {
@@ -698,8 +709,10 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     
     return { success: true, message: "Konten materi berhasil disimpan" };
   })
-  .get("/:id/materi-content", async ({ params: { id } }) => {
+  .get("/:id/materi-content", async ({ params: { id }, user }) => {
     const projectId = Number(id);
+    const denied = await materiReadDenied(projectId, user);
+    if (denied) return denied;
     const contents = await db.select().from(materiContents)
       .where(eq(materiContents.projectId, projectId))
       .orderBy(materiContents.sortOrder);
@@ -713,7 +726,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (!project) return new Response(JSON.stringify({ error: "Project not found" }), { status: 404 });
     if (project.type !== "MATERI") return new Response(JSON.stringify({ error: "Project is not MATERI" }), { status: 400 });
 
-    if (user.role === "PEMBUAT_MATERI" && project.idPembuat !== user.id) {
+    // Hanya Pembuat Materi yang ditugaskan di proyek ini yang boleh mengubah isinya
+    if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
     if (!["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"].includes(project.status)) {
@@ -736,8 +750,10 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     
     return { success: true, message: "Sections berhasil disimpan" };
   })
-  .get("/:id/sections", async ({ params: { id } }) => {
+  .get("/:id/sections", async ({ params: { id }, user }) => {
     const projectId = Number(id);
+    const denied = await materiReadDenied(projectId, user);
+    if (denied) return denied;
     const sections = await db.select().from(materialSections)
       .where(eq(materialSections.projectId, projectId))
       .orderBy(materialSections.sortOrder);
@@ -750,7 +766,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (!project) return new Response(JSON.stringify({ error: "Project not found" }), { status: 404 });
     if (project.type !== "MATERI") return new Response(JSON.stringify({ error: "Project is not MATERI" }), { status: 400 });
 
-    if (user.role === "PEMBUAT_MATERI" && project.idPembuat !== user.id) {
+    // Hanya Pembuat Materi yang ditugaskan di proyek ini yang boleh mengubah isinya
+    if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
     if (!["DRAFT", "REVISI_PAKAR", "REVISI_KETUA"].includes(project.status)) {
@@ -772,8 +789,10 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     
     return { success: true, message: "Glossary berhasil disimpan" };
   })
-  .get("/:id/glossary", async ({ params: { id } }) => {
+  .get("/:id/glossary", async ({ params: { id }, user }) => {
     const projectId = Number(id);
+    const denied = await materiReadDenied(projectId, user);
+    if (denied) return denied;
     const glossary = await db.select().from(materialGlossary)
       .where(eq(materialGlossary.projectId, projectId));
     return { success: true, data: glossary };
