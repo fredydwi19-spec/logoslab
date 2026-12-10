@@ -1,7 +1,8 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
 import { users, projects, userScores, materiReadProgress, achievements } from "../db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { buildCatalogInfo } from "./levels";
 import { jwt } from "@elysiajs/jwt";
 
 export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
@@ -28,9 +29,17 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     const [materiCount] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress).where(eq(materiReadProgress.userId, userId));
     const totalPlayed = Number(scoresCount?.count ?? 0) + Number(materiCount?.count ?? 0);
 
-    // 2. completedCount
-    const [achievementsCount] = await db.select({ count: sql<number>`count(*)` }).from(achievements).where(eq(achievements.userId, userId));
-    const completedCount = Number(achievementsCount?.count ?? 0);
+    // 2. completedCount = game yang semua level terbitnya sudah lulus (sama dengan label "Selesai" di katalog)
+    //    + materi yang selesai dibaca. Bukan jumlah lencana pencapaian.
+    const playedGameIds = (await db.selectDistinct({ projectId: userScores.projectId }).from(userScores).where(eq(userScores.userId, userId))).map(r => r.projectId);
+    const playedGames = playedGameIds.length
+      ? await db.select().from(projects).where(and(inArray(projects.id, playedGameIds), eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")))
+      : [];
+    const catalog = await buildCatalogInfo(playedGames, userId);
+    const completedGames = [...catalog.values()].filter(info => info.levelCount > 0 && info.passedLevels >= info.levelCount).length;
+    const [completedMateri] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress)
+      .where(and(eq(materiReadProgress.userId, userId), eq(materiReadProgress.isCompleted, true)));
+    const completedCount = completedGames + Number(completedMateri?.count ?? 0);
 
     // 3. totalXp & dailyStreak
     const [userData] = await db.select({ totalXp: users.totalXp, currentStreak: users.currentStreak }).from(users).where(eq(users.id, userId));
