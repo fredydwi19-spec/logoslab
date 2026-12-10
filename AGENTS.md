@@ -49,7 +49,7 @@ File ini berisi aturan bagi AI coding agent (Claude Code, Cursor, Codex) yang be
 ## 08 Perintah Penting
 ```
 bun install                       # Pasang dependensi
-bun run dev                       # Jalankan server lokal di http://localhost:3000 (otomatis restart saat file berubah)
+bun run dev                       # Jalankan server lokal di http://localhost:8000 (otomatis restart saat file berubah)
 bun run start                     # Jalankan server tanpa mode watch
 bun run db:generate               # Buat file migrasi dari perubahan src/db/schema.ts
 bun run db:migrate                # Terapkan migrasi ke database MySQL

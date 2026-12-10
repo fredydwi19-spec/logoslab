@@ -11,7 +11,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendVerificationEmail = async (to: string, token: string) => {
-  const verificationUrl = `http://localhost:3000/api/auth/verify?token=${token}`;
+  const verificationUrl = `http://localhost:${Number(process.env.PORT) || 8000}/api/auth/verify?token=${token}`;
 
   const mailOptions = {
     from: '"Logos LAB" <no-reply@logoslab.com>',

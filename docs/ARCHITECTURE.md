@@ -5,7 +5,7 @@
 
 ## 01 Gambaran Sistem
 ```
-Browser pengguna → Aplikasi Bun + Elysia (port 3000) → Database MySQL
+Browser pengguna → Aplikasi Bun + Elysia (port 8000) → Database MySQL
                          ├→ halaman HTML dibuat di server (TSX) + Alpine.js di browser
                          ├→ API JSON di /api/*
                          └→ Layanan luar: Google Gemini (AI chat), Hugging Face / Pollinations (thumbnail AI),
@@ -28,7 +28,7 @@ Catatan: percobaan memindahkan sebagian halaman ke React (Agustus 2026) beserta 
 | Email | Nodemailer lewat SMTP | ^8.0.7 |
 | AI | Google Gemini (chat), Hugging Face FLUX.1-schnell + Pollinations (thumbnail) | – |
 | Hosting | VPS (server sewaan); penyedia belum dipilih | |
-| Lingkungan lokal | `bun run dev` → http://localhost:3000 | |
+| Lingkungan lokal | `bun run dev` → http://localhost:8000 | |
 
 ## 03 Struktur Folder
 ```
@@ -96,7 +96,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
   - AI: `GEMINI_API_KEY`, `HF_TOKEN`
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
-- **Lokal:** http://localhost:3000
+- **Lokal:** http://localhost:8000
 - **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli.
 
 ## 06 Situs Publik

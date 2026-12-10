@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 
-const BASE_URL = "http://127.0.0.1:3000";
+const BASE_URL = `http://127.0.0.1:${Number(process.env.PORT) || 8000}`;
 
 describe("Users API", () => {
   it("GET /users/count should be public and return a number", async () => {

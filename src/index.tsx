@@ -896,9 +896,9 @@ const app = new Elysia()
         return { success: true, message: "Onboarding berhasil" };
       })
   )
-  .listen(3000);
+  .listen(Number(process.env.PORT) || 8000);
 
-console.log("🚀 Logos LAB Server is running at localhost:3000");
+console.log(`🚀 Logos LAB Server is running at localhost:${Number(process.env.PORT) || 8000}`);
 
 // Bersihkan sesi main yang sudah tidak dipakai: saat server menyala, lalu setiap 1 jam
 const runAttemptCleanup = () => cleanupStaleAttempts()
