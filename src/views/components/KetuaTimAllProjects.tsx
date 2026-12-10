@@ -200,6 +200,21 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             }
           },
 
+          // Tarik dari publikasi: konten hilang dari pemain dan kembali menjadi Draf untuk diperbaiki Pembuat
+          async unpublishProject(p) {
+            const reason = prompt('Tarik "' + p.title + '" dari publikasi? Pemain tidak bisa membukanya lagi sampai terbit ulang lewat review Pakar dan Ketua.\\n\\nTuliskan alasan untuk Pembuat:');
+            if (reason === null) return;
+            if (!reason.trim()) { alert('Alasan penarikan wajib diisi.'); return; }
+            const res = await fetch('/api/projects/' + p.id + '/unpublish', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok) window.location.reload();
+            else alert('Gagal menarik proyek: ' + (json.error || 'Terjadi kesalahan'));
+          },
+
           // --- Preview per level ---
           previewLevelCount() {
             const t = this.activeProject?.gameType;
@@ -567,8 +582,12 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                   </td>
                   <td class="px-6 py-5 align-middle">
                     <div class="flex items-center justify-end gap-2">
-                      <template x-if="p.status === 'DRAFT' || p.status === 'REVISI_KETUA' || p.status === 'REVISI_PAKAR'">
+                      <!-- Info proyek hanya bisa diubah saat DRAFT (sama dengan aturan server) -->
+                      <template x-if="p.status === 'DRAFT'">
                         <button @click="editProject(p)" class="bg-blue-500 text-white px-3 py-2 rounded-lg text-xs hover:bg-blue-600 transition-all shadow-md font-bold">Edit</button>
+                      </template>
+                      <template x-if="p.status === 'PUBLISHED'">
+                        <button @click="unpublishProject(p)" title="Tarik dari publikasi dan kembalikan menjadi Draf" class="bg-white border border-accent text-accent px-3 py-2 rounded-lg text-xs hover:bg-orange-50 transition-all shadow-sm font-bold whitespace-nowrap"><i class="bi bi-arrow-down-circle"></i> Tarik</button>
                       </template>
                       <button @click="deleteProject(p.id)" class="bg-red-500 text-white px-3 py-2 rounded-lg text-xs hover:bg-red-600 transition-all shadow-md font-bold">Hapus</button>
                       <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">

@@ -81,7 +81,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
    - REVISI → `REVISI_KETUA`. Setelah diperbaiki, Pembuat mengirim ulang ke `REVIEW_PAKAR`: Pakar memeriksa ulang isi yang berubah, lalu kembali ke langkah 3 (sejak 10 Des 2026; dulu langsung ke `REVIEW_KETUA`). Status `REVIEW_KETUA` tidak dipakai lagi untuk proyek baru, tetapi Ketua tetap bisa memproses proyek lama yang masih berstatus itu.
    - Keputusan Pakar dan Ketua hanya `ACCEPT` atau `REVISI` (lainnya ditolak 400), dan `REVISI` wajib disertai catatan.
 5. Setiap keputusan dicatat di tabel `reviews_history` dan notifikasinya di tabel `notifications`. Semua perubahan status lewat satu pintu: `POST /api/projects/:id/review`.
-6. Ketua bisa menarik konten yang sudah terbit → `UNPUBLISHED`.
+6. Ketua bisa menarik konten yang sudah terbit (`PATCH /api/projects/:id/unpublish`, alasan wajib): status kembali `DRAFT`, `published_level_count` = 0, dan level baru yang sedang dikerjakan dibatalkan. Konten langsung hilang dari pemain; Pembuat bisa memperbaikinya lalu mengirim ulang lewat Pakar dan Ketua. Pembuat dan Pakar mendapat notifikasi berisi alasannya, dan riwayat review mencatat `UNPUBLISH`. Status `UNPUBLISHED` tidak dipakai lagi (dulu membuat proyek buntu). Info proyek hanya bisa diedit Ketua saat `DRAFT`.
 
 **Terbit bertahap (menambah level pada game yang sudah terbit):**
 1. Saat proyek terbit, `published_level_count` diisi level tertinggi yang ada.

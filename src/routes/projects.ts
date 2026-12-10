@@ -701,28 +701,33 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     });
     return { success: true, message: "Proyek berhasil dihapus" };
   })
-  // Unpublish Project (Ketua Tim)
-  .patch("/:id/unpublish", async ({ params: { id }, user }) => {
+  // Tarik dari publikasi (Ketua Tim): konten hilang dari pemain dan kembali menjadi DRAFT,
+  // sehingga Pembuat bisa memperbaikinya lalu mengirim ulang lewat review Pakar dan Ketua
+  .patch("/:id/unpublish", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     const projectId = Number(id);
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
 
-    // Allow unpublish from any status that is not DRAFT/UNPUBLISHED
-    if (project.status === "UNPUBLISHED" || project.status === "DRAFT") {
-      return new Response(JSON.stringify({ error: "Proyek sudah dalam status DRAFT atau UNPUBLISHED" }), { status: 400 });
+    if (project.status !== "PUBLISHED") {
+      return new Response(JSON.stringify({ error: "Hanya proyek yang sudah terbit yang bisa ditarik." }), { status: 400 });
+    }
+    const reason = String((body as any)?.reason ?? "").trim().slice(0, 1000);
+    if (!reason) {
+      return new Response(JSON.stringify({ error: "Tuliskan alasan penarikan untuk Pembuat." }), { status: 400 });
     }
 
-    await db.update(projects).set({ status: "UNPUBLISHED", levelReviewStatus: null }).where(eq(projects.id, projectId));
-    
-    // Send notification to Pembuat Game
-    await db.insert(notifications).values({
-      userId: project.idPembuat,
-      message: `Proyek "${project.title}" telah ditarik dari publikasi oleh Ketua Tim.`,
-      projectId: project.id
-    });
+    // publishedLevelCount dikosongkan: saat DRAFT semua level bisa diedit; saat terbit lagi dihitung ulang
+    await db.update(projects).set({ status: "DRAFT", levelReviewStatus: null, publishedLevelCount: 0 }).where(eq(projects.id, projectId));
 
-    return { success: true, message: "Proyek berhasil diunpublish" };
+    const message = `${project.type === "MATERI" ? "Materi" : "Game"} "${project.title}" ditarik dari publikasi oleh Ketua Tim dan dikembalikan menjadi Draf. Alasan: ${reason}`;
+    await db.insert(notifications).values([
+      { userId: project.idPembuat, message, projectId },
+      ...(project.idPakar ? [{ userId: project.idPakar, message, projectId }] : []),
+    ]);
+    await db.insert(reviewsHistory).values({ projectId, reviewerId: user.id, feedback: reason, statusGiven: "UNPUBLISH" });
+
+    return { success: true, message: "Proyek ditarik dari publikasi dan kembali menjadi Draf." };
   })
   // Update Project Info (Ketua Tim - specifically for Edit button in DRAFT)
   .patch("/:id", async ({ params: { id }, body, user }) => {

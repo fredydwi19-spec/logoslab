@@ -22,7 +22,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 ## 04 Pengguna dan Hak Akses
 | Peran | Siapa orangnya | Boleh melakukan |
 |-------|----------------|-----------------|
-| Ketua Tim (`KETUA_TIM`) | koordinator tim konten | membuat proyek dan menugaskan pembuat & pakar; mengubah info proyek selama masih DRAFT; review akhir; publish dan unpublish; mengelola Bank Soal; melihat dashboard KPI tim |
+| Ketua Tim (`KETUA_TIM`) | koordinator tim konten | membuat proyek dan menugaskan pembuat & pakar; mengubah info proyek selama masih DRAFT; review akhir; publish dan tarik dari publikasi (tombol "Tarik", alasan wajib, proyek kembali menjadi Draf untuk diperbaiki); mengelola Bank Soal; melihat dashboard KPI tim |
 | Pembuat Game (`PEMBUAT_GAME`) | mahasiswa/kontributor | mengisi soal dan isi game pada proyek miliknya selama DRAFT atau REVISI; mengirim proyek untuk direview; mengelola Bank Soal |
 | Pembuat Materi (`PEMBUAT_MATERI`) | mahasiswa/kontributor/guru | menyusun materi (section teks, glosarium, lampiran PDF/PPT/gambar/video) pada proyek miliknya; mengirim untuk direview |
 | Pakar (`PAKAR`) | dosen/ahli teologi | meninjau proyek yang ditugaskan kepadanya; menyetujui (ACCEPT) atau meminta revisi beserta feedback |
