@@ -184,7 +184,11 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
           },
 
           addEmbedUrl() {
-            const url = prompt("Masukkan URL Embed (YouTube/Vimeo dll):");
+            const url = (prompt("Masukkan URL Embed (YouTube/Vimeo dll):") || '').trim();
+            if (url && !url.startsWith('https://')) {
+              alert('Tautan harus diawali https://');
+              return;
+            }
             if (url) {
               this.materiContents.push({
                 contentType: 'EMBED_URL',
@@ -211,7 +215,8 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
               body: JSON.stringify(this.materiContents)
             });
             if (!res.ok) {
-              alert('Gagal menyimpan konten');
+              const json = await res.json().catch(() => ({}));
+              alert('Gagal menyimpan konten: ' + (json.error || 'coba lagi.'));
             }
           },
 

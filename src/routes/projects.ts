@@ -46,6 +46,34 @@ async function validateProjectInput(input: { title: unknown; type: unknown; game
   return null;
 }
 
+// Lampiran materi: file dikirim browser sebagai data URL (base64) dengan jenis yang sesuai, atau file di /public/uploads/.
+// Tautan sematan hanya https:// agar tautan berbahaya (misalnya javascript:) tidak bisa dijalankan di browser Pakar/Ketua/pemain.
+const MATERI_FILE_MIME: Record<string, string[]> = {
+  IMAGE: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+  PDF: ["application/pdf"],
+  PPT: ["application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+  VIDEO: ["video/mp4", "video/webm"],
+};
+const MAX_MATERI_CONTENTS = 50;
+
+function materiContentError(item: any, index: number): string | null {
+  const label = `Konten ke-${index + 1}`;
+  const contentType = String(item?.contentType ?? "");
+  const fileUrl = String(item?.fileUrl ?? "");
+  if (contentType === "EMBED_URL") {
+    try {
+      if (new URL(fileUrl).protocol === "https:") return null;
+    } catch {}
+    return `${label}: tautan sematan harus diawali https://`;
+  }
+  const allowed = MATERI_FILE_MIME[contentType];
+  if (!allowed) return `${label}: jenis konten tidak dikenal.`;
+  if (/^\/public\/uploads\/[\w\-./]+$/.test(fileUrl) && !fileUrl.includes("..")) return null;
+  const mime = fileUrl.match(/^data:([\w.+\-\/]+);base64,/)?.[1];
+  if (mime && allowed.includes(mime)) return null;
+  return `${label}: jenis file tidak diizinkan untuk ${contentType}.`;
+}
+
 // Teks notifikasi penugasan sesuai jenis proyek
 const projectKind = (type: string) => (type === "MATERI" ? "proyek materi" : "proyek game");
 
@@ -349,6 +377,21 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       // Tanpa Pakar, proyek akan tertahan di antrean review selamanya
       if (!project.idPakar) {
         return new Response(JSON.stringify({ error: "Proyek ini belum punya Pakar. Minta Ketua Tim memilih Pakar lebih dulu." }), { status: 400 });
+      }
+
+      // Materi: wajib ada isi. MANUAL = minimal satu sub-bab berisi teks; TEKS/VIDEO = minimal satu file/tautan
+      if (project.type === "MATERI") {
+        if (project.materiType === "MANUAL") {
+          const sections = await db.select({ content: materialSections.content }).from(materialSections).where(eq(materialSections.projectId, projectId));
+          if (!sections.some(s => (s.content ?? "").trim())) {
+            return new Response(JSON.stringify({ error: "Materi belum berisi sub-bab. Tulis minimal satu sub-bab sebelum dikirim." }), { status: 400 });
+          }
+        } else {
+          const [file] = await db.select({ id: materiContents.id }).from(materiContents).where(eq(materiContents.projectId, projectId)).limit(1);
+          if (!file) {
+            return new Response(JSON.stringify({ error: "Materi belum berisi file atau tautan. Unggah minimal satu konten sebelum dikirim." }), { status: 400 });
+          }
+        }
       }
 
       // Quiz & Fill the Blank: setiap level 1..N wajib berisi minimal satu soal
@@ -753,8 +796,15 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
        return new Response(JSON.stringify({ error: "Cannot edit content outside draft/revision phases" }), { status: 400 });
     }
 
-    const contents = body as any[]; // Array of contents
-    
+    const contents = Array.isArray(body) ? (body as any[]) : [];
+    if (contents.length > MAX_MATERI_CONTENTS) {
+      return new Response(JSON.stringify({ error: `Maksimal ${MAX_MATERI_CONTENTS} konten per materi.` }), { status: 400 });
+    }
+    for (const [index, item] of contents.entries()) {
+      const error = materiContentError(item, index);
+      if (error) return new Response(JSON.stringify({ error }), { status: 400 });
+    }
+
     // Delete existing and reinsert
     await db.delete(materiContents).where(eq(materiContents.projectId, projectId));
     
@@ -763,8 +813,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
         projectId,
         contentType: c.contentType,
         fileUrl: c.fileUrl,
-        fileName: c.fileName || null,
-        fileSize: c.fileSize || null,
+        fileName: c.fileName ? String(c.fileName).slice(0, 255) : null,
+        fileSize: Number.isFinite(Number(c.fileSize)) ? Number(c.fileSize) : null,
         sortOrder: index
       }));
       await db.insert(materiContents).values(dataToInsert);
