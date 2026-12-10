@@ -15,10 +15,10 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
     menuItems.push({ label: "Proyek Terbit", icon: "<i class='bi bi-patch-check'></i>", link: "/dashboard/pakar?tab=projects&view=all" });
   } else if (role === "USER") {
     menuItems.push({ label: "Pencapaian Saya", icon: "<i class='bi bi-trophy'></i>", link: "/dashboard/user" });
-    menuItems.push({ label: "Jurnal Saya", icon: "📖", link: "/dashboard/journal" });
-    menuItems.push({ label: "Jelajah Game", icon: "🎮", link: "/dashboard/games" });
-    menuItems.push({ label: "Materi Belajar", icon: "📚", link: "/dashboard/materials" });
-    menuItems.push({ label: "Mode Duel", icon: "⚔️", link: "/dashboard/duels" });
+    menuItems.push({ label: "Jurnal Saya", icon: "<i class='bi bi-journal-text'></i>", link: "/dashboard/journal" });
+    menuItems.push({ label: "Jelajah Game", icon: "<i class='bi bi-controller'></i>", link: "/dashboard/games" });
+    menuItems.push({ label: "Materi Belajar", icon: "<i class='bi bi-book-half'></i>", link: "/dashboard/materials" });
+    menuItems.push({ label: "Mode Duel", icon: "<i class='bi bi-lightning-charge'></i>", link: "/dashboard/duels" });
   }
 
   return `

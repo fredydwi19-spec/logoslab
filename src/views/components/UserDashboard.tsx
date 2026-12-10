@@ -36,12 +36,13 @@ export const UserDashboard = ({ username }: { username: string }) => {
               return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
             },
 
+            // Ikon lencana (Bootstrap Icons, bukan emoji — lihat DESIGN_SYSTEM.md §07)
             getBadgeIcon: function(type) {
               switch(type) {
-                case 'MATERI_TEKS_SELESAI': return '📝';
-                case 'MATERI_VIDEO_SELESAI': return '🎥';
-                case 'GAME_SELESAI': return '🎮';
-                default: return '🏆';
+                case 'MATERI_TEKS_SELESAI': return 'bi-journal-check';
+                case 'MATERI_VIDEO_SELESAI': return 'bi-camera-video-fill';
+                case 'GAME_SELESAI': return 'bi-controller';
+                default: return 'bi-trophy-fill';
               }
             }
           }
@@ -72,7 +73,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Card 1 -->
             <div class="bg-white rounded-2xl p-5 shadow-lg border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-4">
-              <div class="bg-blue-100 p-3 rounded-xl text-blue-600 text-2xl">🎮</div>
+              <div class="bg-primary/10 p-3 rounded-xl text-primary text-2xl"><i class="bi bi-controller"></i></div>
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Dimainkan</p>
                 <p class="text-xl font-black text-primary" x-text="stats.totalPlayed"></p>
@@ -80,7 +81,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             </div>
             <!-- Card 2 -->
             <div class="bg-white rounded-2xl p-5 shadow-lg border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-4">
-              <div class="bg-emerald-100 p-3 rounded-xl text-emerald-600 text-2xl">🏆</div>
+              <div class="bg-green-100 p-3 rounded-xl text-green-600 text-2xl"><i class="bi bi-patch-check-fill"></i></div>
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Selesai</p>
                 <p class="text-xl font-black text-primary" x-text="stats.completedCount"></p>
@@ -88,7 +89,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             </div>
             <!-- Card 3 -->
             <div class="bg-white rounded-2xl p-5 shadow-lg border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-4">
-              <div class="bg-amber-100 p-3 rounded-xl text-amber-600 text-2xl">✨</div>
+              <div class="bg-highlight p-3 rounded-xl text-primary text-2xl"><i class="bi bi-lightning-charge-fill"></i></div>
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total XP</p>
                 <p class="text-xl font-black text-primary" x-text="stats.totalXp + ' XP'"></p>
@@ -96,7 +97,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             </div>
             <!-- Card 4 -->
             <div class="bg-white rounded-2xl p-5 shadow-lg border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all flex items-center gap-4">
-              <div class="bg-orange-100 p-3 rounded-xl text-orange-600 text-2xl">🔥</div>
+              <div class="bg-accent/10 p-3 rounded-xl text-accent text-2xl"><i class="bi bi-fire"></i></div>
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Beruntun</p>
                 <p class="text-xl font-black text-primary" x-text="stats.dailyStreak + ' Hari'"></p>
@@ -140,7 +141,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
               
               <template x-if="!resumeProject">
                 <div class="flex flex-col items-center justify-center py-10 text-center">
-                  <div class="text-4xl mb-3 text-slate-300">🎯</div>
+                  <div class="text-4xl mb-3 text-slate-300"><i class="bi bi-bullseye"></i></div>
                   <p class="text-sm font-bold text-slate-500 mb-1">Tidak ada materi yang tertunda</p>
                   <p class="text-xs text-slate-400">Ayo mulai pelajari materi baru!</p>
                 </div>
@@ -158,10 +159,10 @@ export const UserDashboard = ({ username }: { username: string }) => {
                   <div class="flex items-center gap-4 p-3 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
                     <div class="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0">
                       <template x-if="proj.thumbnailUrl">
-                        <img :src="proj.thumbnailUrl" class="w-full h-full object-cover" />
+                        <img :src="proj.thumbnailUrl" :alt="proj.title" class="w-full h-full object-cover" />
                       </template>
                       <template x-if="!proj.thumbnailUrl">
-                        <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl" x-text="proj.type === 'GAME' ? '🎮' : '📚'"></div>
+                        <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl"><i class="bi" :class="proj.type === 'GAME' ? 'bi-controller' : 'bi-book-half'"></i></div>
                       </template>
                     </div>
                     <div class="flex-1 min-w-0">
@@ -193,12 +194,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
                   <div class="flex items-center gap-4 p-3 rounded-xl border border-slate-50 relative overflow-hidden group hover:shadow-md transition-all"
                        :class="index === 0 ? 'bg-amber-50 border-amber-100' : index === 1 ? 'bg-slate-50' : index === 2 ? 'bg-orange-50/50' : ''">
                     <div class="w-8 font-black text-center" 
-                         :class="index === 0 ? 'text-amber-500 text-xl' : index === 1 ? 'text-slate-400 text-xl' : index === 2 ? 'text-orange-400 text-xl' : 'text-slate-300'"
-                         x-text="index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '#' + (index+1)">
+                         :class="index === 0 ? 'text-highlight text-xl' : index === 1 ? 'text-slate-400 text-xl' : index === 2 ? 'text-accent text-xl' : 'text-slate-300'">
+                      <!-- Peringkat 1-3: piala emas/perak/perunggu (Highlight/abu-abu/Accent); selanjutnya nomor -->
+                      <template x-if="index < 3"><i class="bi bi-trophy-fill" :title="'Peringkat ' + (index + 1)"></i></template>
+                      <template x-if="index >= 3"><span x-text="'#' + (index + 1)"></span></template>
                     </div>
                     <div class="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shadow-sm shrink-0">
                       <template x-if="user.avatarUrl">
-                        <img :src="user.avatarUrl" class="w-full h-full object-cover" />
+                        <img :src="user.avatarUrl" :alt="user.name" class="w-full h-full object-cover" />
                       </template>
                       <template x-if="!user.avatarUrl">
                         <div class="w-full h-full flex justify-center items-center bg-slate-300 text-slate-500 font-bold" x-text="user.name.charAt(0)"></div>
@@ -223,14 +226,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 <template x-for="badge in unlockedBadges" :key="badge.claimedAt">
                   <div class="flex flex-col items-center group cursor-help">
                     <div class="w-14 h-14 bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-300 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2">
-                      <span x-text="getBadgeIcon(badge.achievementType)"></span>
+                      <i class="bi text-amber-600" :class="getBadgeIcon(badge.achievementType)"></i>
                     </div>
                     <p class="text-[9px] font-bold text-slate-500 text-center line-clamp-2" x-text="badge.achievementType.replace(/_/g, ' ')"></p>
                   </div>
                 </template>
                 <template x-if="unlockedBadges.length === 0">
                   <div class="col-span-4 py-8 text-center">
-                    <div class="text-4xl text-slate-300 mb-2">🏅</div>
+                    <div class="text-4xl text-slate-300 mb-2"><i class="bi bi-award"></i></div>
                     <p class="text-sm text-slate-400 font-medium">Belum ada lencana. Terus bermain dan belajar!</p>
                   </div>
                 </template>
