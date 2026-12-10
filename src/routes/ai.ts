@@ -67,7 +67,14 @@ export const aiRoutes = new Elysia({ prefix: "/api/ai" })
       secret: process.env.JWT_SECRET!,
     })
   )
-  .post("/chat", async ({ body }) => {
+  .post("/chat", async ({ body, jwt, cookie }) => {
+    // Hanya pengguna yang login, agar kuota kunci Gemini tidak dipakai orang luar.
+    const token = cookie.auth?.value;
+    const user = token ? await jwt.verify(token as string) : null;
+    if (!user) {
+      return new Response(JSON.stringify({ success: false, error: "Silakan login terlebih dahulu." }), { status: 401 });
+    }
+
     const { message, context } = body as { message: string; context: string };
 
     // ── Input Validation ──────────────────────────────────────────────────
