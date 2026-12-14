@@ -38,6 +38,9 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
                 this.loading = false;
+                // Tautan seperti /dashboard/user#koleksi-lencana: gulir ke bagiannya setelah isi dashboard tampil
+                var hash = location.hash.slice(1);
+                if (/^[a-z-]+$/.test(hash)) this.$nextTick(function() { var el = document.getElementById(hash); if (el) el.scrollIntoView({ behavior: 'smooth' }); });
               } catch (err) {
                 this.error = err.message;
                 this.loading = false;
@@ -298,7 +301,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
           </div>
 
           <!-- Riwayat XP: dari mana saja XP pemain berasal -->
-          <section id="riwayat-xp" class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="riwayat-xp-title">
+          <section id="riwayat-xp" class="scroll-mt-24 bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="riwayat-xp-title">
             <h3 id="riwayat-xp-title" class="text-sm font-black text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
               <div class="w-1.5 h-4 bg-highlight rounded-full"></div> Riwayat XP
             </h3>
@@ -414,7 +417,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             </div>
 
             <!-- Right: Achievements -->
-            <div class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100">
+            <div id="koleksi-lencana" class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100 scroll-mt-24">
               <h3 class="text-sm font-black text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
                 <div class="w-1.5 h-4 bg-purple-500 rounded-full"></div> Koleksi Lencana
               </h3>

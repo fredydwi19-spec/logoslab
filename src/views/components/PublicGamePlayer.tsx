@@ -488,6 +488,20 @@ export const PublicGamePlayer = () => {
                            <template x-if="!levelResult.needLogin && !levelResult.error">
                               <p class="mt-3 text-sm font-black" :class="levelResult.passed ? 'text-green-700' : 'text-slate-600'" x-text="levelResult.passed ? (levelResult.nextLevel ? 'Lulus! Level ' + levelResult.nextLevel + ' sekarang terbuka.' : (levelResult.upcoming ? 'Lulus! Level berikutnya segera hadir.' : 'Lulus! Semua level selesai.')) : 'Belum lulus. Coba lagi untuk mencapai nilai minimal.'"></p>
                            </template>
+                           <!-- Lencana baru: lulus semua level terbit game ini (server mengirim gameBadge: true sekali saja) -->
+                           <template x-if="levelResult.gameBadge">
+                              <div class="mt-4 rounded-2xl border-2 border-highlight bg-highlight/20 p-4 text-left anim-pop" role="status">
+                                 <div class="flex items-center gap-3">
+                                    <div class="shrink-0 w-12 h-12 rounded-full bg-highlight text-primary flex items-center justify-center text-2xl shadow-md"><i class="bi bi-controller"></i></div>
+                                    <div class="flex-1 min-w-0">
+                                       <p class="text-[10px] font-black uppercase tracking-widest text-accent">Lencana baru!</p>
+                                       <p class="font-black text-primary leading-tight">Tamat Game</p>
+                                       <p class="text-xs font-bold text-slate-600 break-words" x-text="'Kamu lulus semua level ' + (activeGame?.title || 'game ini') + '.'"></p>
+                                    </div>
+                                 </div>
+                                 <a href="/dashboard/user#koleksi-lencana" class="mt-3 block w-full rounded-xl bg-primary text-highlight py-2.5 text-center text-xs font-black uppercase tracking-widest hover:bg-primary-dark"><i class="bi bi-award-fill"></i> Lihat Koleksi Lencana</a>
+                              </div>
+                           </template>
                            <div class="mt-5 flex flex-col sm:flex-row gap-3">
                               <button x-show="levelResult.nextLevel" @click="startLevel(levelResult.nextLevel)" class="flex-1 bg-accent text-white py-3 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-accent-hover shadow-md">Level Berikutnya</button>
                               <button @click="startLevel(currentLevel)" class="flex-1 bg-white border-2 border-primary text-primary py-3 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-slate-50">Ulangi Level</button>
