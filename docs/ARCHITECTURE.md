@@ -107,7 +107,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - Situs: `PORT` (bawaan 8000), `TRUST_PROXY` (`true` hanya jika server berada di belakang Nginx/proxy), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk; jika diawali `https://`, cookie login otomatis diberi tanda `Secure` dan header HSTS ikut dikirim)
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
 - **Lokal:** http://localhost:8000
-- **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli.
+- **Produksi:** belum ada domain. Website akan dipasang di VPS sewaan; alamatnya ditulis di sini setelah domain dibeli. Langkah pemasangannya ada di `docs/PANDUAN_SERVER.md`.
 
 ## 06 Situs Publik
 Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/materi/:id`).
