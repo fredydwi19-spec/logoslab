@@ -14,6 +14,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             leaderboard: [],
             unlockedBadges: [],
             xpHistory: { bySource: [], items: [], hasMore: false },
+            missions: null,
             xpLoadingMore: false,
             xpMoreError: '',
 
@@ -28,11 +29,17 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.leaderboard = data.leaderboard;
                 this.unlockedBadges = data.unlockedBadges;
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
+                this.missions = data.missions || null;
                 this.loading = false;
               } catch (err) {
                 this.error = err.message;
                 this.loading = false;
               }
+            },
+
+            // Misi harian: jumlah misi yang sudah selesai
+            missionsDone: function() {
+              return this.missions ? this.missions.missions.filter(function(m) { return m.done; }).length : 0;
             },
 
             // Riwayat XP: muat 10 baris berikutnya
@@ -145,6 +152,47 @@ export const UserDashboard = ({ username }: { username: string }) => {
               </div>
             </div>
           </div>
+
+          <!-- Misi harian Kota Logos (sama dengan panel Misi di Kota) -->
+          <template x-if="missions">
+            <section class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="misi-dashboard-title">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <h3 id="misi-dashboard-title" class="text-sm font-black text-primary uppercase tracking-widest flex items-center gap-2">
+                  <div class="w-1.5 h-4 bg-highlight rounded-full"></div> Misi Hari Ini
+                </h3>
+                <span class="text-xs font-black px-3 py-1 rounded-full" :class="missions.bonus ? 'bg-success/10 text-success' : 'bg-highlight/30 text-primary'"
+                      x-text="missions.bonus ? 'Semua selesai · ' + missions.xpToday + ' XP hari ini' : missionsDone() + ' dari ' + missions.missions.length + ' selesai · ' + missions.xpToday + ' XP hari ini'"></span>
+              </div>
+              <template x-if="missions.finished && missions.finished.length">
+                <p class="mb-4 rounded-xl bg-success/10 text-success text-xs font-bold px-4 py-2.5" role="status">
+                  <i class="bi bi-check-circle-fill"></i> <span x-text="'Misi selesai: ' + missions.finished.join(', ')"></span>
+                </p>
+              </template>
+              <ol class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <template x-for="(m, i) in missions.missions" :key="m.key">
+                  <li class="flex gap-3 rounded-xl border p-4" :class="m.done ? 'bg-success/5 border-success/30' : 'bg-slate-50/50 border-slate-100'">
+                    <span class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-black" :class="m.done ? 'bg-success text-white' : 'bg-primary/10 text-primary'">
+                      <template x-if="m.done"><i class="bi bi-check-lg"></i></template>
+                      <template x-if="!m.done"><span x-text="i + 1"></span></template>
+                    </span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-baseline justify-between gap-2">
+                        <p class="text-sm font-bold" :class="m.done ? 'text-slate-500 line-through' : 'text-slate-800'" x-text="m.title"></p>
+                        <span class="shrink-0 text-[11px] font-black" :class="m.done ? 'text-success' : 'text-accent'" x-text="m.done ? 'Selesai' : m.progress + '/' + m.target"></span>
+                      </div>
+                      <p class="text-xs text-slate-500 mt-1 leading-snug" x-text="m.hint"></p>
+                    </div>
+                  </li>
+                </template>
+              </ol>
+              <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs text-slate-500">Setiap misi <b class="text-primary" x-text="'+' + missions.missionXp + ' XP'"></b>, bonus <b class="text-primary" x-text="'+' + missions.bonusXp + ' XP'"></b> bila ketiganya selesai. Misi berganti setiap hari.</p>
+                <a href="/kota" class="inline-flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white font-black text-xs rounded-xl transition-colors shadow-md">
+                  <i class="bi bi-buildings"></i> <span x-text="missions.bonus ? 'Jelajahi Kota Logos' : 'Kerjakan di Kota Logos'"></span>
+                </a>
+              </div>
+            </section>
+          </template>
 
           <!-- Section 2: Activity & Recommended -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

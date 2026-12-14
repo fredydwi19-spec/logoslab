@@ -4,6 +4,7 @@ import { users, projects, userScores, materiReadProgress, achievements, xpLogs }
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { buildCatalogInfo } from "./levels";
 import { currentStreak } from "../services/streakService";
+import { getMissions } from "../services/dailyMissionService";
 import { jwt } from "@elysiajs/jwt";
 
 const XP_PAGE = 10; // jumlah baris riwayat XP per halaman
@@ -43,6 +44,13 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     }
     
     const userId = Number(payload.id);
+
+    // 0. Misi harian Kota Logos. Dimuat paling awal: kegiatan belajar yang sudah dilakukan hari ini
+    //    langsung dicatat (dan XP-nya masuk) sebelum Total XP dan riwayat XP dihitung di bawah.
+    const missions = await getMissions(userId).catch((err) => {
+      console.error("Misi harian gagal dimuat:", err);
+      return null;
+    });
 
     // 1. totalPlayed
     const [scoresCount] = await db.select({ count: sql<number>`count(*)` }).from(userScores).where(eq(userScores.userId, userId));
@@ -121,6 +129,7 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     };
 
     return {
+      missions: missions ? { ...missions.state, finished: missions.finished } : null,
       xpHistory,
       stats: {
         totalPlayed,
