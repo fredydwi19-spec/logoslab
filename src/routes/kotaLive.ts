@@ -8,6 +8,8 @@ import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HI
 import { canReport, saveChatReport } from "../utils/chatReport";
 import { getMute, onMuteChange } from "../utils/chatMute";
 import { WORLD, placeName } from "../../public/js/kota-tempat.js";
+import { loadKotaProgress, progressMessage, recordDiscovery, type KotaProgress } from "../services/kotaBadgeService";
+import type { DiscoveryKind } from "../utils/kotaBadges";
 import { getMissions, guestMissionState, recordTalk, recordVisit, todayMissions, type MissionUpdate } from "../services/dailyMissionService";
 
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
@@ -30,6 +32,8 @@ type Visitor = {
   // Misi kunjungan hari ini: nama tempat tujuan, atau null bila sudah selesai / belum diketahui
   visit: { day: string; place: string | null };
   visitChecking: boolean;
+  // Penjelajahan sepanjang masa (lencana Sahabat Warga / Peziarah); null untuk tamu atau bila gagal dimuat
+  kota: KotaProgress | null;
 };
 
 const visitors = new Map<string, Visitor>();
@@ -114,6 +118,13 @@ async function checkVisit(visitor: Visitor) {
   } finally { visitor.visitChecking = false; }
 }
 
+// Catat warga/tempat baru untuk lencana Kota, lalu kirim kemajuannya ke pemain
+async function discover(visitor: Visitor, kind: DiscoveryKind, name: string) {
+  if (visitor.userId === null || !visitor.kota) return;
+  const result = await recordDiscovery(visitor.userId, kind, name, visitor.kota);
+  if (result) visitor.socket.send(JSON.stringify(progressMessage(visitor.kota, result.newBadge)));
+}
+
 function markAllMoved() {
   visitors.forEach((v) => { v.moved = true; });
 }
@@ -152,7 +163,7 @@ export const kotaLiveRoutes = new Elysia()
           }
         });
       }
-      const visitor: Visitor = { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [], lastTalkAt: 0, visit: { day: "", place: null }, visitChecking: true };
+      const visitor: Visitor = { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [], lastTalkAt: 0, visit: { day: "", place: null }, visitChecking: true, kota: null };
       visitors.set(ws.id, visitor);
       const muted = userId !== null ? await getMute(userId).catch(() => null) : null;
       ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null, muted }));
@@ -161,6 +172,8 @@ export const kotaLiveRoutes = new Elysia()
       // Misi harian: tamu hanya melihat daftarnya, pemain login mendapat kemajuannya
       try {
         if (userId !== null) {
+          visitor.kota = await loadKotaProgress(userId);
+          visitor.socket.send(JSON.stringify(progressMessage(visitor.kota)));
           const update = await getMissions(userId);
           rememberVisit(visitor, update);
           sendMissions(visitor.socket, update);
@@ -220,6 +233,7 @@ export const kotaLiveRoutes = new Elysia()
         visitor.lastTalkAt = now;
         const update = await recordTalk(visitor.userId, message.npc).catch((err) => { console.error("Misi bicara gagal:", err); return null; });
         if (update) sendMissions(visitor.socket, update);
+        if (typeof message.npc === "string") await discover(visitor, "WARGA", message.npc).catch((err) => console.error("Catatan warga gagal:", err));
         return;
       }
       if (now - visitor.lastMessageAt < MIN_MESSAGE_MS) return;
@@ -227,6 +241,7 @@ export const kotaLiveRoutes = new Elysia()
       if (message?.t !== "pos") return;
       Object.assign(visitor, cleanPosition(message), { moved: true });
       checkVisit(visitor).catch((err) => console.error("Misi kunjungan gagal:", err));
+      discover(visitor, "TEMPAT", placeName(visitor.x, visitor.z).name).catch((err) => console.error("Catatan tempat gagal:", err));
     },
     close(ws) {
       if (visitors.delete(ws.id)) markAllMoved();

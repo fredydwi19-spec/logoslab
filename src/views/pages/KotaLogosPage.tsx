@@ -115,6 +115,11 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     <p id="kota-missions-loading" class="px-3 py-3 text-xs text-white/60">Memuat misi…</p>
     <ol id="kota-missions-list" class="hidden max-h-[50vh] overflow-y-auto px-3 py-2 space-y-2" aria-live="polite"></ol>
     <p id="kota-missions-summary" class="hidden px-3 pb-1 text-[11px] font-bold text-highlight"></p>
+    <!-- Jelajah Kota (sepanjang masa): kemajuan menuju lencana Sahabat Warga dan Peziarah; hanya pemain login -->
+    <div id="kota-explore" class="hidden mx-3 mt-1.5 mb-2 rounded-xl bg-white/5 px-2.5 py-2">
+      <p class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight mb-1.5"><i class="bi bi-award-fill"></i> Lencana Kota</p>
+      <ul id="kota-explore-list" class="space-y-1.5"></ul>
+    </div>
     ${loggedIn ? "" : `
     <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-2 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun agar misi tercatat dan mendapat XP</a>`}
     <p class="px-3 pb-2.5 text-[10px] text-white/50">Setiap misi +<span id="kota-missions-xp">30</span> XP. Selesaikan ketiganya untuk bonus +<span id="kota-missions-bonus">60</span> XP. Misi berganti setiap hari.</p>
@@ -251,7 +256,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=18"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=19"></script>
 </body>
 </html>`;
 }

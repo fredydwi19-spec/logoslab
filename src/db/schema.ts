@@ -426,3 +426,25 @@ export const weeklyChampions = mysqlTable("weekly_champions", {
   weekUser: unique("weekly_champions_week_user").on(table.weekStart, table.userId),
   userIdx: index("weekly_champions_user_idx").on(table.userId),
 }));
+
+// Penjelajahan Kota Logos (sepanjang masa, bukan per hari): warga yang pernah diajak bicara (WARGA) dan
+// tempat yang pernah dikunjungi (TEMPAT). Satu baris per pemain + jenis + nama. Dicatat server dari kotaLive.ts.
+export const kotaDiscoveries = mysqlTable("kota_discoveries", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  kind: mysqlEnum("kind", ["WARGA", "TEMPAT"]).notNull(),
+  name: varchar("name", { length: 50 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("kota_discoveries_user_kind_name").on(table.userId, table.kind, table.name),
+}));
+
+// Lencana Kota Logos: SAHABAT_WARGA (bicara dengan semua warga), PEZIARAH (mengunjungi semua tempat). Sekali per pemain.
+export const kotaBadges = mysqlTable("kota_badges", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  badge: mysqlEnum("badge", ["SAHABAT_WARGA", "PEZIARAH"]).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("kota_badges_user_badge").on(table.userId, table.badge),
+}));

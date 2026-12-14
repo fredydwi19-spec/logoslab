@@ -78,6 +78,13 @@
       "when": 1797231682791,
       "tag": "0010_juara_mingguan",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797232704887,
+      "tag": "0011_lencana_kota",
+      "breakpoints": true
     }
   ]
 }

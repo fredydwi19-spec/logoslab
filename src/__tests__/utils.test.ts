@@ -10,6 +10,7 @@ import { toAdventureScene, validateAdventure, publicAdventureScene } from "../ut
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
 import { weekStart, appHour } from "../utils/timezone";
+import { badgeEarned, kotaBadgeText, DISCOVERY_NAMES } from "../utils/kotaBadges";
 import { lastWeek, weekLabel, weekLabelFromKey, championText } from "../utils/weeklyChampions";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
 import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
@@ -500,5 +501,23 @@ describe("juara mingguan", () => {
   });
   it("teks ucapan juara", () => {
     expect(championText(1, "14–20 Des 2026", 700)).toContain("Juara 1 minggu lalu (14–20 Des 2026) dengan +700 XP");
+  });
+});
+
+describe("lencana Kota Logos", () => {
+  it("17 warga dan 7 tempat", () => {
+    expect(DISCOVERY_NAMES.WARGA.size).toBe(17);
+    expect(DISCOVERY_NAMES.TEMPAT.size).toBe(7);
+  });
+  it("lencana hanya bila semua nama sah tercatat", () => {
+    const places = [...DISCOVERY_NAMES.TEMPAT];
+    expect(badgeEarned("TEMPAT", places.slice(0, 6))).toBe(false);
+    expect(badgeEarned("TEMPAT", [...places.slice(0, 6), "Jalan Kota"])).toBe(false);
+    expect(badgeEarned("TEMPAT", [...places.slice(0, 6), places[0]!])).toBe(false);
+    expect(badgeEarned("TEMPAT", places)).toBe(true);
+    expect(badgeEarned("WARGA", [...DISCOVERY_NAMES.WARGA])).toBe(true);
+  });
+  it("teks notifikasi", () => {
+    expect(kotaBadgeText("PEZIARAH")).toContain('lencana "Peziarah"');
   });
 });

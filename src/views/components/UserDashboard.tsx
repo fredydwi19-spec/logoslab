@@ -17,6 +17,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             lbTab: 'week',
             unlockedBadges: [],
             championBadges: [],
+            kotaBadges: [],
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
             xpLoadingMore: false,
@@ -35,6 +36,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 if (data.myWeek) this.myWeek = data.myWeek;
                 this.unlockedBadges = data.unlockedBadges;
                 this.championBadges = data.championBadges || [];
+                this.kotaBadges = data.kotaBadges || [];
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
                 this.loading = false;
@@ -435,6 +437,17 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="champ.weekLabel"></p>
                   </div>
                 </template>
+                <!-- Lencana Kota Logos: Sahabat Warga (semua warga) dan Peziarah (semua tempat) -->
+                <template x-for="kb in kotaBadges" :key="kb.badge">
+                  <div class="flex flex-col items-center group cursor-help" :title="(kb.badge === 'SAHABAT_WARGA' ? 'Bicara dengan semua warga Kota Logos' : 'Mengunjungi semua tempat di Kota Logos') + ' · ' + formatDate(kb.createdAt)">
+                    <div class="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2 border-2 bg-primary/10 border-primary/30 text-primary">
+                      <i class="bi" :class="kb.badge === 'SAHABAT_WARGA' ? 'bi-people-fill' : 'bi-geo-alt-fill'"></i>
+                    </div>
+                    <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="kb.badge === 'SAHABAT_WARGA' ? 'Sahabat Warga' : 'Peziarah'"></p>
+                    <p class="text-[9px] font-bold text-slate-500 text-center leading-tight">Kota Logos</p>
+                    <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(kb.createdAt)"></p>
+                  </div>
+                </template>
                 <template x-for="badge in unlockedBadges" :key="badge.id">
                   <div class="flex flex-col items-center group cursor-help" :title="getBadgeName(badge.achievementType) + (badge.projectTitle ? ': ' + badge.projectTitle : '') + ' · ' + formatDate(badge.claimedAt)">
                     <div class="w-14 h-14 bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-300 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2">
@@ -445,7 +458,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(badge.claimedAt)"></p>
                   </div>
                 </template>
-                <template x-if="unlockedBadges.length === 0 && championBadges.length === 0">
+                <template x-if="unlockedBadges.length === 0 && championBadges.length === 0 && kotaBadges.length === 0">
                   <div class="col-span-4 py-8 text-center">
                     <div class="text-4xl text-slate-300 mb-2"><i class="bi bi-award"></i></div>
                     <p class="text-sm text-slate-400 font-medium">Belum ada lencana. Terus bermain dan belajar!</p>

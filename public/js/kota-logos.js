@@ -1362,6 +1362,7 @@ function connectLive() {
     else if (m.t === 'chat-muted') setChatMuted(m.muted || null);
     else if (m.t === 'chat-slow') chatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
     else if (m.t === 'missions') onMissions(m);
+    else if (m.t === 'kota-progress') onKotaProgress(m);
   };
   ws.onclose = () => {
     live.ws = null;
@@ -1701,13 +1702,51 @@ function onMissions(m) {
     toast('Misi selesai: ' + names.join(', ') + ' · +' + (m.missionXp || 30) * names.length + ' XP' + (bonus ? ' · Bonus semua misi +' + (m.bonusXp || 60) + ' XP!' : ''), 5000);
   }
 }
+// Lencana Kota (Sahabat Warga, Peziarah): kemajuan sepanjang masa dari server (pesan 'kota-progress')
+const exploreUi = { box: $('kota-explore'), list: $('kota-explore-list') };
+const KOTA_BADGE_INFO = [
+  { key: 'SAHABAT_WARGA', field: 'warga', title: 'Sahabat Warga', icon: 'bi-people-fill', what: 'warga diajak bicara' },
+  { key: 'PEZIARAH', field: 'tempat', title: 'Peziarah', icon: 'bi-geo-alt-fill', what: 'tempat dikunjungi' }
+];
+function onKotaProgress(m) {
+  if (!exploreUi.box) return;
+  exploreUi.box.classList.remove('hidden');
+  exploreUi.list.textContent = '';
+  const owned = Array.isArray(m.badges) ? m.badges : [];
+  KOTA_BADGE_INFO.forEach((b) => {
+    const p = m[b.field] || { n: 0, total: 0 };
+    const done = owned.includes(b.key);
+    const li = document.createElement('li');
+    const head = document.createElement('div');
+    head.className = 'flex items-center justify-between gap-2 text-[11px] font-bold';
+    const name = document.createElement('span');
+    const ic = document.createElement('i');
+    ic.className = 'bi ' + (done ? 'bi-patch-check-fill text-success' : b.icon + ' text-white/60');
+    name.append(ic, ' ' + b.title);
+    const count = document.createElement('span');
+    count.className = done ? 'text-success' : 'text-white/70';
+    count.textContent = done ? 'Didapat' : p.n + '/' + p.total + ' ' + b.what;
+    head.append(name, count);
+    const bar = document.createElement('div');
+    bar.className = 'mt-1 h-1 rounded-full bg-white/15 overflow-hidden';
+    const fill = document.createElement('div');
+    fill.className = 'h-full rounded-full ' + (done ? 'bg-success' : 'bg-highlight');
+    fill.style.width = (p.total ? Math.min(100, Math.round(p.n * 100 / p.total)) : 0) + '%';
+    bar.appendChild(fill);
+    li.append(head, bar);
+    exploreUi.list.appendChild(li);
+  });
+  const fresh = KOTA_BADGE_INFO.find((b) => b.key === m.newBadge);
+  if (fresh) toast('Lencana baru: ' + fresh.title + '! Lihat di Koleksi Lencana dashboard.', 5000);
+}
+
 missionUi.openBtn.addEventListener('click', () => (missions.open ? closeMissions() : openMissions()));
 $('kota-missions-close').addEventListener('click', closeMissions);
 missionUi.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMissions(); });
 
 connectLive();
 
-window.__kota = { state, missions: () => missions.state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();
