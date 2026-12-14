@@ -981,16 +981,31 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 const endDrag = (e) => drags.delete(e.pointerId);
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
-// Roda mouse / touchpad: geser dua jari ke atas-bawah = zoom, ke kiri-kanan = putar kamera,
+// Roda mouse: zoom. Touchpad: geser dua jari ke kiri-kanan = putar kamera, ke atas-bawah = kamera naik/turun,
 // cubit dua jari (browser mengirimnya sebagai roda + ctrlKey) = zoom
 const zoomBy = (d) => { state.dist = Math.max(5, Math.min(18, state.dist + d)); };
+let padUntil = 0; // sesaat setelah gerakan touchpad, anggap gerakan berikutnya juga touchpad (supaya tidak loncat-loncat)
+function isTouchpad(e, now) {
+  if (e.deltaMode !== 0) return false; // roda mouse di Firefox dihitung per baris
+  let pad;
+  if (e.deltaX !== 0) pad = true; // roda mouse biasa tidak bergeser ke samping
+  else if (typeof e.wheelDeltaY === 'number' && e.wheelDeltaY !== 0) pad = e.wheelDeltaY === -3 * e.deltaY; // ciri touchpad di Chrome/Safari
+  else pad = Math.abs(e.deltaY) < 50 && !Number.isInteger(e.deltaY);
+  if (pad) padUntil = now + 250;
+  return pad || now < padUntil;
+}
 renderer.domElement.addEventListener('wheel', (e) => {
   e.preventDefault(); // cegah zoom halaman dan geser-kembali (swipe back) browser
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; // ubah baris/halaman ke piksel
   const dx = e.deltaX * unit, dy = e.deltaY * unit;
   if (e.ctrlKey) { zoomBy(dy * 0.05); return; }
-  state.yaw += dx * 0.005;
-  zoomBy(dy * 0.01);
+  if (isTouchpad(e, performance.now())) {
+    state.yaw += dx * 0.005;
+    state.pitch = Math.max(0.12, Math.min(1.1, state.pitch - dy * 0.004));
+  } else {
+    state.yaw += dx * 0.005; // Shift + roda di beberapa mouse
+    zoomBy(dy * 0.01);
+  }
 }, { passive: false });
 // Safari (Mac) mengirim cubit touchpad sebagai gesture*, bukan roda
 let gestureScale = 1;

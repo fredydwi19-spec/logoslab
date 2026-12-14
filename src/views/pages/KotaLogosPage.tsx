@@ -126,7 +126,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <!-- Petunjuk keyboard (layar besar) -->
   <div class="kota-keys fixed bottom-3 left-3 rounded-xl bg-primary-dark/70 px-3 py-2 text-[11px] text-white/80 leading-relaxed">
     <b class="text-white">W A S D</b> / panah: jalan · <b class="text-white">Shift</b>: lari · <b class="text-white">Spasi</b>: lompat<br>
-    Klik + geser: putar kamera · Roda / 2 jari: zoom & putar · <b class="text-white">E</b>: masuk gedung · <b class="text-white">T</b>: obrolan
+    Klik + geser / 2 jari: putar kamera · Roda / cubit: zoom · <b class="text-white">E</b>: masuk gedung · <b class="text-white">T</b>: obrolan
   </div>
 
   <!-- Kontrol sentuh (HP) -->
@@ -201,7 +201,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=11"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=12"></script>
 </body>
 </html>`;
 }
