@@ -44,7 +44,7 @@ import { KetuaTimAllProjects } from "./views/components/KetuaTimAllProjects";
 import { MateriViewer, MateriViewerScript } from "./views/components/MateriViewer";
 import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { DuelArenaPage } from "./views/pages/DuelArenaPage";
-import { TanggaYakubGame } from "./views/pages/TanggaYakubPage";
+import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
@@ -72,7 +72,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     : {}),
 };
 
-// Batas WebSocket (Kota Logos bersama, Tangga Yakub bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
+// Batas WebSocket (Kota Logos bersama, Menara Pantau bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
 const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
   .onRequest(({ set }) => {
     Object.assign(set.headers, SECURITY_HEADERS);
@@ -902,7 +902,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     });
   })
   // Kota Logos: dunia 3D untuk menjelajah dan masuk ke game/materi yang sudah terbit. Terbuka untuk semua;
-  // aturan masuk (misalnya wajib login untuk Tangga Yakub) tetap dicek di halaman game masing-masing.
+  // aturan masuk (misalnya wajib login untuk Menara Pantau) tetap dicek di halaman game masing-masing.
   .get("/kota", async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     let playerName = "Tamu";
@@ -932,7 +932,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }));
     return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Tangga Yakub: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
+  // Menara Pantau: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
   .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {
     const projectId = Number(params.id);
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
@@ -954,7 +954,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>Tangga Yakub: ${escapeHtml(project.title)} - Logos Lab</title>
+        <title>Menara Pantau: ${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -963,14 +963,14 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       </head>
       <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
         <main class="flex-1 min-h-0">
-          ${TanggaYakubGame({ projectId, title: project.title })}
+          ${MenaraPantauGame({ projectId, title: project.title })}
         </main>
       </body>
       </html>
     `;
     return new Response(pageHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Tangga Yakub bersama: halaman ruang dengan kode (dibagikan tuan rumah). Wajib login.
+  // Menara Pantau bersama: halaman ruang dengan kode (dibagikan tuan rumah). Wajib login.
   .get("/tangga/:code", async ({ params, jwt, cookie, set }) => {
     const code = String(params.code || "").toUpperCase();
     if (!isRoomCode(code)) {
@@ -990,7 +990,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>Ruang Tangga Yakub ${code} - Logos Lab</title>
+        <title>Ruang Menara Pantau ${code} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="/public/js/tailwind-config.js"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -999,7 +999,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       </head>
       <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
         <main class="flex-1 min-h-0">
-          ${TanggaYakubGame({ projectId: 0, title, roomCode: code })}
+          ${MenaraPantauGame({ projectId: 0, title, roomCode: code })}
         </main>
       </body>
       </html>

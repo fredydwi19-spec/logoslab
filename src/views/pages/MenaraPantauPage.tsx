@@ -1,13 +1,14 @@
 import { escapeHtml } from "../../utils/html";
-import { BOT_NAMES, TANGGA_GEO, QUESTION_SECONDS, SHUFFLE_AT, MAX_TOWER, ROOM_SIZE } from "../../utils/tangga";
+import { BOT_NAMES, QUESTION_SECONDS, MAX_TOWER, ROOM_SIZE } from "../../utils/tangga";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 
-// Tangga Yakub: mode main Quiz bertingkat (Tahap 1: pemain melawan 9 bot).
-// Pemain berjalan/melompat ke kotak jawaban A–D. Lima detik terakhir huruf di kotak bertukar tempat.
-// Saat waktu habis server memberi jawaban benar: kotak lain runtuh, pemain di kotak benar naik satu lantai.
-// Jatuh = nyawa berkurang (3 nyawa), tetap di lantai yang sama. Permainan selesai saat ada yang sampai puncak.
-// Tahap 2 (ruang bersama): jika roomCode diisi (halaman /tangga/:kode) atau pemain membuat ruang, permainan
-// dijalankan server lewat WebSocket /ws/tangga (src/routes/tanggaLive.ts); halaman ini hanya menggambar dan mengirim posisi.
+// Menara Pantau (dulu Tangga Yakub): mode main Quiz bertingkat.
+// Di setiap lantai ada 4 pintu berhuruf A–D. Hanya pintu jawaban benar yang menuju tangga ke lantai atas;
+// tiga pintu lain menuju jurang di bawah menara. Pemain punya 15 detik untuk memilih, dan pilihan pertama dikunci.
+// Saat waktu habis semua pintu terbuka: pemain berjalan melewati pintunya, lalu naik tangga (benar)
+// atau jatuh ke jurang (salah/tidak memilih: nyawa berkurang, tetap di lantai yang sama). 3 nyawa; yang pertama sampai puncak menang.
+// Main sendiri melawan 9 bot, atau ruang bersama (halaman /tangga/:kode) yang dijalankan server lewat WebSocket /ws/tangga
+// (src/routes/tanggaLive.ts). Alamat lama /tangga dipertahankan supaya tautan yang sudah dibagikan tetap jalan.
 // Kotak obrolan ruang (dipakai di ruang tunggu dan saat bermain). Isi pesan ditampilkan lewat x-text (aman dari HTML).
 const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
           <div class="${padding}">
@@ -54,24 +55,24 @@ const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
             ${showRules ? `<p class="mt-1 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>` : ""}
           </div>`;
 
-export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: number; title: string; roomCode?: string }) => {
+export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: number; title: string; roomCode?: string }) => {
   const config = JSON.stringify({
-    projectId, title, roomCode: roomCode ?? null, botNames: BOT_NAMES, geo: TANGGA_GEO,
-    questionSeconds: QUESTION_SECONDS, shuffleAt: SHUFFLE_AT, maxTower: MAX_TOWER, roomSize: ROOM_SIZE, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS,
+    projectId, title, roomCode: roomCode ?? null, botNames: BOT_NAMES,
+    questionSeconds: QUESTION_SECONDS, maxTower: MAX_TOWER, roomSize: ROOM_SIZE, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS,
   }).replace(/</g, "\\u003c");
   return `
-  <div x-data="tanggaYakub()" class="relative h-full flex flex-col bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden select-none">
+  <div x-data="menaraPantau()" class="relative h-full flex flex-col bg-gradient-to-br from-primary to-primary-dark text-white overflow-hidden select-none">
 
     <!-- Header: judul, lantai, nyawa, waktu -->
     <div class="relative z-20 px-3 md:px-6 pt-3 pb-2 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="shrink-0 h-11 w-11 md:h-12 md:w-12 rounded-xl flex flex-col items-center justify-center shadow-lg transition-colors"
-             :class="phase === 'play' && timeLeft <= 5 ? 'bg-red-600 tg-pulse' : 'bg-accent'" :aria-label="'Sisa waktu ' + timeLeft + ' detik'">
+             :class="phase === 'play' && timeLeft <= 5 ? 'bg-red-600 mp-pulse' : 'bg-accent'" :aria-label="'Sisa waktu ' + timeLeft + ' detik'">
           <span class="text-lg font-black leading-none tabular-nums" x-text="phase === 'play' ? timeLeft : '–'"></span>
           <span class="text-[8px] font-bold uppercase tracking-widest opacity-90">dtk</span>
         </div>
         <div class="min-w-0">
-          <h1 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight truncate"><i class="bi bi-bar-chart-steps"></i> Tangga Yakub</h1>
+          <h1 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight truncate"><i class="bi bi-door-closed-fill"></i> Menara Pantau</h1>
           <p class="text-[10px] md:text-xs font-medium text-white/70 uppercase tracking-widest truncate">${escapeHtml(title)}</p>
         </div>
       </div>
@@ -104,9 +105,9 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
       <div class="max-w-4xl mx-auto bg-white text-primary rounded-2xl shadow-xl px-4 py-3 md:px-6 md:py-4">
         <h2 class="font-heading font-bold text-sm md:text-lg leading-snug text-center" x-text="question?.question"></h2>
         <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 md:gap-2">
-          <template x-for="l in ['A','B','C','D']" :key="l">
+          <template x-for="l in doors" :key="l">
             <div class="flex items-center gap-2 rounded-lg px-2 py-1 md:py-1.5 text-xs md:text-sm font-semibold border-2 transition-colors"
-                 :class="reveal && l === reveal.correct ? 'border-green-500 bg-green-50' : (reveal ? 'border-transparent opacity-50' : 'border-transparent bg-primary/5')">
+                 :class="reveal && l === reveal.correct ? 'border-green-500 bg-green-50' : (reveal ? 'border-transparent opacity-50' : (myChoice === l ? 'border-highlight bg-highlight/10' : 'border-transparent bg-primary/5'))">
               <span class="h-6 w-6 shrink-0 rounded-md bg-highlight text-primary flex items-center justify-center font-black text-xs" x-text="l"></span>
               <span class="leading-snug" x-text="question ? question['option' + l] : ''"></span>
             </div>
@@ -115,10 +116,10 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
       </div>
     </div>
 
-    <!-- Arena: kanvas menara + papan posisi -->
+    <!-- Arena: kanvas lantai menara + papan posisi -->
     <div class="relative flex-1 min-h-0 flex gap-3 px-3 md:px-6 py-3">
-      <div x-ref="stage" class="relative flex-1 min-w-0 rounded-2xl overflow-hidden ring-1 ring-white/10 bg-primary-dark/40" style="touch-action:none">
-        <canvas x-ref="canvas" class="absolute inset-0 w-full h-full" role="img" aria-label="Menara Tangga Yakub: kotak jawaban A sampai D"></canvas>
+      <div x-ref="stage" class="relative flex-1 min-w-0 rounded-2xl overflow-hidden ring-1 ring-white/10 bg-primary-dark/40">
+        <canvas x-ref="canvas" @pointerdown="tapCanvas($event)" class="absolute inset-0 w-full h-full" :class="phase === 'play' && !myChoice && me.lives > 0 ? 'cursor-pointer' : ''" role="img" aria-label="Lantai Menara Pantau: empat pintu A sampai D"></canvas>
 
         <!-- Pesan di tengah arena -->
         <div x-show="banner" x-transition.opacity class="absolute inset-x-0 top-4 flex justify-center pointer-events-none px-3">
@@ -154,29 +155,32 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
       </aside>
     </div>
 
-    <!-- Tombol kendali HP -->
-    <div x-show="phase === 'play' || phase === 'countdown'" class="md:hidden relative z-20 px-3 pb-3 flex items-center justify-between gap-3">
-      <div class="flex gap-3">
-        <button type="button" class="tg-pad" aria-label="Ke kiri" @pointerdown.prevent="press('left', true)" @pointerup="press('left', false)" @pointerleave="press('left', false)" @pointercancel="press('left', false)" @contextmenu.prevent><i class="bi bi-caret-left-fill"></i></button>
-        <button type="button" class="tg-pad" aria-label="Ke kanan" @pointerdown.prevent="press('right', true)" @pointerup="press('right', false)" @pointerleave="press('right', false)" @pointercancel="press('right', false)" @contextmenu.prevent><i class="bi bi-caret-right-fill"></i></button>
+    <!-- Tombol pilih pintu (semua layar). Setelah memilih, tombol terkunci. -->
+    <div x-show="phase === 'play' || phase === 'reveal' || phase === 'countdown'" class="relative z-20 px-3 md:px-6 pb-3">
+      <div class="max-w-4xl mx-auto grid grid-cols-4 gap-2">
+        <template x-for="l in doors" :key="l">
+          <button type="button" @click="choose(l)" :disabled="phase !== 'play' || !!myChoice || me.lives <= 0" :aria-pressed="myChoice === l" :aria-label="'Pintu ' + l"
+                  class="py-3 rounded-xl font-black uppercase tracking-widest text-xs md:text-sm flex items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed"
+                  :class="myChoice === l ? 'bg-highlight text-primary' : (myChoice || phase !== 'play' || me.lives <= 0 ? 'bg-white/10 text-white/40' : 'bg-accent hover:bg-accent-hover text-white')">
+            <i class="bi" :class="myChoice === l ? 'bi-lock-fill' : 'bi-door-closed-fill'"></i><span class="hidden sm:inline">Pintu</span><span x-text="l" class="text-base md:text-sm"></span>
+          </button>
+        </template>
       </div>
-      <span class="text-[10px] font-bold uppercase tracking-widest text-white/60 text-center" x-text="'Lantai ' + me.floor + ' · posisi ' + myRank"></span>
-      <button type="button" class="tg-pad tg-pad-jump" aria-label="Lompat" @pointerdown.prevent="press('jump', true)" @pointerup="press('jump', false)" @pointerleave="press('jump', false)" @pointercancel="press('jump', false)" @contextmenu.prevent><i class="bi bi-arrow-up"></i></button>
+      <p class="mt-1.5 text-center text-[11px] text-white/60" x-text="choiceHint()"></p>
     </div>
-    <p x-show="phase === 'play'" class="hidden md:block text-center text-[11px] text-white/50 pb-2">Gerak: tombol panah kiri/kanan · Lompat: panah atas atau spasi</p>
 
     <!-- Lobi: aturan + pilih level -->
     <div x-show="phase === 'lobby'" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-primary-dark/80 overflow-y-auto">
       <div class="w-full max-w-md text-center py-6">
-        <div class="mx-auto h-16 w-16 rounded-2xl bg-highlight text-primary flex items-center justify-center text-3xl shadow-xl"><i class="bi bi-bar-chart-steps"></i></div>
-        <p class="mt-4 text-xs font-black uppercase tracking-widest text-highlight">Tangga Yakub</p>
+        <div class="mx-auto h-16 w-16 rounded-2xl bg-highlight text-primary flex items-center justify-center text-3xl shadow-xl"><i class="bi bi-door-closed-fill"></i></div>
+        <p class="mt-4 text-xs font-black uppercase tracking-widest text-highlight">Menara Pantau</p>
         <h2 class="mt-1 text-2xl font-heading font-black">${escapeHtml(title)}</h2>
-        <p class="mt-1 text-xs text-white/60 italic">"Ada sebuah tangga yang berdiri di bumi dan ujungnya sampai di langit." (Kejadian 28:12)</p>
+        <p class="mt-1 text-xs text-white/60 italic">"…Ia menggali lobang tempat memeras anggur dan mendirikan menara jaga di dalam kebun itu." (Matius 21:33)</p>
         <ul class="mt-5 text-left text-sm space-y-2 bg-white/10 rounded-2xl p-4">
-          <li class="flex gap-2"><i class="bi bi-signpost-split text-highlight"></i><span>Jawab dengan berdiri di kotak <b>A, B, C, atau D</b>. Berjalan dan melompatlah, hati-hati celah di antara kotak.</span></li>
-          <li class="flex gap-2"><i class="bi bi-shuffle text-highlight"></i><span>Di <b>5 detik terakhir</b> huruf di kotak bertukar tempat. Kejar lagi huruf pilihanmu!</span></li>
-          <li class="flex gap-2"><i class="bi bi-arrow-up-circle text-highlight"></i><span>Benar: naik satu lantai. Salah: kotak runtuh, nyawa berkurang, tetap di lantai yang sama.</span></li>
-          <li class="flex gap-2"><i class="bi bi-heart-fill text-accent"></i><span><b>3 nyawa.</b> Makin tinggi, kotak makin kecil. Yang pertama sampai puncak menang.</span></li>
+          <li class="flex gap-2"><i class="bi bi-door-closed-fill text-highlight"></i><span>Di setiap lantai ada <b>4 pintu: A, B, C, D</b>. Hanya pintu jawaban benar yang menuju tangga ke lantai atas. Tiga pintu lain menuju jurang.</span></li>
+          <li class="flex gap-2"><i class="bi bi-stopwatch text-highlight"></i><span>Kamu punya <b>15 detik</b> untuk memilih. Pilihan pertama <b>dikunci</b> dan tidak bisa diubah.</span></li>
+          <li class="flex gap-2"><i class="bi bi-arrow-up-circle text-highlight"></i><span>Saat waktu habis semua pintu terbuka. Benar: naik ke lantai berikutnya. Salah atau tidak memilih: jatuh ke jurang, nyawa berkurang, tetap di lantai yang sama.</span></li>
+          <li class="flex gap-2"><i class="bi bi-heart-fill text-accent"></i><span><b>3 nyawa.</b> Yang pertama sampai puncak menara menang.</span></li>
           <li class="flex gap-2"><i class="bi bi-people-fill text-highlight"></i><span>Main sendiri melawan 9 bot, atau buat ruang dan ajak teman (kursi kosong diisi bot).</span></li>
         </ul>
         <div x-show="loading" class="mt-5 text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin"></i> Memuat level…</div>
@@ -205,8 +209,8 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
             <i class="bi bi-door-open-fill text-highlight"></i> Buat Ruang (Level <span x-text="level"></span>)
           </button>
           <form @submit.prevent="joinCode()" class="mt-2 flex gap-2">
-            <label for="tg-code" class="sr-only">Kode ruang</label>
-            <input id="tg-code" x-model="codeInput" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="KODE RUANG"
+            <label for="mp-code" class="sr-only">Kode ruang</label>
+            <input id="mp-code" x-model="codeInput" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="KODE RUANG"
                    class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-3 font-black tracking-[0.3em] uppercase placeholder:tracking-widest placeholder:text-slate-400 placeholder:font-bold text-sm">
             <button type="submit" class="shrink-0 bg-accent hover:bg-accent-hover px-4 rounded-xl font-black uppercase tracking-widest text-xs">Gabung</button>
           </form>
@@ -226,7 +230,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         </div>
         <template x-if="room">
           <div>
-            <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Ruang Tangga Yakub</p>
+            <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Ruang Menara Pantau</p>
             <h2 class="mt-1 text-xl font-heading font-black" x-text="room.title"></h2>
             <p class="text-xs text-white/60" x-text="'Level ' + room.level"></p>
             <div class="mt-4 rounded-2xl bg-white text-primary p-4">
@@ -309,72 +313,56 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
 
   <style>
     .font-heading { font-family: 'Poppins', sans-serif; }
-    .tg-pad { height: 3.5rem; width: 3.5rem; border-radius: 1rem; background: rgba(255,255,255,0.12); color: #fff; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; touch-action: none; }
-    .tg-pad:active { background: rgba(255,255,255,0.25); transform: scale(0.95); }
-    .tg-pad-jump { width: 5rem; background: #FF5722; }
-    .tg-pad-jump:active { background: #E64A19; }
-    @keyframes tgPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-    .tg-pulse { animation: tgPulse 0.8s ease-in-out infinite; }
-    @keyframes tgPop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
-    .tg-pop { animation: tgPop 0.5s ease-out; }
-    @media (prefers-reduced-motion: reduce) { .tg-pulse, .tg-pop { animation: none; } }
+    @keyframes mpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    .mp-pulse { animation: mpPulse 0.8s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .mp-pulse { animation: none; } }
   </style>
 
   <script>
   (function () {
     var CONFIG = ${config};
     var LETTERS = ['A', 'B', 'C', 'D'];
-    var QUESTION_SECONDS = CONFIG.questionSeconds, SHUFFLE_AT = CONFIG.shuffleAt, MAX_TOWER = CONFIG.maxTower;
+    var QUESTION_SECONDS = CONFIG.questionSeconds, MAX_TOWER = CONFIG.maxTower;
     // Dunia permainan memakai satuan tetap 860 x 560, lalu diperbesar/diperkecil mengikuti ukuran layar
-    var LW = 860, LH = 560, FLOOR_Y = CONFIG.geo.floorY;
-    var PAD = { left: CONFIG.geo.padLeft, right: CONFIG.geo.padRight };
-    var SLOT_START = CONFIG.geo.slotStart, SLOT_W = CONFIG.geo.slotW;
-    var GRAVITY = 2300, JUMP_V = 900, SPEED = 360;
-    var PLAYER_W = 30, PLAYER_H = 44;
+    var LW = 860, LH = 560, FLOOR_Y = 400, DOOR_W = 112, DOOR_H = 196, WAIT_Y = 500;
+    var DOOR_X = [190, 350, 510, 670];
+    var PLAYER_W = 30, PLAYER_H = 44, WALK_SPEED = 300;
     var COLORS = ['#FF5722', '#FFFFFF', '#FFC107', '#4ADE80', '#60A5FA', '#F472B6', '#A78BFA', '#2DD4BF', '#FB923C', '#CBD5E1'];
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Urutan animasi setelah waktu habis (detik sejak pintu mulai terbuka):
+    // pintu terbuka -> semua berjalan ke pintunya -> masuk satu per satu -> naik tangga atau jatuh ke jurang
+    var T_OPEN = 0.5, D_WALK = 1.3, T_ENTER = 1.9, T_GAP = 0.18, D_ENTER = 0.35, D_CLIMB = 1.1, D_FALL = 1.1;
+    var REVEAL_SOLO_MS = 5400;
+    var G_REVEALING = false;
 
-    // Lebar kotak mengecil tiap naik lantai (lantai 0: 150, minimal 64)
-    function tileWidth(floor) { return Math.max(64, 150 - floor * 9.5); }
-    function tileRect(i, floor) {
-      var w = tileWidth(floor), cx = SLOT_START + SLOT_W * i + SLOT_W / 2;
-      return { left: cx - w / 2, right: cx + w / 2, cx: cx };
-    }
-    function shuffledCopy(list) {
-      var a = list.slice();
-      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
-      return a;
-    }
-    // Susunan huruf baru yang memindahkan setiap huruf ke kotak lain
-    function derange(list) {
-      var next;
-      do { next = shuffledCopy(list); } while (next.some(function (l, i) { return l === list[i]; }));
-      return next;
-    }
+    function doorX(letter) { return DOOR_X[LETTERS.indexOf(letter)]; }
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+    // Tempat menunggu di depan pintu, berjajar dari kiri ke kanan
+    function waitSpot(i, n) { return n <= 1 ? 430 : 110 + i * (640 / (n - 1)); }
     function post(url, body) {
       return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
         .then(function (res) { return res.json().then(function (json) { if (!res.ok) throw new Error(json.error || 'Gagal terhubung ke server.'); return json; }); });
     }
 
-    window.tanggaYakub = function () {
-      // Data gerak (diperbarui 60x per detik) disimpan di luar Alpine supaya ringan
+    window.menaraPantau = function () {
+      // Data gambar (diperbarui 60x per detik) disimpan di luar Alpine supaya ringan
       var G = {
         ctx: null, dpr: 1, scale: 1, offX: 0, offY: 0, raf: 0, last: 0,
-        keys: { left: false, right: false, jump: false }, jumpHeld: false,
-        tiles: [], pad: null, labels: LETTERS.slice(), labelAnim: null,
-        avatars: [], round: null, timerEnd: 0, shuffled: false, collapsing: false, collapseT: 0, sparkles: [],
+        avatars: [], me: null, round: null, timerEnd: 0,
+        revealAt: 0, correct: null, fadeAt: 0, sparkles: [],
         says: {} // balon kata obrolan: id pemain -> { text, until }
       };
 
       return {
-        QUESTION_SECONDS: QUESTION_SECONDS,
+        QUESTION_SECONDS: QUESTION_SECONDS, doors: LETTERS,
         phase: 'lobby', loading: true, starting: false, error: '',
         levels: [], level: 1, tower: MAX_TOWER, countdown: 3,
-        attemptId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS,
+        attemptId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS, myChoice: '',
         banner: '', bannerTone: 'info', reveal: null, result: null,
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
         // Ruang bersama
-        mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null, sentAt: 0, lastSent: '',
+        mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null,
         // Obrolan ruang
         chat: [], chatText: '', chatOpen: false, chatUnread: 0, chatNote: '', chatQuick: CONFIG.chatQuick,
         chatMenu: null, hiddenPlayers: [], chatMuted: null,
@@ -385,12 +373,11 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           var self = this;
           this.loadHidden();
           G.ctx = this.$refs.canvas.getContext('2d');
-          this.$refs.canvas._tangga = G; // dibaca oleh uji otomatis (posisi kotak dan pemain), tidak berisi kunci jawaban
+          this.$refs.canvas._menara = G; // dibaca oleh uji otomatis (posisi pemain dan pintu), tidak berisi kunci jawaban sebelum waktu habis
           var resize = function () { self.resize(); };
           new ResizeObserver(resize).observe(this.$refs.stage);
           resize();
-          window.addEventListener('keydown', function (e) { self.onKey(e, true); });
-          window.addEventListener('keyup', function (e) { self.onKey(e, false); });
+          window.addEventListener('keydown', function (e) { self.onKey(e); });
           if (CONFIG.roomCode) {
             this.phase = 'room'; this.loading = false;
             this.connectRoom({ t: 'join', code: CONFIG.roomCode });
@@ -417,17 +404,45 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           G.offY = (canvas.height - LH * G.scale) / 2;
         },
 
-        onKey: function (e, down) {
-          if (this.phase !== 'play' && this.phase !== 'countdown') return;
+        // Tombol keyboard A–D atau 1–4 memilih pintu
+        onKey: function (e) {
+          if (this.phase !== 'play') return;
           if (e.target && e.target.closest && e.target.closest('input,textarea')) return; // sedang mengetik obrolan
-          var k = e.key;
-          if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.press('left', down);
-          else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.press('right', down);
-          else if (k === 'ArrowUp' || k === ' ' || k === 'w' || k === 'W') this.press('jump', down);
-          else return;
+          var k = String(e.key || '').toUpperCase(), i = LETTERS.indexOf(k);
+          if (i === -1) i = ['1', '2', '3', '4'].indexOf(k);
+          if (i === -1) return;
           e.preventDefault();
+          this.choose(LETTERS[i]);
         },
-        press: function (key, down) { G.keys[key] = down; if (key === 'jump' && !down) G.jumpHeld = false; },
+        // Ketuk/klik pintu di kanvas
+        tapCanvas: function (e) {
+          if (this.phase !== 'play') return;
+          var rect = this.$refs.canvas.getBoundingClientRect();
+          var x = ((e.clientX - rect.left) * G.dpr - G.offX) / G.scale, y = ((e.clientY - rect.top) * G.dpr - G.offY) / G.scale;
+          if (y < FLOOR_Y - DOOR_H - 50 || y > FLOOR_Y + 20) return;
+          var i = DOOR_X.findIndex(function (cx) { return Math.abs(x - cx) <= DOOR_W / 2 + 10; });
+          if (i !== -1) this.choose(LETTERS[i]);
+        },
+        choiceHint: function () {
+          if (this.me.lives <= 0) return 'Nyawamu habis. Kamu menonton.';
+          if (this.phase === 'countdown') return 'Bersiap… Pilih satu pintu saat soal muncul.';
+          if (this.phase === 'reveal') return this.myChoice ? 'Pilihanmu: Pintu ' + this.myChoice : 'Kamu tidak memilih pintu.';
+          if (this.myChoice) return 'Pintu ' + this.myChoice + ' terkunci. Pintu dibuka saat waktu habis.';
+          return 'Ketuk pintu atau tombol A–D. Pilihan pertama tidak bisa diubah.';
+        },
+
+        // Pilih pintu: hanya sekali per soal. Tokoh berjalan ke depan pintu itu.
+        choose: function (letter) {
+          if (this.phase !== 'play' || this.myChoice || this.me.lives <= 0 || !G.me || LETTERS.indexOf(letter) === -1) return;
+          this.myChoice = letter;
+          G.me.picked = true; G.me.tx = doorX(letter); G.me.ty = FLOOR_Y + 16;
+          if (this.mode === 'room') this.sendLive({ t: 'pick', door: letter });
+          else {
+            // Jawaban langsung dicatat server (pilihan pertama dikunci); hasilnya baru ditampilkan saat waktu habis
+            G.round.answer = post('/api/projects/' + CONFIG.projectId + '/levels/' + this.level + '/answer', { attemptId: this.attemptId, questionId: this.question.id, answer: letter });
+            G.round.answer.catch(function () {});
+          }
+        },
 
         exitUrl: function () {
           var id = (this.room && this.room.projectId) || CONFIG.projectId;
@@ -465,7 +480,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           var self = this, url = location.origin + '/tangga/' + this.room.code;
           var done = function () { self.copied = true; setTimeout(function () { self.copied = false; }, 2000); };
           if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-            navigator.share({ title: 'Tangga Yakub', text: 'Ayo main Tangga Yakub bersama! Kode ruang: ' + this.room.code, url: url }).catch(function () {});
+            navigator.share({ title: 'Menara Pantau', text: 'Ayo main Menara Pantau bersama! Kode ruang: ' + this.room.code, url: url }).catch(function () {});
           } else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done).catch(function () {});
         },
         // --- Obrolan ruang ---
@@ -535,7 +550,6 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         toggleChat: function () {
           var self = this;
           this.chatOpen = !this.chatOpen; this.chatUnread = 0;
-          G.keys.left = G.keys.right = G.keys.jump = false;
           this.$nextTick(function () {
             document.querySelectorAll('[data-chat-log]').forEach(function (el) { el.scrollTop = el.scrollHeight; });
             if (self.chatOpen && !window.matchMedia('(pointer: coarse)').matches) { var input = self.$refs.stage.querySelector('input'); if (input) input.focus(); }
@@ -558,7 +572,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           if (m.t === 'ready') { this.chatMuted = m.muted || null; if (this.pending) { this.sendLive(this.pending); this.pending = null; } return; }
           if (m.t === 'error') {
             this.starting = false;
-            if (this.phase === 'play' || this.phase === 'reveal' || this.phase === 'countdown') return this.fail(new Error(m.message));
+            if (this.inGame()) return this.fail(new Error(m.message));
             this.error = m.message; return;
           }
           if (m.t === 'chat') return this.onChat(m, true);
@@ -577,7 +591,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           if (m.t === 'start') {
             this.starting = false; this.error = '';
             this.players = [];
-            this.tower = m.tower; this.question = null; this.reveal = null; this.banner = '';
+            this.tower = m.tower; this.question = null; this.reveal = null; this.banner = ''; this.myChoice = '';
             this.syncPlayers(m.players);
             this.resetFloor(this.me.floor);
             if (m.resume) { this.phase = 'reveal'; this.banner = 'Menunggu soal berikutnya…'; this.bannerTone = 'info'; return; }
@@ -587,72 +601,44 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           }
           if (m.t === 'round') {
             this.syncPlayers(m.players);
-            this.question = m.question; this.reveal = null; this.banner = '';
+            this.question = m.question; this.reveal = null; this.banner = ''; this.myChoice = '';
             this.resetFloor(this.me.floor);
-            G.labels = m.labels.slice(); G.shuffled = m.seconds <= SHUFFLE_AT;
-            G.round = { questionId: m.question.id, bots: null };
+            G.round = { questionId: m.question.id };
             G.timerEnd = now + m.seconds * 1000;
             this.timeLeft = Math.ceil(m.seconds);
             this.phase = 'play';
+            (m.picked || []).forEach(function (id) { var a = G.avatars.find(function (x) { return x.id === id; }); if (a) a.picked = true; });
+            // Sambung ulang setelah memilih: pintu tetap terkunci
+            if (m.mine && G.me) { this.myChoice = m.mine; G.me.picked = true; G.me.x = G.me.tx = doorX(m.mine); G.me.y = G.me.ty = FLOOR_Y + 16; }
             if (this.me.lives <= 0) { this.banner = 'Nyawamu habis. Kamu menonton.'; this.bannerTone = 'info'; }
             return;
           }
-          if (m.t === 'shuffle') { if (this.phase === 'play') this.shuffleLabels(now, m.labels); else G.labels = m.labels.slice(); return; }
-          if (m.t === 'pos') {
-            m.p.forEach(function (p) {
-              if (self.room && p.i === self.room.you) return;
-              var a = G.avatars.find(function (x) { return x.id === p.i; });
-              if (!a) return;
-              if (p.fl !== self.me.floor) { a.dead = true; return; }
-              a.tx = p.x; a.ty = p.y; a.face = p.f;
-            });
-            return;
-          }
-          if (m.t === 'lives') {
-            var who = this.players.find(function (p) { return p.id === m.id; });
-            if (who) who.lives = m.lives;
-            if (who && who.isMe) {
-              this.me.lives = m.lives;
-              if (m.lives <= 0) { if (G.me) G.me.dead = true; this.banner = 'Nyawa habis! Kamu sekarang menonton.'; this.bannerTone = 'bad'; }
-              else { this.banner = 'Jatuh! Sisa nyawa ' + m.lives; this.bannerTone = 'bad'; setTimeout(function () { if (self.phase === 'play' && self.bannerTone === 'bad') self.banner = ''; }, 1200); }
-            } else if (m.lives <= 0) {
-              var av = G.avatars.find(function (x) { return x.id === m.id; }); if (av) av.dead = true;
-            }
-            this.updateStandings();
+          if (m.t === 'picked') {
+            var who = G.avatars.find(function (x) { return x.id === m.id; });
+            if (who) who.picked = true;
+            if (this.room && m.id === this.room.you && m.door) this.myChoice = m.door;
             return;
           }
           if (m.t === 'reveal') return this.applyRoomReveal(m);
           if (m.t === 'finish') { this.syncPlayers(m.players); this.tower = m.tower; return this.finish(); }
         },
 
-        // Jawaban dari server (ruang bersama): kotak runtuh, lantai dan nyawa semua pemain diperbarui
+        // Jawaban dari server (ruang bersama): pintu dibuka, lantai dan nyawa semua pemain diperbarui setelah animasi
         applyRoomReveal: function (m) {
-          var self = this, byId = {};
-          m.players.forEach(function (p) { byId[p.id] = p; });
+          var self = this, byId = {}, picks = {};
+          m.players.forEach(function (p) { byId[p.id] = p; picks[p.id] = p.answer || ''; });
           this.phase = 'reveal';
-          this.reveal = { correct: m.correct, explanation: m.explanation };
-          G.labels = m.labels.slice(); G.labelAnim = null;
-          var correctTile = G.labels.indexOf(m.correct);
-          G.avatars.forEach(function (a) {
-            var r = byId[a.id];
-            if (a.isMe || a.dead || !r || r.answer === null || !a.bot) return;
-            var idx = r.answer ? G.labels.indexOf(r.answer) : -1;
-            a.x = idx === -1 ? 67 : G.tiles[idx].cx + (Math.random() * 24 - 12); a.y = FLOOR_Y; a.vy = 0; a.onGround = true;
-          });
-          G.tiles.forEach(function (t, i) { if (i === correctTile) t.glow = true; else { t.falling = true; t.vy = -120 - Math.random() * 120; } });
-          G.pad.falling = true; G.pad.vy = -80; G.collapsing = true;
-          for (var s = 0; s < 18; s++) G.sparkles.push({ x: G.tiles[correctTile].cx + (Math.random() - 0.5) * 120, y: FLOOR_Y - Math.random() * 60, vy: -80 - Math.random() * 120, life: 1 });
           var mine = this.room && byId[this.room.you];
-          this.players.forEach(function (p) { var r = byId[p.id]; if (r) { p.floor = r.floor; p.lives = r.lives; p.correct = r.correct; } });
-          var meP = this.players.find(function (p) { return p.isMe; });
-          if (meP) this.me = { floor: meP.floor, lives: meP.lives, correct: meP.correct };
-          if (mine && mine.answer !== null) {
-            var ok = mine.answer === m.correct;
-            if (ok) { this.banner = this.me.floor >= this.tower ? 'Sampai di puncak!' : 'Benar! Naik ke lantai ' + this.me.floor; this.bannerTone = 'good'; }
-            else { this.banner = (mine.answer ? 'Kotak runtuh! ' : 'Tidak di kotak mana pun! ') + (this.me.lives > 0 ? 'Sisa nyawa ' + this.me.lives : 'Nyawa habis'); this.bannerTone = 'bad'; }
-          }
-          this.updateStandings();
-          setTimeout(function () { if (self.phase === 'reveal') { self.banner = self.me.lives > 0 ? 'Lantai ' + self.me.floor : 'Kamu menonton'; self.bannerTone = 'info'; } }, 3200);
+          var myDoor = mine && mine.answer !== null ? (mine.answer || '') : null;
+          var outcomeMs = this.startDoorShow(m.correct, m.explanation, picks);
+          this.banner = '';
+          setTimeout(function () {
+            self.players.forEach(function (p) { var r = byId[p.id]; if (r) { p.floor = r.floor; p.lives = r.lives; p.correct = r.correct; } });
+            var meP = self.players.find(function (p) { return p.isMe; });
+            if (meP) self.me = { floor: meP.floor, lives: meP.lives, correct: meP.correct };
+            self.updateStandings();
+            if (myDoor !== null) self.showOutcome(myDoor === m.correct, myDoor);
+          }, outcomeMs);
         },
 
         // --- Persiapan permainan ---
@@ -690,21 +676,22 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           this.resetFloor(0);
         },
 
-        // Lantai baru: kotak utuh, huruf urut A–D, pemain dan bot di landasan kiri
+        // Lantai baru: pintu tertutup, pemain di lantai ini berdiri berjajar di depan pintu
         resetFloor: function (floor) {
-          G.tiles = LETTERS.map(function (_, i) { var r = tileRect(i, floor); return { left: r.left, right: r.right, cx: r.cx, y: FLOOR_Y, vy: 0, rot: 0, falling: false, glow: false }; });
-          G.pad = { left: PAD.left, right: PAD.right, y: FLOOR_Y, vy: 0, falling: false };
-          G.labels = LETTERS.slice(); G.labelAnim = null; G.shuffled = false; G.collapsing = false;
           var self = this;
-          G.avatars = (this.players.length ? this.players : [{ id: 'me', isMe: true, color: COLORS[0], floor: 0, lives: 3, name: 'Kamu' }])
-            .filter(function (p) { return p.lives > 0 && p.floor === floor; })
-            .map(function (p, i) {
-              var bot = self.mode === 'room' ? !!p.bot : !p.isMe;
-              var x = p.isMe ? 67 : 30 + ((i * 37) % 80);
-              return { id: p.id, isMe: p.isMe, bot: bot, remote: !p.isMe && !bot, color: p.color, name: p.isMe ? 'Kamu' : p.name.replace(' (bot)', ''),
-                x: x, tx: x, ty: FLOOR_Y, y: FLOOR_Y, vy: 0, onGround: true, dead: false,
-                target: null, decideAt: 0, plan: null, wanderAt: 0, face: 1 };
-            });
+          G.revealAt = 0; G.correct = null; G.sparkles = []; G.fadeAt = performance.now();
+          var list = (this.players.length ? this.players : [{ id: 'me', isMe: true, color: COLORS[0], floor: 0, lives: 3, name: 'Kamu' }])
+            .filter(function (p) { return p.lives > 0 && p.floor === floor; });
+          // Pemain sendiri di tengah barisan supaya mudah ditemukan
+          var me = list.filter(function (p) { return p.isMe; }), others = list.filter(function (p) { return !p.isMe; });
+          var half = Math.floor(others.length / 2);
+          list = others.slice(0, half).concat(me, others.slice(half));
+          G.avatars = list.map(function (p, i) {
+            var x = waitSpot(i, list.length);
+            return { id: p.id, isMe: p.isMe, bot: self.mode === 'room' ? !!p.bot : !p.isMe, color: p.color, name: p.isMe ? 'Kamu' : p.name.replace(' (bot)', ''),
+              x: x, y: WAIT_Y, tx: x, ty: WAIT_Y, face: 1, picked: false, pickAt: 0,
+              door: '', queue: 0, from: null };
+          });
           G.me = G.avatars.find(function (a) { return a.isMe; }) || null;
         },
 
@@ -712,109 +699,83 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           var self = this;
           if (this.qIndex >= this.questions.length) return this.finish();
           this.question = this.questions[this.qIndex];
-          this.reveal = null; this.banner = '';
+          this.reveal = null; this.banner = ''; this.myChoice = '';
           this.resetFloor(this.me.floor);
           this.phase = 'play';
-          G.timerEnd = performance.now() + QUESTION_SECONDS * 1000;
+          var now = performance.now();
+          G.timerEnd = now + QUESTION_SECONDS * 1000;
           this.timeLeft = QUESTION_SECONDS;
-          G.round = { questionId: this.question.id, bots: null };
-          // Pilihan bot ditentukan server; bot bergerak ke pilihannya pada detik acak
-          post('/api/projects/' + CONFIG.projectId + '/levels/' + this.level + '/tangga-bots', { attemptId: this.attemptId, questionId: this.question.id })
-            .then(function (json) {
-              if (!G.round || G.round.questionId !== self.question.id) return;
-              G.round.bots = json.bots;
-              G.avatars.forEach(function (a) {
-                if (a.isMe) return;
-                a.plan = json.bots[Number(a.id.replace('bot', ''))];
-                a.decideAt = performance.now() + (3 + Math.random() * 12) * 1000;
-              });
-            }).catch(function (e) { self.fail(e); });
+          G.round = { questionId: this.question.id, answer: null };
+          // Bot tampak "sudah memilih" pada detik acak; pintunya baru diambil dari server setelah waktu habis
+          G.avatars.forEach(function (a) { if (!a.isMe) a.pickAt = now + (2 + Math.random() * (QUESTION_SECONDS - 4)) * 1000; });
         },
 
-        // --- Akhir ronde: kirim kotak pemain, server menjawab huruf yang benar ---
+        // --- Waktu habis: jawaban pemain sudah dikunci; server memberi jawaban benar dan pintu pilihan bot ---
         endRound: function () {
           var self = this;
           if (this.phase !== 'play') return;
           this.phase = 'reveal';
-          G.keys.left = G.keys.right = G.keys.jump = false;
           if (this.mode === 'room') {
-            // Kirim posisi terakhir; server menilai semua pemain lalu mengirim jawaban
-            if (G.me && !G.me.dead) this.sendLive({ t: 'pos', x: G.me.x, y: G.me.y, f: G.me.face });
-            if (this.me.lives > 0) { this.banner = 'Memeriksa…'; this.bannerTone = 'info'; }
+            if (this.me.lives > 0) { this.banner = 'Membuka pintu…'; this.bannerTone = 'info'; }
             return;
           }
-          var me = G.me, answer = '';
-          if (me && !me.dead) {
-            var idx = G.tiles.findIndex(function (t) { return me.x >= t.left - 4 && me.x <= t.right + 4; });
-            if (idx !== -1) answer = G.labels[idx];
-          }
-          this.banner = 'Memeriksa…'; this.bannerTone = 'info';
-          var botsReady = G.round && G.round.bots ? Promise.resolve() :
-            post('/api/projects/' + CONFIG.projectId + '/levels/' + this.level + '/tangga-bots', { attemptId: this.attemptId, questionId: this.question.id }).then(function (j) { G.round.bots = j.bots; });
-          botsReady.then(function () {
-            return post('/api/projects/' + CONFIG.projectId + '/levels/' + self.level + '/answer', { attemptId: self.attemptId, questionId: self.question.id, answer: answer });
-          }).then(function (json) { self.applyReveal(json, answer); }).catch(function (e) { self.fail(e); });
+          this.banner = 'Membuka pintu…'; this.bannerTone = 'info';
+          var base = '/api/projects/' + CONFIG.projectId + '/levels/' + this.level;
+          var question = this.question, answer = this.myChoice;
+          var answered = G.round.answer || post(base + '/answer', { attemptId: this.attemptId, questionId: question.id, answer: '' });
+          answered.then(function (json) {
+            return post(base + '/tangga-bots', { attemptId: self.attemptId, questionId: question.id }).then(function (b) { self.applyReveal(json, answer, b.bots); });
+          }).catch(function (e) { self.fail(e); });
         },
 
-        applyReveal: function (json, answer) {
-          var self = this, correct = json.correctAnswer;
-          this.reveal = { correct: correct, explanation: json.explanation };
-          var correctTile = G.labels.indexOf(correct);
-          // Bot di lantai ini berdiri tepat di kotak pilihannya saat runtuh
-          G.avatars.forEach(function (a) {
-            if (a.isMe || a.dead || !a.plan) return;
-            var t = G.tiles[G.labels.indexOf(a.plan)];
-            a.x = t.cx + (Math.random() * 24 - 12); a.y = FLOOR_Y; a.vy = 0; a.onGround = true;
-          });
-          G.tiles.forEach(function (t, i) { if (i === correctTile) t.glow = true; else { t.falling = true; t.vy = -120 - Math.random() * 120; } });
-          G.pad.falling = true; G.pad.vy = -80;
-          G.collapsing = true;
-          for (var s = 0; s < 18; s++) G.sparkles.push({ x: G.tiles[correctTile].cx + (Math.random() - 0.5) * 120, y: FLOOR_Y - Math.random() * 60, vy: -80 - Math.random() * 120, life: 1 });
-
+        applyReveal: function (json, answer, bots) {
+          var self = this, correct = json.correctAnswer, picks = { me: answer };
+          bots.forEach(function (letter, i) { picks['bot' + i] = letter; });
           var meCorrect = answer !== '' && answer === correct;
-          var meAlive = this.me.lives > 0 && G.me && !G.me.dead;
-          // Hasil semua pemain: benar naik satu lantai, salah kehilangan satu nyawa
-          this.players.forEach(function (p, i) {
+          var outcomeMs = this.startDoorShow(correct, json.explanation, picks);
+          this.banner = '';
+          // Hasil semua pemain: benar naik satu lantai, salah/tidak memilih kehilangan satu nyawa
+          this.players.forEach(function (p) {
             if (p.lives <= 0) return;
-            var ok = p.isMe ? meCorrect : (G.round.bots && G.round.bots[i - 1] === correct);
-            if (p.isMe && !meAlive) return;
-            if (ok) p.floor++; else p.lives--;
+            if (picks[p.id] && picks[p.id] === correct) { p.floor++; p.correct = (p.correct || 0) + 1; } else p.lives--;
           });
           var meP = this.players[0];
-          if (meAlive) { if (meCorrect) this.me.correct++; }
-          this.me.floor = meP.floor; this.me.lives = meP.lives;
-          if (meAlive && meCorrect) { this.banner = meP.floor >= this.tower ? 'Sampai di puncak!' : 'Benar! Naik ke lantai ' + meP.floor; this.bannerTone = 'good'; }
-          else if (meAlive) { this.banner = (answer ? 'Kotak runtuh! ' : 'Tidak di kotak mana pun! ') + (meP.lives > 0 ? 'Sisa nyawa ' + meP.lives : 'Nyawa habis'); this.bannerTone = 'bad'; }
-          this.updateStandings();
-
+          setTimeout(function () {
+            self.me = { floor: meP.floor, lives: meP.lives, correct: meP.correct || 0 };
+            self.updateStandings();
+            self.showOutcome(meCorrect, answer);
+          }, outcomeMs);
           setTimeout(function () {
             self.qIndex++;
             var topReached = self.players.some(function (p) { return p.floor >= self.tower; });
             if (topReached || self.me.lives <= 0 || self.qIndex >= self.questions.length) return self.finish();
-            self.banner = meCorrect ? 'Lantai ' + self.me.floor : 'Tetap di lantai ' + self.me.floor; self.bannerTone = 'info';
-            setTimeout(function () { self.nextRound(); }, 700);
-          }, 3200);
+            self.nextRound();
+          }, REVEAL_SOLO_MS);
         },
 
-        // Pemain jatuh ke celah saat soal berjalan: nyawa berkurang, kembali ke landasan
-        playerFell: function () {
-          var meP = this.players[0], self = this;
-          if (this.mode === 'room') {
-            // Server mengurangi nyawa dan mengumumkannya ke semua pemain (pesan "lives")
-            this.sendLive({ t: 'fell' });
-            G.me.x = 67; G.me.y = FLOOR_Y; G.me.vy = 0; G.me.onGround = true;
-            return;
-          }
-          meP.lives--; this.me.lives = meP.lives; this.updateStandings();
-          if (meP.lives <= 0) {
-            G.me.dead = true; this.banner = 'Nyawa habis!'; this.bannerTone = 'bad';
-            this.phase = 'reveal';
-            setTimeout(function () { self.finish(); }, 1600);
-            return;
-          }
-          this.banner = 'Jatuh! Sisa nyawa ' + meP.lives; this.bannerTone = 'bad';
-          G.me.x = 67; G.me.y = FLOOR_Y; G.me.vy = 0; G.me.onGround = true;
-          setTimeout(function () { if (self.phase === 'play' && self.bannerTone === 'bad') self.banner = ''; }, 1200);
+        // Pesan hasil untuk pemain sendiri
+        showOutcome: function (ok, door) {
+          if (ok) { this.banner = this.me.floor >= this.tower ? 'Sampai di puncak menara!' : 'Benar! Naik ke lantai ' + this.me.floor; this.bannerTone = 'good'; }
+          else { this.banner = (door ? 'Jatuh ke jurang! ' : 'Tidak memilih pintu! ') + (this.me.lives > 0 ? 'Sisa nyawa ' + this.me.lives : 'Nyawa habis'); this.bannerTone = 'bad'; }
+        },
+
+        // Mulai animasi pintu. picks: id pemain -> huruf pintu ('' = tidak memilih).
+        // Mengembalikan jeda (ms) sampai hasil pemain sendiri terlihat (masuk pintu lalu mulai naik/jatuh).
+        startDoorShow: function (correct, explanation, picks) {
+          var now = performance.now();
+          this.reveal = { correct: correct, explanation: explanation };
+          G.correct = correct; G.revealAt = now;
+          var queues = { A: 0, B: 0, C: 0, D: 0 };
+          // Pemain sendiri masuk lebih dulu di antrean pintunya
+          G.avatars.slice().sort(function (a, b) { return (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0); }).forEach(function (a) {
+            a.door = picks[a.id] || '';
+            a.from = { x: a.x, y: a.y };
+            if (a.door) a.queue = queues[a.door]++;
+          });
+          var x = doorX(correct);
+          for (var s = 0; s < 22; s++) G.sparkles.push({ x: x + (Math.random() - 0.5) * DOOR_W, y: FLOOR_Y - Math.random() * DOOR_H, vy: -60 - Math.random() * 100, life: 1 + Math.random() * 0.6, delay: T_OPEN });
+          var mine = G.me && G.me.door;
+          return Math.round((mine ? T_ENTER + D_ENTER + 0.35 : T_OPEN + 0.4) * 1000);
         },
 
         finish: function () {
@@ -826,7 +787,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
             winner: winner,
             headline: winner ? 'Kamu sampai di puncak!' : (meP.lives <= 0 ? 'Nyawamu habis' : (top && top.floor >= this.tower ? top.name.replace(' (bot)', '') + ' sampai di puncak' : 'Soal sudah habis')),
             detail: winner
-              ? (others.length ? 'Juara bersama ' + others.join(', ') + '. Luar biasa!' : 'Juara Tangga Yakub. Luar biasa!')
+              ? (others.length ? 'Juara bersama ' + others.join(', ') + '. Luar biasa!' : 'Juara Menara Pantau. Luar biasa!')
               : 'Kamu berhenti di lantai ' + meP.floor + ' dari ' + this.tower + '. Coba lagi untuk mendaki lebih tinggi.'
           };
           this.phase = 'finished'; this.banner = '';
@@ -848,184 +809,211 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           this.myRank = mine ? mine.rank : 1;
         },
 
-        // --- Simulasi dan gambar tiap frame ---
+        // --- Gerak dan gambar tiap frame ---
         frame: function (now) {
           var dt = Math.min(0.033, (now - G.last) / 1000); G.last = now;
           if (this.phase === 'play') {
             var left = Math.max(0, (G.timerEnd - now) / 1000);
             this.timeLeft = Math.ceil(left);
-            if (this.mode !== 'room' && !G.shuffled && left <= SHUFFLE_AT) this.shuffleLabels(now);
+            if (this.mode !== 'room') G.avatars.forEach(function (a) { if (!a.isMe && a.pickAt && now >= a.pickAt) a.picked = true; });
             if (left <= 0) this.endRound();
-            // Ruang bersama: kirim posisi sendiri paling sering 8 kali per detik
-            if (this.mode === 'room' && G.me && !G.me.dead && now - this.sentAt > 125) {
-              var msg = JSON.stringify({ t: 'pos', x: Math.round(G.me.x), y: Math.round(G.me.y), f: G.me.face });
-              if (msg !== this.lastSent) { this.sendLive(JSON.parse(msg)); this.lastSent = msg; this.sentAt = now; }
-            }
           }
-          this.step(dt, now);
+          this.step(dt);
           this.draw(now);
         },
 
-        shuffleLabels: function (now, labels) {
-          G.shuffled = true;
-          var from = G.labels.slice();
-          G.labels = labels ? labels.slice() : derange(G.labels);
-          G.labelAnim = { from: from, start: now, dur: reduceMotion ? 1 : 600 };
-          this.banner = 'Kotak bertukar!'; this.bannerTone = 'info';
-          var self = this;
-          setTimeout(function () { if (self.banner === 'Kotak bertukar!') self.banner = ''; }, 1400);
-          // Bot menyusul huruf pilihannya setelah jeda reaksi
-          G.avatars.forEach(function (a) { if (!a.isMe && a.plan) a.decideAt = now + 300 + Math.random() * 1200; });
-        },
-
-        platforms: function () {
-          var list = G.tiles.filter(function (t) { return !t.falling; });
-          if (!G.pad.falling) list.push(G.pad);
-          return list;
-        },
-
-        step: function (dt, now) {
-          var self = this, plats = this.platforms(), playing = this.phase === 'play';
+        // Sebelum pintu dibuka: tokoh berjalan menuju tujuannya (pemain sendiri ke depan pintu pilihannya)
+        step: function (dt) {
+          if (G.revealAt) return;
           G.avatars.forEach(function (a) {
-            if (a.dead) return;
-            if (a.remote) {
-              // Pemain lain (ruang bersama): bergerak halus menuju posisi terakhir dari server
-              var k = Math.min(1, dt * 12);
-              if (Math.abs(a.tx - a.x) > 1) a.face = a.tx > a.x ? 1 : -1;
-              a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k;
-              a.onGround = Math.abs(a.ty - FLOOR_Y) < 2;
-              return;
-            }
-            var move = 0, wantJump = false;
-            if (a.isMe) {
-              if (playing) {
-                move = (G.keys.right ? 1 : 0) - (G.keys.left ? 1 : 0);
-                if (G.keys.jump && !G.jumpHeld) { wantJump = true; G.jumpHeld = true; }
-              }
-            } else if (playing) {
-              // Bot: berkeliling sebentar, lalu menuju kotak huruf pilihannya dan melompati celah
-              if (a.plan && now >= a.decideAt) a.target = G.tiles[G.labels.indexOf(a.plan)].cx + ((a.id.charCodeAt(3) % 5) - 2) * 8;
-              else if (!a.target || now > a.wanderAt) { a.target = G.tiles[Math.floor(Math.random() * 4)].cx; a.wanderAt = now + 1500 + Math.random() * 2500; }
-              var dx = a.target - a.x;
-              if (Math.abs(dx) > 6) move = dx > 0 ? 0.8 : -0.8;
-              if (a.onGround && move !== 0) {
-                var ahead = a.x + move * 40;
-                var supported = plats.some(function (p) { return ahead >= p.left && ahead <= p.right; });
-                if (!supported) wantJump = true;
-              }
-            }
-            if (move) a.face = move > 0 ? 1 : -1;
-            a.x = Math.max(PLAYER_W / 2, Math.min(LW - PLAYER_W / 2, a.x + move * SPEED * dt));
-            if (wantJump && a.onGround) { a.vy = -JUMP_V; a.onGround = false; }
-            var prevY = a.y;
-            a.vy += GRAVITY * dt; a.y += a.vy * dt;
-            a.onGround = false;
-            if (a.vy >= 0) {
-              plats.forEach(function (p) {
-                if (prevY <= p.y + 1 && a.y >= p.y && a.x >= p.left - 6 && a.x <= p.right + 6) { a.y = p.y; a.vy = 0; a.onGround = true; }
-              });
-            }
-            if (a.y > LH + 80) {
-              if (a.isMe && playing) self.playerFell();
-              else if (!a.isMe && playing) { a.x = 67; a.y = FLOOR_Y; a.vy = 0; }
-              else a.dead = true;
-            }
+            var dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+            if (d < 1) { a.x = a.tx; a.y = a.ty; a.moving = false; return; }
+            var k = Math.min(1, WALK_SPEED * dt / d);
+            a.x += dx * k; a.y += dy * k; a.moving = true;
+            if (Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1;
           });
-          // Kotak yang runtuh jatuh dan berputar
-          G.tiles.concat([G.pad]).forEach(function (t) { if (t.falling) { t.vy += GRAVITY * 0.6 * dt; t.y += t.vy * dt; t.rot = (t.rot || 0) + dt * 1.5; } });
-          G.sparkles.forEach(function (s) { s.y += s.vy * dt; s.life -= dt * 0.9; });
-          G.sparkles = G.sparkles.filter(function (s) { return s.life > 0; });
+        },
+
+        // Posisi tokoh pada waktu t (detik sejak pintu dibuka). inside = sedang di dalam lubang pintu (digambar terpotong bingkai pintu)
+        pose: function (a, t) {
+          var p = { x: a.x, y: a.y, s: 1, alpha: 1, rot: 0, inside: false, moving: !!a.moving, face: a.face };
+          if (!G.revealAt || !a.door) return p;
+          var dx = doorX(a.door), stepX = dx + (a.queue % 3 - 1) * 18, stepY = FLOOR_Y + 16 + Math.min(a.queue, 4) * 6;
+          if (t < T_OPEN) { p.x = a.from.x; p.y = a.from.y; return p; }
+          var w = clamp01((t - T_OPEN) / D_WALK), e = ease(w);
+          p.x = a.from.x + (stepX - a.from.x) * e; p.y = a.from.y + (stepY - a.from.y) * e;
+          p.moving = w > 0 && w < 1; if (p.moving && Math.abs(stepX - a.from.x) > 2) p.face = stepX > a.from.x ? 1 : -1;
+          var te = T_ENTER + a.queue * T_GAP;
+          if (t < te) return p;
+          var u = clamp01((t - te) / D_ENTER);
+          p.x = stepX + (dx - stepX) * u; p.y = stepY + (FLOOR_Y - stepY) * u; p.s = 1 - 0.2 * u; p.moving = u < 1; p.inside = u > 0.4;
+          if (u < 1) return p;
+          var tt = t - te - D_ENTER;
+          if (a.door === G.correct) {
+            // Naik tangga di balik pintu: bergerak ke kanan atas sambil mengecil, lalu menghilang
+            var c = clamp01(tt / D_CLIMB);
+            p.x = dx - 4 + 30 * c; p.y = FLOOR_Y - (DOOR_H - 70) * c - Math.abs(Math.sin(c * Math.PI * 5)) * 5;
+            p.s = 0.8 - 0.3 * c; p.face = 1; p.moving = c < 1; p.alpha = c < 0.75 ? 1 : 1 - (c - 0.75) / 0.25;
+          } else {
+            // Jurang: tokoh goyah sebentar di tepi, lalu jatuh berputar dan mengecil menuju dasar jurang (tengah lingkaran)
+            var f = clamp01(tt / D_FALL);
+            if (f < 0.2) { p.rot = Math.sin(f * 60) * 0.12; p.s = 0.8; }
+            else {
+              var g = (f - 0.2) / 0.8;
+              p.y = FLOOR_Y - 18 * g; p.s = 0.8 * (1 - 0.92 * g * g); p.rot = g * 5 * (a.queue % 2 ? 1 : -1);
+            }
+            p.moving = false; p.alpha = f < 0.85 ? 1 : 1 - (f - 0.85) / 0.15;
+          }
+          return p;
         },
 
         draw: function (now) {
-          var ctx = G.ctx, cv = this.$refs.canvas;
+          var ctx = G.ctx, cv = this.$refs.canvas, self = this;
           if (!ctx) return;
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.fillStyle = '#121858'; ctx.fillRect(0, 0, cv.width, cv.height);
           ctx.setTransform(G.scale, 0, 0, G.scale, G.offX, G.offY);
-          var floor = this.me.floor;
+          var floor = this.me.floor, t = G.revealAt ? (now - G.revealAt) / 1000 : 0;
+          var open = G.revealAt ? ease(clamp01(t / T_OPEN)) : 0;
 
-          // Langit + cahaya puncak menara
-          var sky = ctx.createLinearGradient(0, 0, 0, LH);
-          sky.addColorStop(0, '#121858'); sky.addColorStop(1, '#1A237E');
-          ctx.fillStyle = sky; ctx.fillRect(0, 0, LW, LH);
-          var glow = ctx.createRadialGradient(LW / 2, -40, 10, LW / 2, -40, 420);
-          glow.addColorStop(0, 'rgba(255,193,7,' + (0.18 + floor * 0.03) + ')'); glow.addColorStop(1, 'rgba(255,193,7,0)');
-          ctx.fillStyle = glow; ctx.fillRect(0, 0, LW, LH);
-
-          // Tangga kecil di pojok kanan atas: anak tangga yang sudah didaki berwarna emas, puncak bertanda bintang
-          ctx.save();
-          var stepH = 150 / this.tower;
-          for (var i = 0; i < this.tower; i++) {
-            var y = 200 - (i + 1) * stepH, done = i < floor;
-            ctx.fillStyle = done ? 'rgba(255,193,7,0.8)' : 'rgba(255,255,255,0.12)';
-            roundRect(ctx, LW - 90, y, 60, Math.max(3, stepH - 4), 2); ctx.fill();
+          // Dinding batu menara
+          var wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+          wall.addColorStop(0, '#121858'); wall.addColorStop(1, '#1A237E');
+          ctx.fillStyle = wall; ctx.fillRect(0, 0, LW, FLOOR_Y);
+          ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
+          for (var row = 0; row * 34 < FLOOR_Y; row++) {
+            var by = FLOOR_Y - row * 34;
+            ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(LW, by); ctx.stroke();
+            for (var bx = (row % 2) * 40; bx < LW; bx += 80) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 34); ctx.stroke(); }
           }
-          ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(LW - 96, 200); ctx.lineTo(LW - 96, 44); ctx.moveTo(LW - 24, 200); ctx.lineTo(LW - 24, 44); ctx.stroke();
-          ctx.fillStyle = '#FFC107'; ctx.font = '900 20px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', LW - 60, 36);
-          ctx.fillStyle = 'rgba(255,255,255,0.5)';
-          ctx.font = '700 16px Poppins, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('LANTAI ' + floor + ' / ' + this.tower, 24, 40);
-          ctx.restore();
+          // Jendela celah di antara pintu, memperlihatkan langit
+          [270, 430, 590].forEach(function (wx) {
+            ctx.fillStyle = 'rgba(255,193,7,' + (0.12 + Math.min(floor, 10) * 0.02) + ')';
+            roundRect(ctx, wx - 7, 70, 14, 60, 7); ctx.fill();
+          });
+          // Lantai depan
+          var ground = ctx.createLinearGradient(0, FLOOR_Y, 0, LH);
+          ground.addColorStop(0, '#475569'); ground.addColorStop(1, '#121858');
+          ctx.fillStyle = ground; ctx.fillRect(0, FLOOR_Y, LW, LH - FLOOR_Y);
+          ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, FLOOR_Y, LW, 3);
 
-          // Landasan awal
-          var pad = G.pad;
+          // Penanda lantai: tulisan kiri atas dan menara kecil di kanan atas (lantai yang sudah dilewati berwarna emas)
           ctx.save();
-          ctx.translate((pad.left + pad.right) / 2, pad.y);
-          if (pad.falling) ctx.globalAlpha = Math.max(0, 1 - (pad.y - FLOOR_Y) / 300);
-          ctx.fillStyle = '#475569'; roundRect(ctx, -(pad.right - pad.left) / 2, 0, pad.right - pad.left, 26, 6); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.font = '700 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MULAI', 0, 18);
+          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '700 16px Poppins, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillText('LANTAI ' + floor + ' / ' + this.tower, 24, 40);
+          var stepH = 130 / this.tower;
+          for (var i = 0; i < this.tower; i++) {
+            ctx.fillStyle = i < floor ? 'rgba(255,193,7,0.85)' : 'rgba(255,255,255,0.12)';
+            roundRect(ctx, LW - 70, 180 - (i + 1) * stepH, 40, Math.max(3, stepH - 3), 2); ctx.fill();
+          }
+          ctx.fillStyle = '#FFC107'; ctx.font = '900 20px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', LW - 50, 40);
           ctx.restore();
 
-          // Kotak jawaban + huruf
-          var anim = G.labelAnim, p = anim ? Math.min(1, (now - anim.start) / anim.dur) : 1;
-          var self = this;
-          G.tiles.forEach(function (t, i) {
-            ctx.save();
-            ctx.translate(t.cx, t.y);
-            if (t.falling) { ctx.rotate(t.rot * (i % 2 ? 1 : -1)); ctx.globalAlpha = Math.max(0, 1 - (t.y - FLOOR_Y) / 400); }
-            var w = t.right - t.left;
-            if (t.glow) { ctx.shadowColor = '#4ADE80'; ctx.shadowBlur = 30; }
-            ctx.fillStyle = t.glow ? '#16A34A' : '#FFFFFF'; roundRect(ctx, -w / 2, 0, w, 30, 8); ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = t.glow ? '#4ADE80' : '#FFC107'; roundRect(ctx, -w / 2, 0, w, 8, 4); ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(-w / 2 + 6, 30, w - 12, 60);
+          // Empat pintu
+          LETTERS.forEach(function (letter, i) { drawDoor(ctx, letter, DOOR_X[i], open, G.correct, self.myChoice === letter, G.scale); });
+
+          // Tokoh: yang di dalam lubang pintu digambar terpotong bingkai pintu, sisanya di depan
+          G_REVEALING = !!G.revealAt; // nama bot disembunyikan saat berjalan ke pintu supaya tidak bertumpuk
+          var poses = G.avatars.map(function (a) { return { a: a, p: self.pose(a, t) }; });
+          poses.filter(function (o) { return o.p.inside; }).forEach(function (o) {
+            ctx.save(); archPath(ctx, doorX(o.a.door), FLOOR_Y - DOOR_H, DOOR_W, DOOR_H); ctx.clip();
+            drawAvatar(ctx, o.a, o.p, now, G.scale, false);
             ctx.restore();
           });
-          // Huruf melayang di atas kotak; saat bertukar, huruf terbang ke kotak barunya
-          G.labels.forEach(function (letter, i) {
-            var t = G.tiles[i], x = t.cx;
-            if (anim && p < 1) {
-              var fromIdx = anim.from.indexOf(letter), fromX = G.tiles[fromIdx].cx;
-              var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-              x = fromX + (t.cx - fromX) * e;
-            }
-            var y = t.y - 108 - (anim && p < 1 ? Math.sin(p * Math.PI) * 40 : 0);
-            ctx.save();
-            if (t.falling) ctx.globalAlpha = Math.max(0, 1 - (t.y - FLOOR_Y) / 200);
-            ctx.fillStyle = self.reveal && letter === self.reveal.correct ? '#16A34A' : '#FFC107';
-            var r = Math.max(22, 11 / G.scale);
-            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#1A237E'; ctx.font = '900 ' + Math.round(r * 1.1) + 'px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(letter, x, y + 1);
-            ctx.restore();
+          poses.filter(function (o) { return !o.p.inside; })
+            .sort(function (x, y) { return (x.a.isMe ? 1 : 0) - (y.a.isMe ? 1 : 0) || x.p.y - y.p.y; })
+            .forEach(function (o) {
+              drawAvatar(ctx, o.a, o.p, now, G.scale, !G.revealAt && o.a.picked && !o.a.isMe);
+              var say = G.says[o.a.id];
+              if (say && now < say.until) drawBubble(ctx, o.p, say.text);
+            });
+
+          // Kilau emas di pintu yang benar
+          G.sparkles.forEach(function (s) {
+            if (t < s.delay) return;
+            var life = s.life - (t - s.delay) * 0.8;
+            if (life <= 0) return;
+            ctx.fillStyle = 'rgba(255,193,7,' + Math.min(1, life) + ')';
+            ctx.beginPath(); ctx.arc(s.x, s.y + s.vy * (t - s.delay), 3, 0, Math.PI * 2); ctx.fill();
           });
 
-          // Pemain dan bot (pemain digambar terakhir supaya di depan)
-          G.avatars.filter(function (a) { return !a.isMe; }).concat(G.avatars.filter(function (a) { return a.isMe; })).forEach(function (a) {
-            if (a.dead) return;
-            drawAvatar(ctx, a, now, G.scale);
-            var say = G.says[a.id];
-            if (say && now < say.until) drawBubble(ctx, a, say.text);
-          });
-          G.sparkles.forEach(function (s) {
-            ctx.fillStyle = 'rgba(255,193,7,' + s.life + ')';
-            ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, Math.PI * 2); ctx.fill();
-          });
+          // Lantai baru muncul perlahan
+          var fade = 1 - (now - G.fadeAt) / 450;
+          if (fade > 0 && !reduceMotion) { ctx.fillStyle = 'rgba(18,24,88,' + fade + ')'; ctx.fillRect(0, 0, LW, LH); }
         }
       };
     };
+
+    // Lubang pintu: persegi dengan atap lengkung
+    function archPath(ctx, cx, top, w, h) {
+      var r = w / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - r, top + h); ctx.lineTo(cx - r, top + r);
+      ctx.arc(cx, top + r, r, Math.PI, 0);
+      ctx.lineTo(cx + r, top + h); ctx.closePath();
+    }
+
+    // Satu pintu (correct = huruf pintu benar setelah waktu habis, atau null): isi di baliknya (tangga emas atau jurang gelap), daun pintu yang membuka, bingkai batu, dan huruf
+    function drawDoor(ctx, letter, cx, open, correct, mine, scale) {
+      var top = FLOOR_Y - DOOR_H, left = cx - DOOR_W / 2, r = DOOR_W / 2;
+      var revealed = !!correct, good = revealed && letter === correct;
+      ctx.save();
+      archPath(ctx, cx, top, DOOR_W, DOOR_H); ctx.clip();
+      if (open > 0) {
+        if (good) {
+          var light = ctx.createLinearGradient(0, top, 0, FLOOR_Y);
+          light.addColorStop(0, '#FFFFFF'); light.addColorStop(1, '#FFC107');
+          ctx.fillStyle = light; ctx.fillRect(left, top, DOOR_W, DOOR_H);
+          // Anak tangga naik ke kanan atas
+          for (var s = 0; s < 8; s++) {
+            var sy = FLOOR_Y - (s + 1) * 18, sx = left + 8 + s * 9;
+            ctx.fillStyle = s % 2 ? '#FB923C' : '#FF5722';
+            ctx.fillRect(sx, sy, DOOR_W - 16 - s * 9, 18);
+            ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(sx, sy, DOOR_W - 16 - s * 9, 3);
+          }
+        } else {
+          // Jurang: gelap, dengan lingkaran samar yang makin kecil ke bawah (kesan dalam)
+          var dark = ctx.createLinearGradient(0, top, 0, FLOOR_Y);
+          dark.addColorStop(0, '#60A5FA'); dark.addColorStop(0.35, '#1A237E'); dark.addColorStop(1, '#000000');
+          ctx.fillStyle = dark; ctx.fillRect(left, top, DOOR_W, DOOR_H);
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
+          for (var k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(cx, FLOOR_Y - 18, DOOR_W * 0.5 / k, 10 / k, 0, 0, Math.PI * 2); ctx.stroke(); }
+          // Tepi lantai yang patah
+          ctx.fillStyle = '#475569';
+          ctx.beginPath(); ctx.moveTo(left, FLOOR_Y); ctx.lineTo(left, FLOOR_Y - 8); ctx.lineTo(left + 18, FLOOR_Y - 4); ctx.lineTo(left + 26, FLOOR_Y);
+          ctx.moveTo(left + DOOR_W, FLOOR_Y); ctx.lineTo(left + DOOR_W, FLOOR_Y - 10); ctx.lineTo(left + DOOR_W - 20, FLOOR_Y - 3); ctx.lineTo(left + DOOR_W - 30, FLOOR_Y); ctx.fill();
+        }
+      }
+      // Daun pintu (dua bilah kayu) yang bergeser ke samping saat dibuka
+      if (open < 1) {
+        var half = (DOOR_W / 2) * (1 - open);
+        ctx.fillStyle = '#E64A19';
+        ctx.fillRect(left, top, half, DOOR_H); ctx.fillRect(left + DOOR_W - half, top, half, DOOR_H);
+        ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2;
+        for (var px = 14; px < DOOR_W / 2; px += 14) {
+          if (px < half) { ctx.beginPath(); ctx.moveTo(left + px, top); ctx.lineTo(left + px, FLOOR_Y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(left + DOOR_W - px, top); ctx.lineTo(left + DOOR_W - px, FLOOR_Y); ctx.stroke(); }
+        }
+        ctx.fillStyle = '#FFC107';
+        if (half > 8) { ctx.beginPath(); ctx.arc(left + half - 8, top + DOOR_H * 0.58, 4, 0, Math.PI * 2); ctx.arc(left + DOOR_W - half + 8, top + DOOR_H * 0.58, 4, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+      // Bingkai batu
+      ctx.save();
+      archPath(ctx, cx, top, DOOR_W, DOOR_H);
+      if (mine && !revealed) { ctx.shadowColor = '#FFC107'; ctx.shadowBlur = 26; }
+      ctx.lineWidth = 10; ctx.strokeStyle = good ? '#4ADE80' : (mine ? '#FFC107' : '#CBD5E1'); ctx.stroke();
+      ctx.restore();
+      // Huruf pintu
+      var by = top - 30, rad = Math.max(22, 11 / scale);
+      ctx.save();
+      if (revealed && !good) ctx.globalAlpha = 0.55;
+      ctx.fillStyle = good ? '#16A34A' : (revealed ? '#475569' : '#FFC107');
+      ctx.beginPath(); ctx.arc(cx, by, rad, 0, Math.PI * 2); ctx.fill();
+      if (mine) { ctx.lineWidth = 4; ctx.strokeStyle = '#FFFFFF'; ctx.stroke(); }
+      ctx.fillStyle = good ? '#FFFFFF' : '#1A237E'; ctx.font = '900 ' + Math.round(rad * 1.1) + 'px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(letter, cx, by + 1);
+      ctx.restore();
+    }
 
     function roundRect(ctx, x, y, w, h, r) {
       ctx.beginPath();
@@ -1036,39 +1024,49 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
     }
 
     // Balon kata obrolan di atas tokoh (satu baris, dipotong jika terlalu panjang)
-    function drawBubble(ctx, a, text) {
+    function drawBubble(ctx, p, text) {
       ctx.save();
       ctx.font = '700 15px Inter, sans-serif';
       var t = text;
       if (ctx.measureText(t).width > 220) { while (t.length > 1 && ctx.measureText(t + '…').width > 220) t = t.slice(0, -1); t += '…'; }
-      var w = ctx.measureText(t).width + 20, h = 28, x = Math.max(4, Math.min(LW - w - 4, a.x - w / 2)), y = a.y - PLAYER_H - 70;
+      var w = ctx.measureText(t).width + 20, h = 28, x = Math.max(4, Math.min(LW - w - 4, p.x - w / 2)), y = p.y - PLAYER_H - 70;
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
       roundRect(ctx, x, y, w, h, 10); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(a.x - 6, y + h); ctx.lineTo(a.x + 6, y + h); ctx.lineTo(a.x, y + h + 7); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(p.x - 6, y + h); ctx.lineTo(p.x + 6, y + h); ctx.lineTo(p.x, y + h + 7); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#121858'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(t, x + 10, y + h / 2 + 1);
       ctx.restore();
     }
 
-    // Tokoh sederhana: badan bulat berwarna, mata menghadap arah jalan, nama di atas
-    function drawAvatar(ctx, a, now, scale) {
-      var bob = a.onGround && !reduceMotion ? Math.sin(now / 120 + a.x) * 1.5 : 0;
-      var x = a.x, y = a.y + bob;
+    // Tokoh sederhana: badan bulat berwarna, mata menghadap arah jalan, nama di atas.
+    // p = posisi/ukuran saat ini (lihat pose); picked = tanda centang "sudah memilih" untuk pemain lain
+    function drawAvatar(ctx, a, p, now, scale, picked) {
+      if (p.alpha <= 0) return;
+      var bob = p.moving && !reduceMotion ? -Math.abs(Math.sin(now / 90 + a.x)) * 4 : 0;
       ctx.save();
-      ctx.globalAlpha = a.isMe ? 1 : 0.92;
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath(); ctx.ellipse(x, a.y + 2, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = p.alpha * (a.isMe ? 1 : 0.92);
+      ctx.translate(p.x, p.y);
+      ctx.scale(p.s, p.s);
+      ctx.rotate(p.rot);
+      if (!p.inside) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 2, 14, 4, 0, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = a.color;
-      roundRect(ctx, x - PLAYER_W / 2, y - PLAYER_H, PLAYER_W, PLAYER_H, 13); ctx.fill();
+      roundRect(ctx, -PLAYER_W / 2, bob - PLAYER_H, PLAYER_W, PLAYER_H, 13); ctx.fill();
       if (a.isMe) { ctx.lineWidth = 3; ctx.strokeStyle = '#FFC107'; ctx.stroke(); }
       ctx.fillStyle = '#1A237E';
-      ctx.beginPath(); ctx.arc(x - 5 + a.face * 4, y - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.arc(x + 5 + a.face * 4, y - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.fill();
-      // Di layar kecil nama bot disembunyikan supaya tidak bertumpuk; nama "Kamu" tetap terbaca
-      var small = scale < 0.6;
-      ctx.font = (a.isMe ? '800 ' + Math.round(Math.max(15, 10 / scale)) + 'px' : '600 12px') + ' Inter, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = a.isMe ? '#FFC107' : 'rgba(255,255,255,0.75)';
-      if (a.isMe || !small) ctx.fillText(a.name, x, y - PLAYER_H - 8);
-      if (a.isMe) { ctx.beginPath(); ctx.moveTo(x - 6, y - PLAYER_H - 28); ctx.lineTo(x + 6, y - PLAYER_H - 28); ctx.lineTo(x, y - PLAYER_H - 21); ctx.closePath(); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(-5 + p.face * 4, bob - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.arc(5 + p.face * 4, bob - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.fill();
+      if (p.s >= 0.99 && (a.isMe || !G_REVEALING)) {
+        // Di layar kecil nama bot disembunyikan supaya tidak bertumpuk; nama "Kamu" tetap terbaca
+        var small = scale < 0.6;
+        ctx.font = (a.isMe ? '800 ' + Math.round(Math.max(15, 10 / scale)) + 'px' : '600 12px') + ' Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = a.isMe ? '#FFC107' : 'rgba(255,255,255,0.75)';
+        if (a.isMe || !small) ctx.fillText(a.name, 0, bob - PLAYER_H - 8);
+        if (a.isMe) { ctx.beginPath(); ctx.moveTo(-6, bob - PLAYER_H - 28); ctx.lineTo(6, bob - PLAYER_H - 28); ctx.lineTo(0, bob - PLAYER_H - 21); ctx.closePath(); ctx.fill(); }
+      }
+      if (picked) {
+        ctx.fillStyle = '#16A34A'; ctx.beginPath(); ctx.arc(PLAYER_W / 2, bob - PLAYER_H, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5; ctx.beginPath();
+        ctx.moveTo(PLAYER_W / 2 - 4, bob - PLAYER_H); ctx.lineTo(PLAYER_W / 2 - 1, bob - PLAYER_H + 3); ctx.lineTo(PLAYER_W / 2 + 4, bob - PLAYER_H - 3); ctx.stroke();
+      }
       ctx.restore();
     }
   })();

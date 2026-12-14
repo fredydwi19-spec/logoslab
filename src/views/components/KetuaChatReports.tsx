@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../utils/html";
 import { REPORT_REASONS, MUTE_OPTIONS, muteText, type MuteState } from "../../utils/chat";
 
-// Halaman Ketua Tim: daftar laporan pesan obrolan dari Kota Logos dan ruang Tangga Yakub.
+// Halaman Ketua Tim: daftar laporan pesan obrolan dari Kota Logos dan ruang Menara Pantau.
 // Semua isi berasal dari pemain, jadi wajib di-escape sebelum masuk ke HTML.
 export type ChatReportTab = "BARU" | "SELESAI" | "DIABAIKAN" | "SEMUA";
 export type ChatReportRow = {
@@ -108,7 +108,7 @@ export const KetuaChatReports = ({ reports, tab, counts, mutes }: { reports: Cha
           <span class="h-12 w-12 shrink-0 rounded-xl bg-white/10 text-highlight flex items-center justify-center text-2xl"><i class="bi bi-flag-fill"></i></span>
           <div>
             <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Laporan Obrolan</h2>
-            <p class="text-xs md:text-sm text-white/70 mt-1">Pesan yang dilaporkan pemain di obrolan Kota Logos dan ruang Tangga Yakub.</p>
+            <p class="text-xs md:text-sm text-white/70 mt-1">Pesan yang dilaporkan pemain di obrolan Kota Logos dan ruang Menara Pantau.</p>
           </div>
         </div>
       </div>

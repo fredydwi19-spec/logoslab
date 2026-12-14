@@ -216,11 +216,11 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
   })
   // Mulai satu level: membuat sesi main dan mengirim soal tanpa kunci jawaban
   .post("/:id/levels/:level/start", async ({ params: { id, level }, body, user, set }) => {
-    // Mode Tangga Yakub (lawan bot): hanya untuk Quiz dan wajib login. Skornya tidak disimpan sebagai skor Quiz.
+    // Mode Menara Pantau (lawan bot): hanya untuk Quiz dan wajib login. Skornya tidak disimpan sebagai skor Quiz.
     const tangga = (body as any)?.mode === "TANGGA";
     if (tangga && !user) {
       set.status = 401;
-      return { error: "Silakan login untuk bermain Tangga Yakub." };
+      return { error: "Silakan login untuk bermain Menara Pantau." };
     }
     const project = await loadPublishedGame(Number(id));
     if (!project) {
@@ -241,7 +241,7 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
 
     if (tangga && project.gameType !== "QUIZ") {
       set.status = 400;
-      return { error: "Tangga Yakub hanya tersedia untuk game Quiz." };
+      return { error: "Menara Pantau hanya tersedia untuk game Quiz." };
     }
 
     const content = await loadLevelContent(project, levelNumber);
@@ -378,13 +378,13 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
     set.status = 400;
     return { error: "Jenis game ini tidak memakai cek jawaban per soal." };
   })
-  // Tangga Yakub: pilihan 9 bot untuk satu soal. Ditentukan server (kunci jawaban tidak dikirim) dan disimpan di sesi,
+  // Menara Pantau: pintu pilihan 9 bot untuk satu soal. Ditentukan server dan disimpan di sesi,
   // jadi meminta ulang selalu memberi hasil yang sama (tidak bisa diulang-ulang untuk menebak kunci).
   .post("/:id/levels/:level/tangga-bots", async ({ params: { id, level }, body, user, set }) => {
     const data = (body ?? {}) as any;
     if (!user) {
       set.status = 401;
-      return { error: "Silakan login untuk bermain Tangga Yakub." };
+      return { error: "Silakan login untuk bermain Menara Pantau." };
     }
     const session = await loadOpenAttempt(String(data.attemptId ?? ""), Number(id), Number(level), user.id);
     if ("error" in session) {
@@ -395,13 +395,18 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
     const answers = JSON.parse(attempt.answers) as Record<string, any>;
     if (answers.mode !== "TANGGA") {
       set.status = 400;
-      return { error: "Sesi ini bukan permainan Tangga Yakub." };
+      return { error: "Sesi ini bukan permainan Menara Pantau." };
     }
     const content = await loadLevelContent(session.project, attempt.level);
     const question = "questions" in content ? (content.questions as (typeof questionBank.$inferSelect)[]).find(q => q.id === Number(data.questionId)) : undefined;
     if (!question) {
       set.status = 404;
       return { error: "Soal tidak ditemukan di level ini." };
+    }
+    // Pilihan bot baru dibuka setelah pintu pemain tercatat, supaya tidak bisa dipakai untuk menebak jawaban
+    if (!(String(question.id) in answers)) {
+      set.status = 400;
+      return { error: "Pilih pintumu dulu." };
     }
     answers.botPlans ??= {};
     if (!answers.botPlans[question.id]) {
@@ -422,7 +427,7 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
     const answers = JSON.parse(attempt.answers) as Record<string, unknown>;
     if (answers.mode === "TANGGA") {
       set.status = 400;
-      return { error: "Permainan Tangga Yakub tidak menyimpan skor Quiz." };
+      return { error: "Permainan Menara Pantau tidak menyimpan skor Quiz." };
     }
     // Word Search: daftar kata memang terlihat oleh pemain, jadi kata yang ditemukan dikirim saat selesai
     const foundWords = Array.isArray(data.foundWords) ? data.foundWords.map((w: unknown) => String(w ?? "")) : [];

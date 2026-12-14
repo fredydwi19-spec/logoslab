@@ -7,7 +7,7 @@ import {
   randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter,
 } from "../utils/level";
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
-import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
+import { planBots, BOT_ACCURACY, BOT_NAMES, roomCode, isRoomCode, scoreRound, gameOver, isDoor, QUESTION_SECONDS } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
 import { weekStart, appHour } from "../utils/timezone";
 import { targetPercent, monthKey, monthLabel, publishedPerMonth, averageDays, TRIAL_TARGETS } from "../utils/trialTargets";
@@ -264,7 +264,7 @@ describe("Acak urutan pilihan jawaban Quiz", () => {
   });
 });
 
-describe("Tangga Yakub: pilihan bot", () => {
+describe("Menara Pantau: pilihan bot", () => {
   it("9 bot dengan nama, setiap pilihan berupa huruf A–D", () => {
     expect(BOT_NAMES.length).toBe(BOT_ACCURACY.length);
     const plan = planBots("C");
@@ -284,23 +284,11 @@ describe("Tangga Yakub: pilihan bot", () => {
   });
 });
 
-describe("Tangga Yakub bersama", () => {
-  it("tileIndexAt membaca kotak di bawah posisi x, -1 di landasan/celah", () => {
-    expect(tileIndexAt(67, 0)).toBe(-1);            // landasan MULAI
-    expect(tileIndexAt(255, 0)).toBe(0);            // tengah kotak A
-    expect(tileIndexAt(255 + 170 * 3, 0)).toBe(3);  // tengah kotak D
-    expect(tileIndexAt(255 + 85, 0)).toBe(-1);      // celah antara A dan B
-    // Di lantai tinggi kotak mengecil: tepi kotak lantai 0 sudah menjadi celah
-    expect(tileIndexAt(255 + 70, 0)).toBe(0);
-    expect(tileIndexAt(255 + 70, 9)).toBe(-1);
-    expect(tileWidth(20)).toBe(64);
-  });
-  it("derange memindahkan setiap huruf ke kotak lain", () => {
-    for (let i = 0; i < 200; i++) {
-      const next = derange(["A", "B", "C", "D"]);
-      expect([...next].sort()).toEqual(["A", "B", "C", "D"]);
-      next.forEach((l, j) => expect(l).not.toBe(["A", "B", "C", "D"][j]));
-    }
+describe("Menara Pantau bersama", () => {
+  it("isDoor hanya menerima pintu A–D, dan waktu memilih 15 detik", () => {
+    for (const l of ["A", "B", "C", "D"]) expect(isDoor(l)).toBe(true);
+    for (const v of ["E", "a", "", "AB", 1, null, undefined]) expect(isDoor(v)).toBe(false);
+    expect(QUESTION_SECONDS).toBe(15);
   });
   it("roomCode membuat kode 5 karakter yang lolos isRoomCode", () => {
     for (let i = 0; i < 100; i++) expect(isRoomCode(roomCode())).toBe(true);

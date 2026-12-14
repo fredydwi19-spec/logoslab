@@ -9,31 +9,28 @@ import { canReport, saveChatReport } from "../utils/chatReport";
 import { getMute, onMuteChange } from "../utils/chatMute";
 import { shuffled, randomOptionOrder, arrangeOptions, publicQuizQuestion, toShownLetter } from "../utils/level";
 import {
-  BOT_NAMES, planBots, derange, roomCode, isRoomCode, scoreRound, gameOver, tileIndexAt,
-  TANGGA_GEO, QUESTION_SECONDS, SHUFFLE_AT, MAX_TOWER, ROOM_SIZE, START_LIVES,
+  BOT_NAMES, planBots, roomCode, isRoomCode, scoreRound, gameOver, isDoor,
+  QUESTION_SECONDS, MAX_TOWER, ROOM_SIZE, START_LIVES,
 } from "../utils/tangga";
 import { buildProgress, loadLevelContent } from "./levels";
 
-// Tangga Yakub bersama (Tahap 2): ruang main lewat WebSocket /ws/tangga.
-// Server menjadi wasit: mengirim soal, menukar huruf kotak, membaca posisi pemain saat waktu habis,
-// lalu menentukan siapa yang naik. Kunci jawaban tidak pernah dikirim sebelum ronde selesai.
+// Menara Pantau bersama: ruang main lewat WebSocket /ws/tangga (alamat lama dipertahankan supaya tautan tetap jalan).
+// Server menjadi wasit: mengirim soal, mencatat pintu pilihan tiap pemain (pilihan pertama dikunci, tidak bisa diganti),
+// lalu saat waktu habis menentukan siapa yang naik dan siapa yang jatuh. Kunci jawaban dan pintu pilihan pemain lain
+// tidak pernah dikirim sebelum ronde selesai.
 // Semua data ruang hanya di memori server (hilang saat restart). Skor tidak disimpan dan tidak menambah XP.
 
-const LETTERS = ["A", "B", "C", "D"];
 const MAX_ROOMS = 200;
-const POS_BROADCAST_MS = 120;
-const MIN_POS_MS = 50;
-const ANSWER_GRACE_MS = 500;      // tunggu posisi terakhir pemain sebelum menilai
-const REVEAL_MS = 3900;           // lama tampilan jawaban sebelum ronde berikutnya
+const ANSWER_GRACE_MS = 300;      // tunggu pilihan yang dikirim tepat di detik terakhir
+const REVEAL_MS = 5600;           // lama animasi pintu (naik/jatuh) sebelum ronde berikutnya
 const COUNTDOWN_MS = 2600;
-const FELL_COOLDOWN_MS = 1500;
 const ROOM_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 
 type Socket = { id: string; send: (data: string) => unknown; close: (code?: number, reason?: string) => unknown };
 type Seat = {
   id: string; name: string; bot: boolean; userId: number | null; socket: Socket | null;
   floor: number; lives: number; correct: number; answer?: string;
-  x: number; y: number; face: number; lastPosAt: number; lastFellAt: number; moved: boolean;
+  pickedShown?: boolean;     // bot: tanda "sudah memilih" sudah dikirim
   chatTimes?: number[];
 };
 type RoomQuestion = { id: number; publicQuestion: Record<string, unknown>; correct: string; explanation: string };
@@ -45,8 +42,8 @@ type Room = {
   members: Seat[];           // manusia di ruang
   seats: Seat[];             // pemain saat permainan berjalan (manusia + bot)
   questions: RoomQuestion[]; qIndex: number; tower: number;
-  labels: string[]; roundOpen: boolean; roundEndsAt: number;
-  timers: ReturnType<typeof setTimeout>[]; posTimer: ReturnType<typeof setInterval> | null;
+  roundOpen: boolean; roundEndsAt: number;
+  timers: ReturnType<typeof setTimeout>[];
   createdAt: number;
   // obrolan ruang (pesan terakhir); m = id pesan, u = kode pemain untuk fitur sembunyikan; userId & reportedBy hanya di server
   chat: RoomChat[];
@@ -83,8 +80,9 @@ function playersMessage(room: Room) {
 
 function clearTimers(room: Room) {
   room.timers.forEach(clearTimeout); room.timers = [];
-  if (room.posTimer) { clearInterval(room.posTimer); room.posTimer = null; }
 }
+// Siapa saja yang sudah memilih pintu (tanpa huruf pintunya)
+const pickedIds = (room: Room) => room.seats.filter((s) => s.bot ? s.pickedShown : s.answer !== undefined).map((s) => s.id);
 function later(room: Room, ms: number, fn: () => void) { room.timers.push(setTimeout(fn, ms)); }
 
 function closeRoom(room: Room) {
@@ -123,30 +121,32 @@ async function startGame(room: Room) {
   room.qIndex = 0;
   room.state = "playing";
   const humans = room.members.filter((m) => m.socket);
-  humans.forEach((m) => Object.assign(m, { floor: 0, lives: START_LIVES, correct: 0, answer: undefined, x: 67, y: TANGGA_GEO.floorY, moved: true }));
+  humans.forEach((m) => Object.assign(m, { floor: 0, lives: START_LIVES, correct: 0, answer: undefined }));
   const bots: Seat[] = BOT_NAMES.slice(0, Math.max(0, ROOM_SIZE - humans.length)).map((name, i) => ({
     id: "bot" + i, name: name + " (bot)", bot: true, userId: null, socket: null,
-    floor: 0, lives: START_LIVES, correct: 0, x: 0, y: 0, face: 1, lastPosAt: 0, lastFellAt: 0, moved: false,
+    floor: 0, lives: START_LIVES, correct: 0,
   }));
   room.members = humans;
   room.seats = [...humans, ...bots];
   broadcast(room, { t: "start", tower: room.tower, players: playersMessage(room) });
   sendRoom(room);
-  room.posTimer = setInterval(() => broadcastPositions(room), POS_BROADCAST_MS);
   later(room, COUNTDOWN_MS, () => nextRound(room));
 }
 
 function nextRound(room: Room) {
   if (gameOver(room.seats, room.tower, room.questions.length - room.qIndex)) return finishGame(room);
   const q = room.questions[room.qIndex]!;
-  room.labels = [...LETTERS];
   room.roundOpen = true;
   room.roundEndsAt = Date.now() + QUESTION_SECONDS * 1000;
-  room.seats.forEach((s) => { s.answer = undefined; if (!s.bot) { s.x = 67; s.y = TANGGA_GEO.floorY; s.moved = true; } });
-  broadcast(room, { t: "round", index: room.qIndex, total: room.questions.length, question: q.publicQuestion, seconds: QUESTION_SECONDS, labels: room.labels, players: playersMessage(room) });
-  later(room, (QUESTION_SECONDS - SHUFFLE_AT) * 1000, () => {
-    room.labels = derange(room.labels);
-    broadcast(room, { t: "shuffle", labels: room.labels });
+  room.seats.forEach((s) => { s.answer = undefined; s.pickedShown = false; });
+  broadcast(room, { t: "round", index: room.qIndex, total: room.questions.length, question: q.publicQuestion, seconds: QUESTION_SECONDS, players: playersMessage(room), picked: [] });
+  // Bot tampak "sudah memilih" pada detik acak (pintunya baru ditentukan saat waktu habis)
+  room.seats.filter((s) => s.bot && s.lives > 0).forEach((b) => {
+    later(room, (2 + Math.random() * (QUESTION_SECONDS - 4)) * 1000, () => {
+      if (!room.roundOpen) return;
+      b.pickedShown = true;
+      broadcast(room, { t: "picked", id: b.id });
+    });
   });
   later(room, QUESTION_SECONDS * 1000 + ANSWER_GRACE_MS, () => endRound(room));
 }
@@ -156,19 +156,15 @@ function endRound(room: Room) {
   room.roundOpen = false;
   room.timers.forEach(clearTimeout); room.timers = [];
   const q = room.questions[room.qIndex]!;
-  // Jawaban manusia = huruf kotak di bawah posisi terakhirnya (kosong jika di landasan, celah, atau sedang jatuh)
-  room.seats.filter((s) => !s.bot).forEach((s) => {
-    if (s.lives <= 0 || !s.socket) { s.answer = ""; return; }
-    const idx = s.y > TANGGA_GEO.floorY + 40 ? -1 : tileIndexAt(s.x, s.floor);
-    s.answer = idx === -1 ? "" : room.labels[idx]!;
-  });
+  // Pemain yang tidak memilih pintu sampai waktu habis dianggap salah (jatuh)
+  room.seats.filter((s) => !s.bot).forEach((s) => { s.answer ??= ""; });
   const bots = room.seats.filter((s) => s.bot);
   const plans = planBots(q.correct);
   bots.forEach((b, i) => { b.answer = b.lives > 0 ? plans[i % plans.length] : ""; });
   const alive = new Set(room.seats.filter((s) => s.lives > 0).map((s) => s.id));
   scoreRound(room.seats, q.correct);
   broadcast(room, {
-    t: "reveal", correct: q.correct, explanation: q.explanation, labels: room.labels,
+    t: "reveal", correct: q.correct, explanation: q.explanation,
     players: room.seats.map((s) => ({ id: s.id, floor: s.floor, lives: s.lives, correct: s.correct, answer: alive.has(s.id) ? s.answer ?? "" : null })),
   });
   room.qIndex++;
@@ -182,13 +178,6 @@ function finishGame(room: Room) {
   room.state = "lobby";
   room.seats = [];
   tidyRoom(room);
-}
-
-function broadcastPositions(room: Room) {
-  const humans = room.seats.filter((s) => !s.bot && s.socket);
-  if (!humans.some((s) => s.moved)) return;
-  humans.forEach((s) => { s.moved = false; });
-  broadcast(room, { t: "pos", p: humans.map((s) => ({ i: s.id, x: Math.round(s.x), y: Math.round(s.y), f: s.face, fl: s.floor })) });
 }
 
 function leave(socketId: string) {
@@ -216,7 +205,7 @@ function joinRoom(room: Room, socket: Socket, userId: number, name: string) {
     if (room.members.length >= ROOM_SIZE) return send({ socket } as Seat, { t: "error", message: "Ruang sudah penuh (10 pemain)." });
     seat = {
       id: "p" + Math.random().toString(36).slice(2, 9), name, bot: false, userId, socket,
-      floor: 0, lives: START_LIVES, correct: 0, x: 67, y: TANGGA_GEO.floorY, face: 1, lastPosAt: 0, lastFellAt: 0, moved: false,
+      floor: 0, lives: START_LIVES, correct: 0,
     };
     room.members.push(seat);
   }
@@ -228,7 +217,7 @@ function joinRoom(room: Room, socket: Socket, userId: number, name: string) {
     send(seat, { t: "start", tower: room.tower, players: playersMessage(room), resume: true });
     if (room.roundOpen) {
       const q = room.questions[room.qIndex]!;
-      send(seat, { t: "round", index: room.qIndex, total: room.questions.length, question: q.publicQuestion, seconds: Math.max(0, (room.roundEndsAt - Date.now()) / 1000), labels: room.labels, players: playersMessage(room) });
+      send(seat, { t: "round", index: room.qIndex, total: room.questions.length, question: q.publicQuestion, seconds: Math.max(0, (room.roundEndsAt - Date.now()) / 1000), players: playersMessage(room), picked: pickedIds(room), mine: seat.answer ?? null });
     }
   }
 }
@@ -252,8 +241,8 @@ async function createRoom(socket: Socket, userId: number, name: string, message:
   while (rooms.has(code)) code = roomCode();
   const room: Room = {
     code, projectId, title: project.title, level, hostUserId: userId, state: "lobby", members: [], seats: [],
-    questions: [], qIndex: 0, tower: MAX_TOWER, labels: [...LETTERS], roundOpen: false, roundEndsAt: 0,
-    timers: [], posTimer: null, createdAt: now, chat: [],
+    questions: [], qIndex: 0, tower: MAX_TOWER, roundOpen: false, roundEndsAt: 0,
+    timers: [], createdAt: now, chat: [],
   };
   rooms.set(code, room);
   joinRoom(room, socket, userId, name);
@@ -343,7 +332,7 @@ export const tanggaLiveRoutes = new Elysia()
         try {
           await saveChatReport({
             reporterId: player.userId, reporterName: player.name, reportedUserId: item.userId, reportedName: item.name,
-            place: "Tangga Yakub · ruang " + room.code, message: item.text, reason: cleanReason(message.reason),
+            place: "Menara Pantau · ruang " + room.code, message: item.text, reason: cleanReason(message.reason),
             context: room.chat.slice(Math.max(0, at - 5), at).map((c) => ({ name: c.name, text: c.text })),
           });
           return reply(true, "Terima kasih. Laporanmu dikirim ke Ketua Tim.");
@@ -360,25 +349,12 @@ export const tanggaLiveRoutes = new Elysia()
         return;
       }
       if (room.state !== "playing") return;
-      if (message.t === "pos") {
-        const now = Date.now();
-        if (now - seat.lastPosAt < MIN_POS_MS) return;
-        seat.lastPosAt = now;
-        if (!room.roundOpen) return; // di luar ronde (hitung mundur, jawaban dibuka) posisi tidak dipakai
-        seat.x = clamp(message.x, 0, 860); seat.y = clamp(message.y, -300, 1200); seat.face = message.f === -1 ? -1 : 1;
-        seat.moved = true;
-        return;
-      }
-      if (message.t === "fell") {
-        // Jatuh ke celah saat soal berjalan: nyawa berkurang, kembali ke landasan
-        const now = Date.now();
-        if (!room.roundOpen || seat.lives <= 0 || now - seat.lastFellAt < FELL_COOLDOWN_MS) return;
-        seat.lastFellAt = now;
-        seat.lives--;
-        seat.x = 67; seat.y = TANGGA_GEO.floorY; seat.moved = true;
-        broadcast(room, { t: "lives", id: seat.id, lives: seat.lives });
-        // Semua manusia kehabisan nyawa: ronde langsung diakhiri
-        if (!room.seats.some((s) => !s.bot && s.lives > 0)) endRound(room);
+      if (message.t === "pick") {
+        // Pilih pintu: hanya pilihan pertama yang dicatat (tidak bisa diganti), dan hanya saat waktu masih berjalan
+        if (!room.roundOpen || seat.lives <= 0 || seat.answer !== undefined || !isDoor(message.door)) return;
+        seat.answer = message.door;
+        // Pemilih menerima huruf pintunya; pemain lain hanya tahu bahwa ia sudah memilih
+        room.members.forEach((m) => send(m, m === seat ? { t: "picked", id: seat.id, door: seat.answer } : { t: "picked", id: seat.id }));
       }
     },
     close(ws) {

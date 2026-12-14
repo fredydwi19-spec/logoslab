@@ -347,13 +347,13 @@ export const gameAdventureScenes = mysqlTable("game_adventure_scenes", {
   sceneUnq: unique("adventure_scene_unq").on(table.projectId, table.level, table.sceneKey),
 }));
 
-// Laporan pesan obrolan (Kota Logos dan ruang Tangga Yakub). Isi pesan dan pengirimnya diambil dari memori server,
+// Laporan pesan obrolan (Kota Logos dan ruang Menara Pantau). Isi pesan dan pengirimnya diambil dari memori server,
 // bukan dari kiriman pelapor. Ketua Tim meninjau laporan di /dashboard/laporan-obrolan.
 export const chatReports = mysqlTable("chat_reports", {
   id: serial("id").primaryKey(),
   reporterId: bigint("reporter_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
   reportedUserId: bigint("reported_user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
-  place: varchar("place", { length: 60 }).notNull(),           // "Kota Logos" atau "Tangga Yakub · ruang ABC12"
+  place: varchar("place", { length: 60 }).notNull(),           // "Kota Logos" atau "Menara Pantau · ruang ABC12"
   message: varchar("message", { length: 200 }).notNull(),      // pesan yang dilaporkan (sudah disaring cleanChat)
   context: text("context"),                                     // JSON: beberapa pesan sebelumnya [{ name, text }]
   reason: mysqlEnum("reason", ["KASAR", "SPAM", "LAINNYA"]).notNull(),

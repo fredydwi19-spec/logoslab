@@ -236,12 +236,12 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
-  <!-- Pilihan Quiz untuk Menara Tangga Yakub -->
+  <!-- Pilihan Quiz untuk Menara Pantau -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
       <div class="flex items-center gap-2 p-4 border-b border-white/10">
         <i class="bi bi-bar-chart-steps text-highlight text-xl"></i>
-        <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Tangga Yakub</h2>
+        <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Pantau</h2>
         <button type="button" id="kota-tangga-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
       <p class="px-4 pt-3 text-sm text-white/70">Pilih Quiz untuk main sendiri melawan bot atau membuat ruang bersama teman. Wajib masuk akun.</p>
@@ -288,7 +288,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=21"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=22"></script>
 </body>
 </html>`;
 }

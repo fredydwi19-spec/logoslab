@@ -4,7 +4,7 @@ import { chatMutes, chatReports, notifications } from "../db/schema";
 import { longerMute, muteActive, muteText, muteUntil, type MuteState } from "./chat";
 export { MUTE_OPTIONS, muteText, type MuteState } from "./chat";
 
-// Larangan mengobrol: pemain tetap bisa bermain, hanya tidak bisa mengirim pesan obrolan di Kota Logos dan ruang Tangga Yakub.
+// Larangan mengobrol: pemain tetap bisa bermain, hanya tidak bisa mengirim pesan obrolan di Kota Logos dan ruang Menara Pantau.
 // Larangan aktif disalin ke memori (satu server) supaya setiap pesan tidak perlu bertanya ke database.
 
 const active = new Map<number, MuteState>();
@@ -50,7 +50,7 @@ export async function muteUser(opts: { userId: number; by: number; days: number;
   active.set(opts.userId, mute);
   await db.insert(notifications).values({
     userId: opts.userId,
-    message: `Kamu dilarang mengirim pesan di obrolan Kota Logos dan Tangga Yakub ${muteText(mute)} karena laporan pesan yang tidak sesuai aturan. Kamu tetap bisa bermain seperti biasa.`,
+    message: `Kamu dilarang mengirim pesan di obrolan Kota Logos dan Menara Pantau ${muteText(mute)} karena laporan pesan yang tidak sesuai aturan. Kamu tetap bisa bermain seperti biasa.`,
   });
   emit(opts.userId, mute);
   return mute;

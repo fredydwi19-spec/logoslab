@@ -33,7 +33,7 @@ const KIND = {
   CROSSWORD: { color: C.primary, label: 'TTS', icon: '#' },
   ADVENTURE: { color: C.primaryDark, label: 'Petualangan', icon: '→' },
   MATERI: { color: C.white, label: 'Materi', icon: '¶' },
-  TANGGA: { color: C.highlight, label: 'Tangga Yakub', icon: '▲' },
+  TANGGA: { color: C.highlight, label: 'Menara Pantau', icon: '▲' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -483,7 +483,7 @@ function building(place, x, z, faceX, faceZ, index) {
 }
 
 const TOWER = { x: PLAZA.x - 19, z: PLAZA.z - 16 };
-// Menara Tangga Yakub di barat laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
+// Menara Pantau di barat laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
 function tower() {
   const quizzes = data.places.filter((p) => p.kind === 'QUIZ');
   if (!quizzes.length) return;
@@ -500,10 +500,10 @@ function tower() {
   g.position.set(TOWER.x, ty, TOWER.z);
   scene.add(g); solids.push(g);
   colliders.push({ x: TOWER.x, z: TOWER.z, r: 2.8 });
-  const sign = label(['MENARA', 'Tangga Yakub']);
+  const sign = label(['MENARA', 'Pantau']);
   sign.position.set(TOWER.x, ty + 13.4, TOWER.z);
   scene.add(sign);
-  doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Tangga Yakub', quizzes }, region: null });
+  doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Menara Pantau', quizzes }, region: null });
 }
 
 // Bagi proyek terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir"
@@ -1230,7 +1230,7 @@ function savePosition() {
 }
 ui.enterBtn.addEventListener('click', enterDoor);
 
-// Pilihan Quiz untuk Tangga Yakub
+// Pilihan Quiz untuk Menara Pantau
 function openTangga(quizzes) {
   const list = $('kota-tangga-list');
   list.textContent = '';
@@ -1246,7 +1246,7 @@ function openTangga(quizzes) {
   ui.tangga.classList.remove('hidden');
 }
 $('kota-tangga-close').addEventListener('click', () => ui.tangga.classList.add('hidden'));
-// Gabung ruang Tangga Yakub bersama dengan kode dari teman
+// Gabung ruang Menara Pantau bersama dengan kode dari teman
 $('kota-tangga-join').addEventListener('submit', (e) => {
   e.preventDefault();
   const code = $('kota-tangga-code').value.trim().toUpperCase();
@@ -1730,7 +1730,7 @@ function sendReport(m, reason) {
   if (!live.ws || live.ws.readyState !== 1 || !live.shown) { chatNote('Belum tersambung. Coba lagi sebentar.'); return; }
   live.ws.send(JSON.stringify({ t: 'report', m: m.m, reason }));
 }
-// Daftar pemain yang disembunyikan disimpan di perangkat ini (dipakai bersama ruang Tangga Yakub)
+// Daftar pemain yang disembunyikan disimpan di perangkat ini (dipakai bersama ruang Menara Pantau)
 const HIDE_KEY = 'logos-sembunyi';
 function hiddenList() {
   try { const v = JSON.parse(localStorage.getItem(HIDE_KEY) || '[]'); return Array.isArray(v) ? v.filter((h) => h && typeof h.u === 'string') : []; } catch (e) { return []; }
@@ -2016,7 +2016,7 @@ function buildBaseMap() {
   g.strokeStyle = '#6B5A3E'; g.lineWidth = 2.6;
   const ring = [...WALL, WALL[0]];
   for (let i = 1; i < ring.length; i++) splitLine(ring[i - 1], ring[i], GATE_GAPS).forEach(([a, b]) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
-  // Rumah game/materi: titik berwarna jenis di depan pintu (Menara Tangga Yakub: kuning)
+  // Rumah game/materi: titik berwarna jenis di depan pintu (Menara Pantau: kuning)
   doors.forEach((d) => {
     const kind = KIND[d.place.kind] || KIND.SOON;
     g.fillStyle = hex(kind.color); g.strokeStyle = kind.color === C.white ? hex(C.primaryDark) : '#FFFFFF'; g.lineWidth = 0.7;

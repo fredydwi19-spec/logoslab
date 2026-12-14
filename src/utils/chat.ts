@@ -1,4 +1,4 @@
-// Aturan obrolan singkat di Kota Logos dan ruang Tangga Yakub (dipakai server; daftar pesan cepat juga dikirim ke halaman).
+// Aturan obrolan singkat di Kota Logos dan ruang Menara Pantau (dipakai server; daftar pesan cepat juga dikirim ke halaman).
 // Pesan hanya disimpan di memori server dan selalu ditampilkan sebagai teks (textContent / x-text / kanvas), bukan HTML.
 import { createHmac, randomBytes } from "node:crypto";
 

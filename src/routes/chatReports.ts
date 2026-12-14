@@ -9,7 +9,7 @@ import { KetuaChatReports, type ChatReportRow, type ChatReportTab } from "../vie
 import { sameOrigin } from "../utils/sameOrigin";
 import { getMute, liftMute, muteUser, MUTE_OPTIONS } from "../utils/chatMute";
 
-// Laporan pesan obrolan (Kota Logos & Tangga Yakub): hanya Ketua Tim yang boleh melihat dan meninjau.
+// Laporan pesan obrolan (Kota Logos & Menara Pantau): hanya Ketua Tim yang boleh melihat dan meninjau.
 const STATUSES = ["BARU", "SELESAI", "DIABAIKAN"] as const;
 type Status = (typeof STATUSES)[number];
 const isStatus = (v: unknown): v is Status => typeof v === "string" && (STATUSES as readonly string[]).includes(v);
