@@ -65,6 +65,10 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       </div>
     </div>
     <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
+      <button type="button" id="kota-missions-open" aria-label="Misi harian" aria-expanded="false" aria-controls="kota-missions" class="relative inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur hover:bg-primary-dark px-3 py-2 text-sm font-bold">
+        <i class="bi bi-bullseye text-highlight"></i><span class="hidden sm:inline">Misi</span>
+        <span id="kota-missions-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-success text-[10px] font-black leading-5 text-center"></span>
+      </button>
       <button type="button" id="kota-chat-open" aria-label="Obrolan" aria-expanded="false" aria-controls="kota-chat" class="relative inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur hover:bg-primary-dark px-3 py-2 text-sm font-bold">
         <i class="bi bi-chat-dots-fill text-highlight"></i><span class="hidden sm:inline">Obrolan</span>
         <span id="kota-chat-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-accent text-[10px] font-black leading-5 text-center"></span>
@@ -99,6 +103,21 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     <p id="kota-chat-note" role="status" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-highlight"></p>
     <p id="kota-chat-hidden" class="hidden px-3 pb-1.5 text-[11px] text-white/60"><i class="bi bi-eye-slash"></i> <span id="kota-chat-hidden-text"></span> · <button type="button" id="kota-chat-unhide" class="font-bold text-highlight hover:underline">Tampilkan lagi</button></p>
     <p class="px-3 pb-2.5 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>
+  </section>
+
+  <!-- Misi harian: tiga tugas yang sama untuk semua pemain, berganti setiap hari. Kemajuan dicatat server. -->
+  <section id="kota-missions" class="hidden fixed z-10 left-3 right-3 top-36 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl" aria-labelledby="kota-missions-title">
+    <div class="flex items-center gap-2 px-3 pt-2.5 pb-2 border-b border-white/10">
+      <i class="bi bi-bullseye text-highlight"></i>
+      <h2 id="kota-missions-title" class="flex-1 font-heading font-extrabold text-sm">Misi Hari Ini</h2>
+      <button type="button" id="kota-missions-close" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup misi"><i class="bi bi-x-lg text-xs"></i></button>
+    </div>
+    <p id="kota-missions-loading" class="px-3 py-3 text-xs text-white/60">Memuat misi…</p>
+    <ol id="kota-missions-list" class="hidden max-h-[50vh] overflow-y-auto px-3 py-2 space-y-2" aria-live="polite"></ol>
+    <p id="kota-missions-summary" class="hidden px-3 pb-1 text-[11px] font-bold text-highlight"></p>
+    ${loggedIn ? "" : `
+    <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-2 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun agar misi tercatat dan mendapat XP</a>`}
+    <p class="px-3 pb-2.5 text-[10px] text-white/50">Setiap misi +<span id="kota-missions-xp">30</span> XP. Selesaikan ketiganya untuk bonus +<span id="kota-missions-bonus">60</span> XP. Misi berganti setiap hari.</p>
   </section>
 
   <!-- Pesan singkat saat masuk wilayah baru -->
@@ -232,7 +251,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=17"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=18"></script>
 </body>
 </html>`;
 }

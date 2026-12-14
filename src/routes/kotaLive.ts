@@ -7,11 +7,12 @@ import { sameOrigin } from "../utils/sameOrigin";
 import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
 import { canReport, saveChatReport } from "../utils/chatReport";
 import { getMute, onMuteChange } from "../utils/chatMute";
+import { WORLD, placeName } from "../../public/js/kota-tempat.js";
+import { getMissions, guestMissionState, recordTalk, recordVisit, todayMissions, type MissionUpdate } from "../services/dailyMissionService";
 
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
 
-const WORLD = 95;            // sama dengan batas dunia di public/js/kota-logos.js
 const SNAPSHOT_MS = 150;     // kirim posisi semua pemain ~7 kali per detik
 const MIN_MESSAGE_MS = 60;   // pesan posisi lebih rapat dari ini diabaikan
 const MAX_CONNECTIONS = 300; // batas sambungan sekaligus supaya server tidak kewalahan
@@ -25,6 +26,10 @@ type Visitor = {
   lastMessageAt: number;
   moved: boolean;
   chatTimes: number[];
+  lastTalkAt: number;
+  // Misi kunjungan hari ini: nama tempat tujuan, atau null bila sudah selesai / belum diketahui
+  visit: { day: string; place: string | null };
+  visitChecking: boolean;
 };
 
 const visitors = new Map<string, Visitor>();
@@ -73,6 +78,42 @@ onMuteChange((userId, muted) => {
   visitors.forEach((v) => { if (v.userId === userId) v.socket.send(out); });
 });
 
+// Kirim keadaan misi ke pemain (beserta misi yang baru selesai, untuk pemberitahuan)
+function sendMissions(socket: Socket, update: MissionUpdate) {
+  socket.send(JSON.stringify({ t: "missions", ...update.state, finished: update.finished }));
+}
+
+// Simpan tujuan misi kunjungan pada data pengunjung (null bila sudah selesai)
+function rememberVisit(visitor: Visitor, update: MissionUpdate) {
+  const visitMission = update.state.missions.find((m) => m.key === "KUNJUNGI");
+  visitor.visit = { day: update.state.day, place: visitMission && !visitMission.done ? visitMission.place ?? null : null };
+}
+
+// Cek misi kunjungan dari posisi yang diterima server
+async function checkVisit(visitor: Visitor) {
+  if (visitor.userId === null || visitor.visitChecking) return;
+  const { day } = await todayMissions();
+  if (visitor.visit.day !== day) {
+    // Hari berganti selagi pemain di kota: muat misi hari baru
+    visitor.visit = { day, place: null }; // bila gagal dimuat, tidak dicoba ulang terus-menerus
+    visitor.visitChecking = true;
+    try {
+      const update = await getMissions(visitor.userId);
+      rememberVisit(visitor, update);
+      sendMissions(visitor.socket, update);
+    } finally { visitor.visitChecking = false; }
+    return;
+  }
+  const target = visitor.visit.place;
+  if (!target || placeName(visitor.x, visitor.z).name !== target) return;
+  visitor.visitChecking = true;
+  try {
+    const update = await recordVisit(visitor.userId, target);
+    visitor.visit = { day, place: null };
+    if (update) sendMissions(visitor.socket, update);
+  } finally { visitor.visitChecking = false; }
+}
+
 function markAllMoved() {
   visitors.forEach((v) => { v.moved = true; });
 }
@@ -111,11 +152,24 @@ export const kotaLiveRoutes = new Elysia()
           }
         });
       }
-      visitors.set(ws.id, { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [] });
+      const visitor: Visitor = { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [], lastTalkAt: 0, visit: { day: "", place: null }, visitChecking: true };
+      visitors.set(ws.id, visitor);
       const muted = userId !== null ? await getMute(userId).catch(() => null) : null;
       ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null, muted }));
       const fresh = recentChat.filter((c) => Date.now() - c.at < CHAT_KEEP_MS);
       if (fresh.length) ws.send(JSON.stringify({ t: "chat-hist", items: fresh.map(publicChat) }));
+      // Misi harian: tamu hanya melihat daftarnya, pemain login mendapat kemajuannya
+      try {
+        if (userId !== null) {
+          const update = await getMissions(userId);
+          rememberVisit(visitor, update);
+          sendMissions(visitor.socket, update);
+        } else {
+          sendMissions(visitor.socket, { state: await guestMissionState(), finished: [] });
+        }
+      } catch (err) {
+        console.error("Misi harian gagal dimuat:", err);
+      } finally { visitor.visitChecking = false; }
       markAllMoved();
       if (!snapshotTimer) snapshotTimer = setInterval(broadcastSnapshot, SNAPSHOT_MS);
     },
@@ -160,10 +214,19 @@ export const kotaLiveRoutes = new Elysia()
           return reply(false, "Laporan gagal dikirim. Coba lagi.");
         }
       }
+      if (message?.t === "talk") {
+        // Selesai bercakap dengan warga (misi harian). Dibatasi supaya tidak bisa dikirim beruntun.
+        if (now - visitor.lastTalkAt < 1500) return;
+        visitor.lastTalkAt = now;
+        const update = await recordTalk(visitor.userId, message.npc).catch((err) => { console.error("Misi bicara gagal:", err); return null; });
+        if (update) sendMissions(visitor.socket, update);
+        return;
+      }
       if (now - visitor.lastMessageAt < MIN_MESSAGE_MS) return;
       visitor.lastMessageAt = now;
       if (message?.t !== "pos") return;
       Object.assign(visitor, cleanPosition(message), { moved: true });
+      checkVisit(visitor).catch((err) => console.error("Misi kunjungan gagal:", err));
     },
     close(ws) {
       if (visitors.delete(ws.id)) markAllMoved();

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
+import { WORLD, WALL_R, TEMPLE, REGIONS, placeName } from './kota-tempat.js?v=1'; // kawasan & nama tempat (dipakai juga server)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -34,16 +35,7 @@ const KIND = {
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
-// Empat kawasan di dalam tembok Yerusalem, di sekitar pasar kota
-const REGIONS = [
-  { name: 'Kolam Betesda', x: -34, z: -30, verse: 'Tempat Yesus menyembuhkan orang lumpuh (Yohanes 5)' },
-  { name: 'Pasar Domba', x: 34, z: -30, verse: 'Domba untuk persembahan di Bait Allah' },
-  { name: 'Kota Daud', x: 34, z: 32, verse: 'Kota tua Raja Daud dan Kolam Siloam (Yohanes 9)' },
-  { name: 'Kota Atas', x: -34, z: 32, verse: 'Tempat tinggal para imam dan pemuka kota' }
-];
 const SLOTS = [[-9, -8], [9, -8], [-11, 6], [11, 6], [0, -13], [0, 12]]; // posisi rumah relatif ke pusat kawasan
-const WORLD = 95; // batas dunia: lingkaran berjari-jari 95 (sama dengan src/routes/kotaLive.ts)
-const WALL_R = 64; // jari-jari tembok kota
 // Gerbang kota (sudut = atan2(z, x)); nama dari kitab Nehemia
 const GATES = [
   { a: 0, name: 'Gerbang Timur', sub: 'Menuju Bukit Zaitun' },
@@ -512,7 +504,6 @@ pool(34, 32, 6, 6, true);
 })();
 
 // ---------- Bait Allah di atas pelataran ----------
-const TEMPLE = { x: 0, z: -45, w: 38, d: 26 };
 (function temple() {
   const stone = surf('batu-bait'), gold = mat(0xC9A227, { emissive: 0x3A2A00 });
   scene.add(solid(boxGeo(TEMPLE.w, 0.3, TEMPLE.d, 3), stone, TEMPLE.x, 0.15, TEMPLE.z));
@@ -1106,7 +1097,7 @@ function startTalk(n) {
   const at = n.person.group.position;
   if (Math.hypot(at.x - state.x, at.z - state.z) > 3.5) return; // warga sudah berjalan menjauh
   if (talk.npc) talk.npc.talking = false;
-  talk.open = true; talk.npc = n; talk.page = 0; talk.door = suggestDoor(n);
+  talk.open = true; talk.npc = n; talk.page = 0; talk.door = suggestDoor(n); talk.reported = false;
   n.talking = true;
   const g = n.person.group.position;
   state.heading = Math.atan2(g.x - state.x, g.z - state.z); // pemain menghadap warga
@@ -1132,6 +1123,11 @@ function showTalkLine() {
   talkUi.suggest.classList.toggle('hidden', !last || !talk.door);
   talkUi.next.classList.toggle('hidden', last && !!talk.door);
   talkUi.next.querySelector('span').textContent = last ? 'Selesai' : 'Lanjut';
+  // Sampai kalimat terakhir = selesai bercakap: dicatat untuk misi harian (server memeriksa nama warga)
+  if (last && !talk.reported) {
+    talk.reported = true;
+    if (live.ws && live.ws.readyState === 1 && live.shown) live.ws.send(JSON.stringify({ t: 'talk', npc: talk.npc.talk.name }));
+  }
 }
 function nextTalk() {
   if (!talk.open) return;
@@ -1203,11 +1199,11 @@ ui.quality.addEventListener('click', () => { lightMode = !lightMode; localStorag
 
 // ---------- Simulasi ----------
 let toastTimer = 0;
-function toast(text) {
+function toast(text, ms = 2600) {
   ui.toast.textContent = text;
   ui.toast.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 2600);
+  toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), ms);
 }
 
 const ray = new THREE.Raycaster();
@@ -1334,17 +1330,6 @@ function update(dt, t) {
   clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 130) c.position.x = -130; });
 }
 // Nama tempat untuk papan di atas layar dan pesan selamat datang
-function placeName(x, z) {
-  const r = Math.hypot(x, z);
-  if (r < 15) return { name: 'Pasar Kota', verse: 'Pusat keramaian Yerusalem' };
-  if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 2 && z < TEMPLE.z + TEMPLE.d / 2 + 2 && z > TEMPLE.z - TEMPLE.d / 2 - 2) return { name: 'Bait Allah', verse: 'Rumah-Ku akan disebut rumah doa (Matius 21:13)' };
-  if (r > WALL_R + 1.5) {
-    if (x > 0 && Math.abs(Math.atan2(z, x)) < 0.9) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
-    return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
-  }
-  const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 21);
-  return reg ? { name: reg.name, verse: reg.verse } : { name: 'Jalan Kota', verse: '' };
-}
 
 // Uji otomatis membaca keadaan lewat objek ini (posisi, wilayah, pintu terdekat); tidak berisi data rahasia
 // ---------- Kota bersama: pemain lain (Tahap C) ----------
@@ -1376,6 +1361,7 @@ function connectLive() {
     else if (m.t === 'report-result') chatNote(String(m.text || ''));
     else if (m.t === 'chat-muted') setChatMuted(m.muted || null);
     else if (m.t === 'chat-slow') chatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
+    else if (m.t === 'missions') onMissions(m);
   };
   ws.onclose = () => {
     live.ws = null;
@@ -1453,6 +1439,7 @@ function setBadge() {
   chatUi.badge.classList.toggle('hidden', chat.unread === 0);
 }
 function openChat(focus) {
+  closeMissions();
   chat.open = true; chat.unread = 0; setBadge();
   chatUi.panel.classList.remove('hidden');
   chatUi.openBtn.setAttribute('aria-expanded', 'true');
@@ -1643,9 +1630,84 @@ if (chatUi.form) {
   });
 }
 
+// ---------- Misi harian ----------
+// Daftar dan kemajuan misi dikirim server (pesan 'missions'); di sini hanya ditampilkan, selalu sebagai teks.
+const missionUi = {
+  panel: $('kota-missions'), openBtn: $('kota-missions-open'), badge: $('kota-missions-badge'),
+  list: $('kota-missions-list'), loading: $('kota-missions-loading'), summary: $('kota-missions-summary'),
+  xp: $('kota-missions-xp'), bonus: $('kota-missions-bonus')
+};
+const missions = { open: false, state: null };
+function openMissions() {
+  closeChat();
+  missions.open = true;
+  missionUi.panel.classList.remove('hidden');
+  missionUi.openBtn.setAttribute('aria-expanded', 'true');
+}
+function closeMissions() {
+  if (!missionUi.panel) return;
+  missions.open = false;
+  missionUi.panel.classList.add('hidden');
+  missionUi.openBtn.setAttribute('aria-expanded', 'false');
+}
+function renderMissions() {
+  const st = missions.state;
+  if (!st) return;
+  missionUi.loading.classList.add('hidden');
+  missionUi.list.classList.remove('hidden');
+  missionUi.list.textContent = '';
+  (st.missions || []).forEach((m, i) => {
+    const li = document.createElement('li');
+    li.className = 'flex gap-2.5 rounded-xl px-2.5 py-2 ' + (m.done ? 'bg-success/20' : 'bg-white/5');
+    const mark = document.createElement('span');
+    mark.className = 'shrink-0 mt-0.5 w-6 h-6 rounded-full grid place-items-center text-xs font-black ' + (m.done ? 'bg-success text-white' : 'bg-white/15');
+    if (m.done) { const ic = document.createElement('i'); ic.className = 'bi bi-check-lg'; mark.appendChild(ic); } else mark.textContent = String(i + 1);
+    const body = document.createElement('div');
+    body.className = 'flex-1 min-w-0';
+    const head = document.createElement('div');
+    head.className = 'flex items-baseline justify-between gap-2';
+    const title = document.createElement('span');
+    title.className = 'font-bold text-sm' + (m.done ? ' line-through decoration-white/40' : '');
+    title.textContent = m.title;
+    const count = document.createElement('span');
+    count.className = 'shrink-0 text-[11px] font-black ' + (m.done ? 'text-success' : 'text-highlight');
+    count.textContent = m.done ? 'Selesai' : (live.shown ? m.progress + '/' + m.target : '');
+    head.append(title, count);
+    const hint = document.createElement('p');
+    hint.className = 'text-[11px] text-white/70 leading-snug mt-0.5';
+    hint.textContent = m.hint;
+    body.append(head, hint);
+    li.append(mark, body);
+    missionUi.list.appendChild(li);
+  });
+  const done = (st.missions || []).filter((m) => m.done).length;
+  const total = (st.missions || []).length;
+  missionUi.xp.textContent = String(st.missionXp || 30);
+  missionUi.bonus.textContent = String(st.bonusXp || 60);
+  missionUi.summary.classList.toggle('hidden', !live.shown);
+  missionUi.summary.textContent = st.bonus
+    ? 'Semua misi selesai! Kamu mendapat ' + st.xpToday + ' XP hari ini. Sampai besok!'
+    : done + ' dari ' + total + ' misi selesai · ' + (st.xpToday || 0) + ' XP hari ini';
+  missionUi.badge.textContent = st.bonus ? '✓' : done + '/' + total;
+  missionUi.badge.classList.toggle('hidden', !live.shown);
+}
+function onMissions(m) {
+  missions.state = m;
+  renderMissions();
+  const finished = Array.isArray(m.finished) ? m.finished : [];
+  if (finished.length) {
+    const bonus = finished.length > 1 && m.bonus;
+    const names = bonus ? finished.slice(0, -1) : finished;
+    toast('Misi selesai: ' + names.join(', ') + ' · +' + (m.missionXp || 30) * names.length + ' XP' + (bonus ? ' · Bonus semua misi +' + (m.bonusXp || 60) + ' XP!' : ''), 5000);
+  }
+}
+missionUi.openBtn.addEventListener('click', () => (missions.open ? closeMissions() : openMissions()));
+$('kota-missions-close').addEventListener('click', closeMissions);
+missionUi.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMissions(); });
+
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, missions: () => missions.state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();

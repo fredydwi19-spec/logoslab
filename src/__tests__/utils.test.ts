@@ -9,6 +9,8 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
+import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES } from "../utils/dailyMissions";
+import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
@@ -414,5 +416,43 @@ describe("larangan mengobrol", () => {
   it("kalimat waktu larangan", () => {
     expect(muteText({ until: null })).toBe("tanpa batas waktu");
     expect(muteText({ until: Date.UTC(2026, 11, 15, 10, 30) })).toStartWith("sampai 15 Des 2026 pukul ");
+  });
+});
+
+describe("misi harian Kota Logos", () => {
+  it("misi sama untuk hari yang sama dan berisi tiga jenis", () => {
+    const a = missionsForDay("2026-12-14");
+    expect(a).toEqual(missionsForDay("2026-12-14"));
+    expect(a.map((m) => m.key)).toEqual(["BICARA", "KUNJUNGI", "KEGIATAN"]);
+    expect([2, 3]).toContain(a[0]!.target);
+  });
+  it("misi berganti antarhari dan tempat tujuan selalu dikenal", () => {
+    const days = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10));
+    const places = new Set(days.map((d) => missionsForDay(d)[1]!.place));
+    expect(places.size).toBeGreaterThan(2);
+    places.forEach((p) => expect(VISIT_PLACES.map((v) => v.name)).toContain(p!));
+  });
+  it("tanpa materi terbit, misi baca diganti main level", () => {
+    for (let i = 1; i <= 31; i++) {
+      const day = `2026-12-${String(i).padStart(2, "0")}`;
+      expect(missionsForDay(day, false)[2]!.activity).not.toBe("MATERI");
+    }
+  });
+  it("tanggal misi memakai zona aplikasi (WITA)", () => {
+    expect(missionDay(new Date(Date.UTC(2026, 11, 14, 15, 59)))).toBe("2026-12-14");
+    expect(missionDay(new Date(Date.UTC(2026, 11, 14, 16, 0)))).toBe("2026-12-15");
+  });
+  it("bicara: hanya warga sah, masing-masing sekali", () => {
+    const name = [...TALKABLE_NAMES][0]!;
+    expect(addTalk([], name)).toEqual([name]);
+    expect(addTalk([name], name)).toBeNull();
+    expect(addTalk([], "Orang Palsu")).toBeNull();
+    expect(addTalk([], 123)).toBeNull();
+  });
+  it("semua tempat misi bisa dicapai lewat placeName", () => {
+    REGIONS.forEach((r) => expect(placeName(r.x, r.z).name).toBe(r.name));
+    expect(placeName(0, -45).name).toBe("Bait Allah");
+    expect(placeName(80, 0).name).toBe("Bukit Zaitun");
+    expect(placeName(0, 80).name).toBe("Padang Gembala");
   });
 });

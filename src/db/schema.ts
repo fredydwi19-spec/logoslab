@@ -379,3 +379,21 @@ export const chatMutes = mysqlTable("chat_mutes", {
 }, (table) => ({
   userIdx: index("chat_mutes_user_idx").on(table.userId),
 }));
+
+// Misi harian Kota Logos: satu baris = satu misi seorang pemain pada satu hari (WITA, "YYYY-MM-DD").
+// mission_key: BICARA / KUNJUNGI / KEGIATAN, atau BONUS bila ketiganya selesai. seen = nama warga yang sudah diajak bicara (JSON).
+// Kunci unik (user, hari, misi) menjamin XP misi hanya diberikan sekali.
+export const dailyMissions = mysqlTable("daily_missions", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  day: varchar("day", { length: 10 }).notNull(),
+  missionKey: varchar("mission_key", { length: 20 }).notNull(),
+  progress: int("progress").default(0).notNull(),
+  target: int("target").default(1).notNull(),
+  seen: text("seen"),
+  xp: int("xp").default(0).notNull(),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("daily_missions_user_day_key").on(table.userId, table.day, table.missionKey),
+}));

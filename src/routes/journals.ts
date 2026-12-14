@@ -7,7 +7,7 @@ import { recordActivity } from "../services/streakService";
 
 // Aturan XP Jurnal Refleksi
 const JOURNAL_XP = 20;
-const JOURNAL_XP_MIN_LENGTH = 50;
+export const JOURNAL_XP_MIN_LENGTH = 50;
 const JOURNAL_MAX_LENGTH = 5000;
 
 export const journalsRoutes = new Elysia({ prefix: "/api/journals" })
