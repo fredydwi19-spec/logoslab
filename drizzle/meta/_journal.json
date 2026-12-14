@@ -50,6 +50,13 @@
       "when": 1797215696589,
       "tag": "0006_larangan_obrolan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1797216262602,
+      "tag": "0007_koreksi_zona_waktu",
+      "breakpoints": true
     }
   ]
 }

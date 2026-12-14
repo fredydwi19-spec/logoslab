@@ -179,7 +179,7 @@ export async function getDashboardKpiSummary() {
       );
 
     heatmapData.push({
-      date: dayStart.toISOString().split("T")[0]!,
+      date: dayStart.toLocaleDateString("en-CA"), // YYYY-MM-DD menurut zona aplikasi (toISOString memakai UTC = sehari lebih awal)
       count: Number(dayResult[0]?.count ?? 0),
     });
   }

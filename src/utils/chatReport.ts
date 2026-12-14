@@ -22,7 +22,6 @@ export async function saveChatReport(report: {
     message: report.message.slice(0, 200),
     context: JSON.stringify(report.context.slice(-5)),
     reason: report.reason,
-    createdAt: new Date(), // diisi dari server (bukan now() database) supaya zona waktunya sama dengan reviewedAt
   });
   const ketua = await db.select({ id: users.id }).from(users).where(eq(users.role, "KETUA_TIM"));
   if (ketua.length) {

@@ -1,3 +1,4 @@
+import "./utils/timezone"; // zona waktu aplikasi (WITA) harus diatur paling awal
 import { Elysia, t } from "elysia";
 import { staticPlugin } from "@elysiajs/static";
 import { jwt } from "@elysiajs/jwt";

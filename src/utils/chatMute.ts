@@ -42,7 +42,7 @@ export async function muteUser(opts: { userId: number; by: number; days: number;
   await db.update(chatMutes).set({ liftedAt: now, liftedBy: opts.by })
     .where(and(eq(chatMutes.userId, opts.userId), isNull(chatMutes.liftedAt)));
   const until = muteUntil(opts.days, now.getTime());
-  await db.insert(chatMutes).values({ userId: opts.userId, mutedBy: opts.by, reportId: opts.reportId ?? null, until: until ? new Date(until) : null, createdAt: now });
+  await db.insert(chatMutes).values({ userId: opts.userId, mutedBy: opts.by, reportId: opts.reportId ?? null, until: until ? new Date(until) : null });
   if (opts.reportId) {
     await db.update(chatReports).set({ status: "SELESAI", reviewedBy: opts.by, reviewedAt: now }).where(eq(chatReports.id, opts.reportId));
   }

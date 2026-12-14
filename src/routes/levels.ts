@@ -183,7 +183,7 @@ async function loadOpenAttempt(attemptId: string, projectId: number, level: numb
 // yang sudah selesai tidak dipakai lagi setelah 24 jam, jadi dihapus. Sesi pemain login yang selesai tetap disimpan.
 const STALE_ATTEMPT_HOURS = 24;
 
-// Waktu sesi dihitung dengan NOW() milik MySQL agar sama dengan created_at (Drizzle mengirim Date sebagai UTC)
+// Batas waktu dihitung dengan NOW() milik MySQL (sambungan database memakai UTC, sama dengan created_at)
 export async function cleanupStaleAttempts(): Promise<number> {
   const [result] = await db.delete(levelAttempts).where(and(
     lt(levelAttempts.createdAt, sql`NOW() - INTERVAL ${STALE_ATTEMPT_HOURS} HOUR`),
