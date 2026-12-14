@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
-import { WORLD, WALL_R, TEMPLE, REGIONS, placeName } from './kota-tempat.js?v=1'; // kawasan & nama tempat (dipakai juga server)
+// Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=2';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -36,13 +38,6 @@ const KIND = {
 };
 
 const SLOTS = [[-9, -8], [9, -8], [-11, 6], [11, 6], [0, -13], [0, 12]]; // posisi rumah relatif ke pusat kawasan
-// Gerbang kota (sudut = atan2(z, x)); nama dari kitab Nehemia
-const GATES = [
-  { a: 0, name: 'Gerbang Timur', sub: 'Menuju Bukit Zaitun' },
-  { a: Math.PI / 2, name: 'Gerbang Air', sub: 'Nehemia 3:26' },
-  { a: Math.PI, name: 'Gerbang Lembah', sub: 'Nehemia 2:13' }
-];
-const GATE_HALF = 3.4 / WALL_R; // setengah lebar celah gerbang (radian)
 
 // ---------- Elemen tampilan ----------
 const ui = {
@@ -71,8 +66,8 @@ renderer.domElement.style.touchAction = 'none';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xEADFC6);
-scene.fog = new THREE.Fog(0xEADFC6, 90, 300);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
+scene.fog = new THREE.Fog(0xEADFC6, 120, 430);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1100);
 
 const hemi = new THREE.HemisphereLight(0xFFF6E8, 0xB59D74, 1.15);
 scene.add(hemi);
@@ -202,7 +197,21 @@ function solid(geo, material, x = 0, y = 0, z = 0) {
 // Kotak berputar (rumah, Bait Allah): { x, z, hw, hd, c, s }
 const boxes = [];
 function addBox(x, z, hw, hd, rot = 0) { boxes.push({ x, z, hw, hd, c: Math.cos(rot), s: Math.sin(rot) }); }
-const inGate = (a) => GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < GATE_HALF);
+// Garis penghalang (tembok kota, tepi pelataran, sisi tangga): { x1, z1, x2, z2, r }
+const lines = [];
+function addLine(x1, z1, x2, z2, r = 1.2) { lines.push({ x1, z1, x2, z2, r }); }
+// Garis a-b dikurangi celah-celah (gerbang, mulut tangga): celah = [{ x, z, half }] yang terletak di garis itu
+function splitLine(a, b, gaps) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+  const cuts = gaps.map((g) => ({ t: (g.x - a[0]) * ux + (g.z - a[1]) * uz, off: Math.abs((g.x - a[0]) * uz - (g.z - a[1]) * ux), half: g.half }))
+    .filter((c) => c.off < 1 && c.t > -c.half && c.t < len + c.half).sort((p, q) => p.t - q.t);
+  const parts = [];
+  let from = 0;
+  cuts.forEach((c) => { if (c.t - c.half > from) parts.push([from, c.t - c.half]); from = Math.max(from, c.t + c.half); });
+  if (from < len) parts.push([from, len]);
+  return parts.map(([t1, t2]) => [[a[0] + ux * t1, a[1] + uz * t1], [a[0] + ux * t2, a[1] + uz * t2]]);
+}
+const GATE_GAPS = GATES.map((g) => ({ x: g.x, z: g.z, half: GATE_HALF }));
 
 // ---------- Model 3D (CC0) ----------
 const loadingText = $('kota-loading-text');
@@ -231,7 +240,7 @@ function fitModel(name, height) {
   const f = g.userData.fit;
   return { g, scale: height / f.size.y, center: f.center, minY: f.box.min.y };
 }
-function prop(name, height, x, z, rot = 0, y = 0) {
+function prop(name, height, x, z, rot = 0, y = heightAt(x, z)) {
   const info = fitModel(name, height);
   if (!info) return null;
   let skinned = false;
@@ -257,7 +266,7 @@ function scatter(name, height, list, tune) {
     const inst = new THREE.InstancedMesh(part.geometry, material, list.length);
     list.forEach((p, i) => {
       q.setFromAxisAngle(up, p.r || 0);
-      m.compose(new THREE.Vector3(p.x, p.y || 0, p.z), q, new THREE.Vector3().setScalar(info.scale * (p.s || 1)));
+      m.compose(new THREE.Vector3(p.x, p.y ?? heightAt(p.x, p.z), p.z), q, new THREE.Vector3().setScalar(info.scale * (p.s || 1)));
       inst.setMatrixAt(i, m.multiply(shift).multiply(part.matrixWorld));
     });
     inst.castShadow = true; inst.receiveShadow = true;
@@ -267,8 +276,8 @@ function scatter(name, height, list, tune) {
   return true;
 }
 
-// ---------- Langit, tanah, perbukitan ----------
-const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+// ---------- Langit, tanah, bukit dan lembah ----------
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: new THREE.Color(0x6FA4D6) }, bottom: { value: new THREE.Color(0xF1E5CC) } },
   vertexShader: 'varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -277,53 +286,86 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.Shad
 sky.renderOrder = -1;
 scene.add(sky);
 
-const ground = new THREE.Mesh(worldUV(new THREE.CircleGeometry(130, 72), 5), surf('tanah', [1.12, 1.07, 1.0]));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-scene.add(ground);
-// Perbukitan di luar kota; paling tinggi di timur (Bukit Zaitun)
-function hillHeight(r, a) {
-  const k = Math.min(1, Math.max(0, (r - 100) / 70));
-  const east = Math.max(0, Math.cos(a));
-  return k * k * (10 + 6 * Math.sin(a * 3 + 1) + 4 * Math.sin(a * 7) + 22 * east * east);
-}
-(function hills() {
-  const rings = 22, segs = 120, pos = [], idx = [];
-  for (let i = 0; i <= rings; i++) {
-    const r = 128 + i * 12;
-    for (let j = 0; j <= segs; j++) {
-      const a = (j / segs) * Math.PI * 2;
-      pos.push(Math.cos(a) * r, hillHeight(r - 28, a), Math.sin(a) * r);
+// Permukaan tanah mengikuti groundHeight (kota-tempat.js). Di bawah pelataran Bait Allah tanah diturunkan
+// supaya tidak menembus lantai pelataran. Di luar tembok tanah sedikit kehijauan (ladang dan kebun zaitun).
+(function terrain() {
+  const size = 1000, seg = lightMode ? 125 : 200;
+  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(20, 0, 0);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    let h = groundHeight(x, z);
+    if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 0.5 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 0.5) h = Math.min(h, TEMPLE.h - 1);
+    pos.setY(i, h);
+    uv.setXY(i, x / 5, z / 5);
+    const green = insideWall(x, z) ? 0 : Math.min(1, Math.max(0, (h + 4) / 30)) * 0.5 + 0.25;
+    colors[i * 3] = 1 - green * 0.2; colors[i * 3 + 1] = 1 - green * 0.04; colors[i * 3 + 2] = 1 - green * 0.35;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, surf('tanah', [1.12, 1.07, 1.0]).clone());
+  m.material.vertexColors = true;
+  m.receiveShadow = true;
+  scene.add(m);
+})();
+
+// ---------- Jalan batu ----------
+// Jalan berupa pita yang mengikuti naik-turun tanah. Jalur yang sama dipakai warga yang berjalan.
+const P0 = [PLAZA.x, PLAZA.z];
+const [ST_W, ST_S, ST_N, ST_E] = STAIRS; // tangga barat, selatan, utara, timur ke pelataran Bait Allah
+const PATHS = {
+  atas: [P0, [-30, 12], [-42, 22], [-62, 22]],
+  domba: [P0, [-10, -30], [-12, -100], [-32, -100]],
+  betesda: [[-12, -100], [0, -112], [8, -116], [28, -116]],
+  baitBarat: [P0, [0, -24], [ST_W.x2, ST_W.z2], [ST_W.x1, ST_W.z1], [38, -30]],
+  daud: [P0, [18, 20], [32, 40], [30, 62], [50, 62]],
+  baitSelatan: [[32, 40], [ST_S.x2, ST_S.z2], [ST_S.x1, ST_S.z1], [55, 2]],
+  siloam: [[30, 62], [36, 90], [SILOAM.x, SILOAM.z - 6]],
+  baitUtara: [[28, -116], [48, -116], [ST_N.x2, ST_N.z2], [ST_N.x1, ST_N.z1]],
+  gerbangDomba: [[48, -116], [41, -138], [45, -168]],
+  timur: [[38, -30], [80, -30], [ST_E.x1, ST_E.z1], [ST_E.x2, ST_E.z2], [GETHSEMANE.x, GETHSEMANE.z], [150, -36], [176, -36]],
+  air: [[50, 62], [70, 62], [79, 65], [96, 68], [108, 40], [114, -26], [ST_E.x2, ST_E.z2]],
+  lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]]
+};
+const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
+const roadParts = [];
+const onStair = (x, z) => STAIRS.some((s) => {
+  const dx = s.x2 - s.x1, dz = s.z2 - s.z1, len2 = dx * dx + dz * dz, t = ((x - s.x1) * dx + (z - s.z1) * dz) / len2;
+  return t > -0.02 && t < 1.02 && Math.abs((x - s.x1) * dz - (z - s.z1) * dx) / Math.sqrt(len2) < s.w / 2 + 0.5;
+});
+function road(pts, width = 4) {
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, z1] = pts[i - 1], [x2, z2] = pts[i];
+    ROADS.push({ x1, z1, x2, z2, w: width });
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.ceil(len / 2));
+    const px = -(z2 - z1) / len * width / 2, pz = (x2 - x1) / len * width / 2;
+    const v = [], idx = [], uvs = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+      [[x - px, z - pz], [x + px, z + pz]].forEach(([vx, vz]) => { v.push(vx, heightAt(vx, vz) + 0.08, vz); uvs.push(vx / 3, vz / 3); });
+      if (k) { const b = (k - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     }
+    if (onStair((x1 + x2) / 2, (z1 + z2) / 2)) continue; // tangga punya anak tangga sendiri
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    roadParts.push(g);
   }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
-    const p = i * (segs + 1) + j;
-    idx.push(p, p + 1, p + segs + 1, p + 1, p + segs + 2, p + segs + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, geo.attributes.position.getX(i) / 8, geo.attributes.position.getZ(i) / 8);
-  const m = new THREE.Mesh(geo, surf('tanah', 0xE4D3B0));
+}
+Object.values(PATHS).forEach((pts) => road(pts));
+(function () {
+  const m = new THREE.Mesh(mergeGeometries(roadParts), surf('jalan'));
   m.receiveShadow = true; scene.add(m);
 })();
 
-// ---------- Jalan batu dan pasar kota ----------
-const ROADS = [];
-function road(x1, z1, x2, z2, width = 4) {
-  const len = Math.hypot(x2 - x1, z2 - z1);
-  const g = worldUV(new THREE.BoxGeometry(width, 0.06, len), 3);
-  const m = new THREE.Mesh(g, surf('jalan'));
-  m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
-  m.receiveShadow = true; scene.add(m);
-  ROADS.push({ x1, z1, x2, z2, w: width });
-}
-REGIONS.forEach((r) => road(0, 0, r.x, r.z));
-GATES.forEach((g) => road(0, 0, Math.cos(g.a) * (WALL_R + 14), Math.sin(g.a) * (WALL_R + 14), 4.5));
-road(0, 0, 0, -31, 5);
-const plaza = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(13, 13, 0.1, 48), 3), surf('jalan', 0xF2E6D0));
-plaza.position.y = 0.05; plaza.receiveShadow = true; scene.add(plaza);
+// ---------- Pasar kota ----------
+const PY = groundHeight(PLAZA.x, PLAZA.z);
+const plaza = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(PLAZA.r, PLAZA.r, 1, 48), 3), surf('jalan', 0xF2E6D0));
+plaza.position.set(PLAZA.x, PY - 0.4, PLAZA.z); plaza.receiveShadow = true; scene.add(plaza);
 // Sumur batu di tengah pasar
 const well = new THREE.Group();
 well.add(solid(worldUV(new THREE.CylinderGeometry(1.8, 2, 1.1, 20), 1.2), surf('tembok'), 0, 0.55, 0));
@@ -331,19 +373,21 @@ well.add(solid(new THREE.CylinderGeometry(1.45, 1.45, 0.05, 20), mat(C.water), 0
 [-1.5, 1.5].forEach((x) => well.add(solid(boxGeo(0.25, 2.3, 0.25, 1), surf('kayu'), x, 1.6, 0)));
 well.add(solid(boxGeo(3.4, 0.22, 0.3, 1), surf('kayu'), 0, 2.7, 0));
 well.add(solid(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), mat(C.trunk), 0.4, 2.05, 0));
+well.position.set(PLAZA.x, PY, PLAZA.z);
 scene.add(well); solids.push(well);
-colliders.push({ x: 0, z: 0, r: 2.4 });
+colliders.push({ x: PLAZA.x, z: PLAZA.z, r: 2.4 });
 const cityName = label(['SELAMAT DATANG DI', 'Yerusalem'], { width: 600 });
-cityName.position.set(0, 5.4, 0);
+cityName.position.set(PLAZA.x, PY + 5.4, PLAZA.z);
 scene.add(cityName);
 // Lapak pedagang, gerobak, tempayan, dan peti di sekeliling pasar
-[[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].forEach(([x, z, r]) => {
+const STALLS = [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].map(([x, z, r]) => [PLAZA.x + x, PLAZA.z + z, r]);
+STALLS.forEach(([x, z, r]) => {
   if (prop('lapak', 3.2, x, z, r)) colliders.push({ x, z, r: 1.8 });
   prop('peti', 0.6, x + Math.cos(r) * 1.6, z - Math.sin(r) * 1.6, r);
   prop('tempayan', 0.8, x - Math.cos(r) * 1.7, z + Math.sin(r) * 1.7, r);
 });
-prop('gerobak', 1.8, -4, 10.5, 1.2); colliders.push({ x: -4, z: 10.5, r: 1.4 });
-[[3, 2.6], [2.4, 3.1], [-2.7, -2.6]].forEach(([x, z]) => prop('kendi', 0.55, x, z, x));
+prop('gerobak', 1.8, PLAZA.x - 4, PLAZA.z + 10.5, 1.2); colliders.push({ x: PLAZA.x - 4, z: PLAZA.z + 10.5, r: 1.4 });
+[[3, 2.6], [2.4, 3.1], [-2.7, -2.6]].forEach(([x, z]) => prop('kendi', 0.55, PLAZA.x + x, PLAZA.z + z, x));
 
 // ---------- Kemajuan pemain ----------
 // place.progress hanya ada jika pemain login: game = level lulus/total, materi = selesai (0/1) + persen baca
@@ -415,18 +459,20 @@ function building(place, x, z, faceX, faceZ, index) {
     g.add(solid(new THREE.SphereGeometry(0.16, 10, 8), mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.9 }), 1.05, 2.2, d / 2 + 0.2));
     if (index % 2 === 0) { const jar = prop('tempayan', 0.7, 0, 0, 0); if (jar) { scene.remove(jar); jar.position.set(-1.9, 0, d / 2 + 0.5); g.add(jar); } }
   }
-  g.position.set(x, 0, z);
+  const y = groundHeight(x, z);
+  g.add(solid(boxGeo(w, 4, d, 2.5), plaster, 0, -2, 0)); // fondasi, menutupi tanah yang sedikit miring
+  g.position.set(x, y, z);
   g.rotation.y = Math.atan2(faceX - x, faceZ - z);
   scene.add(g); solids.push(g);
   addBox(x, z, w / 2 + (soon ? 0 : 0.5), d / 2, g.rotation.y);
   const extra = soon ? '' : progressText(place);
   const head = kind.label.toUpperCase() + (extra ? ' · ' + extra.toUpperCase() : '');
   const sign = label([head, place.title], soon ? { bg: 'rgba(100,116,139,0.85)', sub: '#E2E8F0' } : { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
-  sign.position.set(x, h + 2.4, z);
+  sign.position.set(x, y + h + 2.4, z);
   scene.add(sign);
   if (!soon && isDone(place)) {
     const star = starMesh();
-    star.position.set(x, h + 4.5, z);
+    star.position.set(x, y + h + 4.5, z);
     scene.add(star); stars.push(star);
   }
   if (!soon) {
@@ -436,8 +482,8 @@ function building(place, x, z, faceX, faceZ, index) {
   }
 }
 
-const TOWER = { x: 12, z: -22 };
-// Menara Tangga Yakub di timur laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
+const TOWER = { x: PLAZA.x - 19, z: PLAZA.z - 16 };
+// Menara Tangga Yakub di barat laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
 function tower() {
   const quizzes = data.places.filter((p) => p.kind === 'QUIZ');
   if (!quizzes.length) return;
@@ -449,11 +495,13 @@ function tower() {
     g.add(solid(boxGeo(1.2, 0.2, 0.6, 1), surf('kayu'), Math.cos(a) * (s / 2 + 0.4), 1.2 + i * 1.4, Math.sin(a) * (s / 2 + 0.4)));
   }
   g.add(mesh(new THREE.OctahedronGeometry(0.8), C.highlight, 0, 11.2, 0, { emissive: C.highlight, emissiveIntensity: 0.6 }));
-  g.position.set(TOWER.x, 0, TOWER.z);
+  const ty = groundHeight(TOWER.x, TOWER.z);
+  g.add(solid(boxGeo(4.2, 4, 4.2, 2), surf('tembok'), 0, -2, 0));
+  g.position.set(TOWER.x, ty, TOWER.z);
   scene.add(g); solids.push(g);
   colliders.push({ x: TOWER.x, z: TOWER.z, r: 2.8 });
   const sign = label(['MENARA', 'Tangga Yakub']);
-  sign.position.set(TOWER.x, 13.4, TOWER.z);
+  sign.position.set(TOWER.x, ty + 13.4, TOWER.z);
   scene.add(sign);
   doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Tangga Yakub', quizzes }, region: null });
 }
@@ -471,61 +519,130 @@ REGIONS.forEach((r, ri) => {
     building(place, r.x + ox, r.z + oz, r.x, r.z, houseIndex++);
   }
   const sign = label(['KAWASAN', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
-  sign.position.set(r.x, 5.2, r.z + (ri === 0 || ri === 2 ? 5 : 0)); sign.scale.multiplyScalar(0.75); scene.add(sign);
+  sign.position.set(r.x, groundHeight(r.x, r.z) + 5.2, r.z + 5); sign.scale.multiplyScalar(0.75); scene.add(sign);
 });
 tower();
 
 // ---------- Ciri tiap kawasan ----------
 function pool(x, z, w, d, round) {
-  const rim = round ? worldUV(new THREE.CylinderGeometry(w / 2 + 0.6, w / 2 + 0.7, 0.5, 32), 1.5) : boxGeo(w + 1.2, 0.5, d + 1.2, 1.5);
-  scene.add(solid(rim, surf('tembok'), x, 0.25, z));
+  const y = groundHeight(x, z);
+  const rim = round ? worldUV(new THREE.CylinderGeometry(w / 2 + 0.6, w / 2 + 0.7, 2.5, 32), 1.5) : boxGeo(w + 1.2, 2.5, d + 1.2, 1.5);
+  scene.add(solid(rim, surf('tembok'), x, y - 0.75, z));
   const water = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 32) : new THREE.PlaneGeometry(w, d), mat(C.water, { transparent: true, opacity: 0.88 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(x, 0.52, z); scene.add(water);
+  water.rotation.x = -Math.PI / 2; water.position.set(x, y + 0.52, z); scene.add(water);
   if (round) colliders.push({ x, z, r: w / 2 + 0.6 }); else addBox(x, z, w / 2 + 0.6, d / 2 + 0.6);
+  return y;
 }
 // Kolam Betesda: kolam persegi dengan serambi bertiang
-pool(-34, -30, 6, 4, false);
-for (let i = -1; i <= 1; i++) [[-34 + i * 3, -27.2], [-34 + i * 3, -32.8]].forEach(([cx, cz]) => {
-  scene.add(solid(worldUV(new THREE.CylinderGeometry(0.22, 0.25, 3, 10), 1.5), surf('batu-bait'), cx, 1.5, cz));
-});
-[-27.2, -32.8].forEach((cz) => scene.add(solid(boxGeo(7, 0.4, 0.6, 2), surf('batu-bait'), -34, 3.2, cz)));
-// Kolam Siloam: kolam bundar bertangga
-pool(34, 32, 6, 6, true);
+(function bethesda() {
+  const [bx, bz] = [REGIONS[0].x, REGIONS[0].z];
+  const y = pool(bx, bz, 6, 4, false);
+  for (let i = -1; i <= 1; i++) [[bx + i * 3, bz + 2.8], [bx + i * 3, bz - 2.8]].forEach(([cx, cz]) => {
+    scene.add(solid(worldUV(new THREE.CylinderGeometry(0.22, 0.25, 3, 10), 1.5), surf('batu-bait'), cx, y + 1.5, cz));
+  });
+  [bz + 2.8, bz - 2.8].forEach((cz) => scene.add(solid(boxGeo(7, 0.4, 0.6, 2), surf('batu-bait'), bx, y + 3.2, cz)));
+})();
+// Kolam Siloam: kolam bundar di ujung selatan Kota Daud
+pool(SILOAM.x, SILOAM.z, 7, 7, true);
 // Pasar Domba: kandang kayu berisi domba
+const PEN = { x: REGIONS[1].x, z: REGIONS[1].z };
 (function pen() {
-  const cx = 34, cz = -30, hw = 3.2, hd = 2.4;
-  for (let i = -hw; i <= hw + 0.01; i += 1.6) [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), cx + i, 0.55, pz)));
-  for (let i = -hd; i <= hd + 0.01; i += 1.6) [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), px, 0.55, cz + i)));
-  [0.4, 0.85].forEach((y) => {
-    [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(hw * 2, 0.08, 0.06, 2), surf('kayu'), cx, y, pz)));
-    [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.06, 0.08, hd * 2, 2), surf('kayu'), px, y, cz)));
+  const cx = PEN.x, cz = PEN.z, hw = 3.2, hd = 2.4, y = groundHeight(cx, cz);
+  for (let i = -hw; i <= hw + 0.01; i += 1.6) [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), cx + i, y + 0.55, pz)));
+  for (let i = -hd; i <= hd + 0.01; i += 1.6) [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), px, y + 0.55, cz + i)));
+  [0.4, 0.85].forEach((dy) => {
+    [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(hw * 2, 0.08, 0.06, 2), surf('kayu'), cx, y + dy, pz)));
+    [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.06, 0.08, hd * 2, 2), surf('kayu'), px, y + dy, cz)));
   });
   addBox(cx, cz, hw + 0.1, hd + 0.1);
 })();
 
+// ---------- Papan nama alam (bukit, lembah, taman) ----------
+[
+  [GETHSEMANE.x + 4, GETHSEMANE.z + 8, 'TAMAN', 'Getsemani'],
+  [112, 10, 'LEMBAH', 'Kidron'],
+  [172, -36, 'BUKIT', 'Zaitun'],
+  [12, 70, 'LEMBAH', 'Tiropeon'],
+  [SILOAM.x - 8, SILOAM.z, 'KOLAM', 'Siloam'],
+  [-60, 128, 'LEMBAH', 'Hinom'],
+  [PASTURE.x, PASTURE.z - 8, 'PADANG', 'Gembala']
+].forEach(([x, z, top, name]) => {
+  const sign = label([top, name], { bg: 'rgba(22,163,74,0.88)', sub: '#FFFFFF' });
+  sign.position.set(x, groundHeight(x, z) + 6, z); sign.scale.multiplyScalar(0.8); scene.add(sign);
+});
+
 // ---------- Bait Allah di atas pelataran ----------
+// Pelataran batu yang ditinggikan (tembok penahan di keempat sisi), tangga di setiap sisi, serambi bertiang di tepi,
+// dan gedung Bait Suci yang menghadap ke timur (ke Bukit Zaitun) dengan mezbah di depannya.
+const SANCTUARY = { x: TEMPLE.x - 6, z: TEMPLE.z - 4 };
+const ALTAR = { x: SANCTUARY.x + 17, z: SANCTUARY.z };
 (function temple() {
   const stone = surf('batu-bait'), gold = mat(0xC9A227, { emissive: 0x3A2A00 });
-  scene.add(solid(boxGeo(TEMPLE.w, 0.3, TEMPLE.d, 3), stone, TEMPLE.x, 0.15, TEMPLE.z));
-  // Serambi bertiang di tepi pelataran (sisi selatan terbuka di tengah sebagai jalan masuk)
+  const top = TEMPLE.h, x1 = TEMPLE.x - TEMPLE.w / 2, x2 = TEMPLE.x + TEMPLE.w / 2, z1 = TEMPLE.z - TEMPLE.d / 2, z2 = TEMPLE.z + TEMPLE.d / 2;
+  const base = -8;
+  const platform = new THREE.Mesh(boxGeo(TEMPLE.w, top - base, TEMPLE.d, 3), [stone, stone, surf('jalan', 0xF2E6D0), stone, stone, stone]);
+  platform.position.set(TEMPLE.x, (top + base) / 2, TEMPLE.z);
+  platform.castShadow = true; platform.receiveShadow = true;
+  scene.add(platform); solids.push(platform);
+  // Mulut tangga di tepi pelataran (tidak diberi tembok pendek)
+  const mouths = STAIRS.map((st) => ({ x: st.x1, z: st.z1, half: st.w / 2 }));
+  const corners = [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]];
+  const parapet = [];
+  for (let i = 1; i < corners.length; i++) {
+    splitLine(corners[i - 1], corners[i], mouths).forEach(([a, b]) => {
+      addLine(a[0], a[1], b[0], b[1], 0.8);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const piece = new THREE.BoxGeometry(len, 1.1, 0.7);
+      piece.rotateY(-Math.atan2(b[1] - a[1], b[0] - a[0]));
+      piece.translate((a[0] + b[0]) / 2, top + 0.55, (a[1] + b[1]) / 2);
+      parapet.push(piece);
+    });
+  }
+  const wallTop = new THREE.Mesh(worldUV(mergeGeometries(parapet), 2), stone);
+  wallTop.castShadow = true; wallTop.receiveShadow = true; scene.add(wallTop);
+  // Tangga: anak tangga batu dari tepi pelataran turun ke tanah, dengan tembok pendek di kedua sisi
+  const steps = [];
+  STAIRS.forEach((st) => {
+    const len = Math.hypot(st.x2 - st.x1, st.z2 - st.z1), ux = (st.x2 - st.x1) / len, uz = (st.z2 - st.z1) / len;
+    const drop = top - stairBottom(st), n = Math.max(4, Math.ceil(Math.max(len, Math.abs(drop) / 0.45)));
+    const rot = -Math.atan2(uz, ux);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, cx = st.x1 + ux * len * t, cz = st.z1 + uz * len * t;
+      const stepTop = top - drop * ((k + 1) / n), low = Math.min(groundHeight(cx, cz), stepTop) - 2;
+      const g = new THREE.BoxGeometry(len / n + 0.02, stepTop - low, st.w);
+      g.rotateY(rot); g.translate(cx, (stepTop + low) / 2, cz);
+      steps.push(g);
+    }
+    [-1, 1].forEach((side) => {
+      const ox = -uz * side * (st.w / 2 + 0.35), oz = ux * side * (st.w / 2 + 0.35);
+      addLine(st.x1 + ox, st.z1 + oz, st.x2 + ox, st.z2 + oz, 0.6);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n, cx = st.x1 + ux * len * t + ox, cz = st.z1 + uz * len * t + oz;
+        const stepTop = top - drop * ((k + 0.5) / n), low = Math.min(groundHeight(cx, cz), stepTop) - 2;
+        const g = new THREE.BoxGeometry(len / n + 0.02, stepTop + 1 - low, 0.7);
+        g.rotateY(rot); g.translate(cx, (stepTop + 1 + low) / 2, cz);
+        steps.push(g);
+      }
+    });
+  });
+  const stairMesh = new THREE.Mesh(worldUV(mergeGeometries(steps), 2), stone);
+  stairMesh.castShadow = true; stairMesh.receiveShadow = true; scene.add(stairMesh); solids.push(stairMesh);
+  // Serambi bertiang di sepanjang tepi pelataran (celah di depan setiap tangga)
   const colGeo = worldUV(new THREE.CylinderGeometry(0.32, 0.38, 5, 12), 1.5);
   const spots = [];
-  for (let x = -TEMPLE.w / 2 + 1; x <= TEMPLE.w / 2 - 1 + 0.01; x += 3) {
-    spots.push([x, TEMPLE.z - TEMPLE.d / 2 + 1]);
-    if (Math.abs(x) > 5) spots.push([x, TEMPLE.z + TEMPLE.d / 2 - 1]);
-  }
-  for (let z = TEMPLE.z - TEMPLE.d / 2 + 4; z <= TEMPLE.z + TEMPLE.d / 2 - 2; z += 3) spots.push([-TEMPLE.w / 2 + 1, z], [TEMPLE.w / 2 - 1, z]);
+  const inset = 3, open = (x, z) => mouths.some((m) => Math.hypot(m.x - x, m.z - z) < m.half + 3.5);
+  for (let x = x1 + inset; x <= x2 - inset + 0.01; x += 4) [z1 + inset, z2 - inset].forEach((z) => { if (!open(x, z)) spots.push([x, z]); });
+  for (let z = z1 + inset + 4; z <= z2 - inset - 4 + 0.01; z += 4) [x1 + inset, x2 - inset].forEach((x) => { if (!open(x, z)) spots.push([x, z]); });
   const cols = new THREE.InstancedMesh(colGeo, stone, spots.length);
   const m = new THREE.Matrix4();
-  spots.forEach(([x, z], i) => { cols.setMatrixAt(i, m.makeTranslation(x, 2.8, z)); colliders.push({ x, z, r: 0.5 }); });
+  spots.forEach(([x, z], i) => { cols.setMatrixAt(i, m.makeTranslation(x, top + 2.5, z)); colliders.push({ x, z, r: 0.5 }); });
   cols.castShadow = true; cols.receiveShadow = true; cols.computeBoundingSphere(); scene.add(cols);
-  const beam = (w, d, x, z) => scene.add(solid(boxGeo(w, 0.6, d, 2), stone, x, 5.6, z));
-  beam(TEMPLE.w - 1, 1.2, 0, TEMPLE.z - TEMPLE.d / 2 + 1);
-  beam(TEMPLE.w / 2 - 6, 1.2, -(TEMPLE.w / 4 + 2.5), TEMPLE.z + TEMPLE.d / 2 - 1);
-  beam(TEMPLE.w / 2 - 6, 1.2, TEMPLE.w / 4 + 2.5, TEMPLE.z + TEMPLE.d / 2 - 1);
-  beam(1.2, TEMPLE.d - 2, -TEMPLE.w / 2 + 1, TEMPLE.z);
-  beam(1.2, TEMPLE.d - 2, TEMPLE.w / 2 - 1, TEMPLE.z);
-  // Gedung Bait Suci: ruang utama + serambi depan yang tinggi, pintu dan hiasan emas
+  const beam = (w, d, x, z) => scene.add(solid(boxGeo(w, 0.6, d, 2), stone, x, top + 5.3, z));
+  beam(TEMPLE.w - 2 * inset + 1, 1.2, TEMPLE.x, z1 + inset);
+  beam(TEMPLE.w - 2 * inset + 1, 1.2, TEMPLE.x, z2 - inset);
+  beam(1.2, TEMPLE.d - 2 * inset + 1, x1 + inset, TEMPLE.z);
+  beam(1.2, TEMPLE.d - 2 * inset + 1, x2 - inset, TEMPLE.z);
+  // Gedung Bait Suci: ruang utama + serambi depan yang tinggi, pintu dan hiasan emas (menghadap ke timur)
   const g = new THREE.Group();
   g.add(solid(boxGeo(10, 12, 15, 3), stone, 0, 6.3, -2));
   g.add(solid(boxGeo(16, 16, 3, 3), stone, 0, 8.3, 6.5));
@@ -534,63 +651,80 @@ pool(34, 32, 6, 6, true);
   g.add(solid(new THREE.BoxGeometry(3.6, 7.5, 0.3), mat(0x2B2118), 0, 4.05, 8.05));
   g.add(solid(new THREE.BoxGeometry(4.4, 0.4, 0.4), gold, 0, 8, 8.15));
   for (let i = -7; i <= 7; i += 1) g.add(solid(new THREE.ConeGeometry(0.12, 0.7, 4), gold, i, 17, 6.5)); // paku-paku emas di atap
-  g.position.set(TEMPLE.x, 0.3, TEMPLE.z - 2);
+  g.add(solid(boxGeo(18, 0.6, 20, 3), stone, 0, -0.25, 0)); // lantai batu di bawah gedung
+  g.position.set(SANCTUARY.x, top + 0.3, SANCTUARY.z);
+  g.rotation.y = Math.PI / 2; // bagian depan (+z) menghadap ke timur (+x)
   scene.add(g); solids.push(g);
-  addBox(TEMPLE.x, TEMPLE.z - 4, 5, 7.5); addBox(TEMPLE.x, TEMPLE.z + 4.5, 8, 1.5);
-  // Mezbah dengan api kecil
-  scene.add(solid(boxGeo(4, 1.6, 4, 1.5), surf('tembok'), 0, 1.1, -33.6));
-  scene.add(mesh(new THREE.ConeGeometry(0.6, 1.2, 8), C.accent, 0, 2.5, -33.6, { emissive: C.accent, emissiveIntensity: 0.9 }));
-  addBox(0, -33.6, 2, 2);
+  addBox(SANCTUARY.x - 2, SANCTUARY.z, 7.5, 5); addBox(SANCTUARY.x + 6.5, SANCTUARY.z, 1.5, 8);
+  // Mezbah dengan api kecil di depan Bait Suci
+  scene.add(solid(boxGeo(4, 1.6, 4, 1.5), surf('tembok'), ALTAR.x, top + 0.8, ALTAR.z));
+  scene.add(mesh(new THREE.ConeGeometry(0.6, 1.2, 8), C.accent, ALTAR.x, top + 2.2, ALTAR.z, { emissive: C.accent, emissiveIntensity: 0.9 }));
+  addBox(ALTAR.x, ALTAR.z, 2, 2);
   const sign = label(['RUMAH DOA', 'Bait Allah'], { width: 560 });
-  sign.position.set(0, 20, TEMPLE.z + 4.5); sign.scale.multiplyScalar(1.2);
+  sign.position.set(SANCTUARY.x + 6.5, top + 20, SANCTUARY.z); sign.scale.multiplyScalar(1.2);
   scene.add(sign);
 })();
 
 // ---------- Tembok kota, menara jaga, dan gerbang ----------
+// Tembok mengikuti garis WALL (kota-tempat.js) dan naik-turun mengikuti tanah. Bagian yang berimpit dengan sisi timur
+// pelataran Bait Allah tidak diberi tembok lagi, karena tembok penahan pelataran sudah menjadi tembok kota.
+const alongTemple = (x, z) => Math.abs(x - (TEMPLE.x + TEMPLE.w / 2)) < 1 && Math.abs(z - TEMPLE.z) <= TEMPLE.d / 2 + 0.5;
 (function walls() {
-  const segs = 72, segLen = (2 * Math.PI * WALL_R) / segs;
   const stone = surf('tembok');
-  const wallSpots = [], merlons = [], towers = [];
-  for (let i = 0; i < segs; i++) {
-    const a = (i / segs) * Math.PI * 2;
-    const nearGate = GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < GATE_HALF + (segLen / 2) / WALL_R);
-    if (nearGate) continue;
-    wallSpots.push(a);
-    if (i % 6 === 3 && !GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.25)) towers.push(a);
+  const pieces = [], merlons = [], towers = [];
+  const ring = [...WALL, WALL[0]];
+  for (let i = 1; i < ring.length; i++) {
+    splitLine(ring[i - 1], ring[i], GATE_GAPS).forEach(([a, b]) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 0.5) return;
+      const n = Math.ceil(len / 5), rot = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+        if (alongTemple(x, z)) continue;
+        const y = groundHeight(x, z);
+        const g = new THREE.BoxGeometry(len / n + 0.3, 13, 2.6);
+        g.rotateY(rot); g.translate(x, y + 2.5, z);
+        pieces.push(g);
+        addLine(x - (b[0] - a[0]) / len * (len / n) / 2, z - (b[1] - a[1]) / len * (len / n) / 2, x + (b[0] - a[0]) / len * (len / n) / 2, z + (b[1] - a[1]) / len * (len / n) / 2, 1.4);
+        [-1, 1].forEach((side) => {
+          const mx = x + (b[0] - a[0]) / len * side * (len / n) / 4, mz = z + (b[1] - a[1]) / len * side * (len / n) / 4;
+          const mg = new THREE.BoxGeometry(1, 0.9, 2.6); mg.rotateY(rot); mg.translate(mx, y + 9.45, mz); merlons.push(mg);
+        });
+      }
+    });
   }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-  const wall = new THREE.InstancedMesh(boxGeo(segLen + 0.35, 7, 2.6, 3), stone, wallSpots.length);
-  const merlon = new THREE.InstancedMesh(boxGeo(1, 0.9, 0.6, 1), stone, wallSpots.length * 3);
-  wallSpots.forEach((a, i) => {
-    q.setFromAxisAngle(up, -a + Math.PI / 2);
-    wall.setMatrixAt(i, m.compose(new THREE.Vector3(Math.cos(a) * WALL_R, 3.5, Math.sin(a) * WALL_R), q, one));
-    for (let k = -1; k <= 1; k++) {
-      const off = k * (segLen / 3), ta = a + off / WALL_R;
-      merlon.setMatrixAt(i * 3 + k + 1, m.compose(new THREE.Vector3(Math.cos(ta) * (WALL_R + 1), 7.45, Math.sin(ta) * (WALL_R + 1)), q, one));
-    }
-  });
-  [wall, merlon].forEach((im) => { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); });
-  solids.push(wall);
-  const towerAt = (a, size, height) => {
-    const t = solid(boxGeo(size, height, size, 3), stone, Math.cos(a) * WALL_R, height / 2, Math.sin(a) * WALL_R);
-    t.rotation.y = -a + Math.PI / 2; scene.add(t); solids.push(t);
-    colliders.push({ x: Math.cos(a) * WALL_R, z: Math.sin(a) * WALL_R, r: size * 0.55 });
-  };
-  towers.forEach((a) => towerAt(a, 5, 10));
-  GATES.forEach((g) => {
-    [-1, 1].forEach((side) => towerAt(g.a + side * (GATE_HALF + 3.4 / WALL_R), 6, 11.5));
-    // Ambang gerbang di atas jalan masuk dan dua daun pintu kayu yang terbuka
-    const gx = Math.cos(g.a) * WALL_R, gz = Math.sin(g.a) * WALL_R;
-    const lintel = solid(boxGeo(GATE_HALF * WALL_R * 2 + 1.5, 2.6, 3, 2), stone, gx, 7.7, gz);
-    lintel.rotation.y = -g.a + Math.PI / 2; scene.add(lintel);
+  // Menara jaga di setiap sudut tembok
+  WALL.forEach(([x, z]) => { if (!alongTemple(x, z)) towers.push([x, z, 6, 13]); });
+  // Dua menara di kiri-kanan setiap gerbang, ambang di atas jalan masuk, dan dua daun pintu kayu yang terbuka
+  GATES.forEach((gate) => {
+    const i = WALL.findIndex((p, k) => { const q = WALL[(k + 1) % WALL.length]; return splitLine(p, q, [{ x: gate.x, z: gate.z, half: 0.5 }]).length > 1; });
+    const p = WALL[i], q = WALL[(i + 1) % WALL.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len;
+    const gy = heightAt(gate.x, gate.z), rot = -Math.atan2(uz, ux);
+    [-1, 1].forEach((side) => towers.push([gate.x + ux * side * (GATE_HALF + 3), gate.z + uz * side * (GATE_HALF + 3), 6, 14.5, gy]));
+    const lintel = solid(boxGeo(GATE_HALF * 2 + 1.5, 2.6, 3, 2), stone, gate.x, gy + 7.7, gate.z);
+    lintel.rotation.y = rot; scene.add(lintel);
+    let nx = -uz, nz = ux; // arah ke dalam kota
+    if (!insideWall(gate.x + nx * 4, gate.z + nz * 4)) { nx = -nx; nz = -nz; }
     [-1, 1].forEach((side) => {
       const leaf = solid(boxGeo(2.9, 5.8, 0.25, 1.5), surf('kayu', 0xC8B8A0), 0, 0, 0);
-      const pa = g.a + side * (GATE_HALF - 0.3 / WALL_R);
-      leaf.position.set(Math.cos(pa) * (WALL_R - 2.2), 2.9, Math.sin(pa) * (WALL_R - 2.2));
-      leaf.rotation.y = -g.a + side * 0.2; scene.add(leaf);
+      leaf.position.set(gate.x + ux * side * (GATE_HALF - 0.3) + nx * 1.6, gy + 2.9, gate.z + uz * side * (GATE_HALF - 0.3) + nz * 1.6);
+      leaf.rotation.y = rot + Math.PI / 2 - side * 0.2; scene.add(leaf);
     });
-    const sign = label([g.sub.toUpperCase(), g.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
-    sign.position.set(Math.cos(g.a) * (WALL_R - 3.5), 10.5, Math.sin(g.a) * (WALL_R - 3.5)); sign.scale.multiplyScalar(0.8); scene.add(sign);
+    const sign = label([gate.sub.toUpperCase(), gate.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
+    sign.position.set(gate.x, gy + 11.5, gate.z); sign.scale.multiplyScalar(0.8); scene.add(sign);
+  });
+  const tg = towers.map(([x, z, size, height, y]) => {
+    const base = y ?? groundHeight(x, z);
+    const g = new THREE.BoxGeometry(size, height + 4, size); g.translate(x, base + (height - 4) / 2, z);
+    colliders.push({ x, z, r: size * 0.6 });
+    return g;
+  });
+  [[pieces, false], [merlons, false], [tg, true]].forEach(([list, isSolid]) => {
+    if (!list.length) return;
+    const mm = new THREE.Mesh(worldUV(mergeGeometries(list), 3), stone);
+    mm.castShadow = true; mm.receiveShadow = true; scene.add(mm);
+    if (isSolid || list === pieces) solids.push(mm);
   });
 })();
 
@@ -604,65 +738,101 @@ function nearRoad(x, z, margin) {
     return Math.hypot(x - (r.x1 + dx * t), z - (r.z1 + dz * t)) < r.w / 2 + margin;
   });
 }
-function freeSpot(x, z, rad) {
-  const r = Math.hypot(x, z);
-  if (r < 17 || r > WALL_R - 4 - rad) return false;
+function nearLine(x, z, margin) {
+  return lines.some((l) => {
+    const dx = l.x2 - l.x1, dz = l.z2 - l.z1, len2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - l.x1) * dx + (z - l.z1) * dz) / len2));
+    return Math.hypot(x - (l.x1 + dx * t), z - (l.z1 + dz * t)) < l.r + margin;
+  });
+}
+// Tempat kosong untuk rumah/pohon: inside = di dalam tembok (true), di luar (false), atau bebas (null)
+function freeSpot(x, z, rad, inside = true) {
+  if (inside !== null && insideWall(x, z) !== inside) return false;
+  if (Math.hypot(x, z) > WORLD - 2) return false;
+  if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 4 + rad) return false;
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
   if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
-  if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 17 + rad)) return false;
+  if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 19 + rad)) return false;
+  if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 8 + rad) return false;
+  if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
   if (nearRoad(x, z, rad + 0.5)) return false;
+  if (nearLine(x, z, rad + 1)) return false;
   if (doors.some((d) => Math.hypot(d.x - x, d.z - z) < rad + 3)) return false;
   if (colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + rad + 1.5)) return false;
-  if (boxes.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(b.hw, b.hd) + rad + 1.5)) return false;
+  if (boxes.some((bx) => Math.hypot(bx.x - x, bx.z - z) < Math.max(bx.hw, bx.hd) + rad + 1.5)) return false;
   return true;
 }
+// Banyak rumah digabung menjadi beberapa bentuk saja (satu per bahan) supaya ringan digambar
+const baked = new Map();
+function bake(group) {
+  group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    if (!baked.has(o.material)) baked.set(o.material, []);
+    baked.get(o.material).push(geo);
+  });
+}
 (function town() {
-  const want = lightMode ? 28 : 48;
+  const want = lightMode ? 70 : 130;
   let placed = 0;
-  for (let tries = 0; tries < 900 && placed < want; tries++) {
-    const a = rand() * Math.PI * 2, dist = 18 + rand() * (WALL_R - 22);
-    const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+  for (let tries = 0; tries < 4000 && placed < want; tries++) {
+    const x = -112 + rand() * 205, z = -142 + rand() * 278;
     const w = 4 + rand() * 3, d = 4 + rand() * 3, h = 3 + rand() * 3.2;
     const rad = Math.hypot(w, d) / 2;
     if (!freeSpot(x, z, rad)) continue;
+    const rot = rand() * Math.PI * 2;
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([lx, lz]) => groundHeight(x + lx * c + lz * sn, z - lx * sn + lz * c));
+    const lo = Math.min(...corners), hi = Math.max(...corners);
+    if (hi - lo > 2.5) continue; // terlalu curam
     const g = new THREE.Group();
     const look = rand();
-    houseShell(g, w, h, d, look < 0.4 ? surf('plester', LIME) : look < 0.8 ? surf('plester2', LIME2) : surf('batu-bait', [1.1, 1.05, 0.98]), { windows: rand() < 0.5 ? [0] : [-w / 4, w / 4] });
+    const plaster = look < 0.4 ? surf('plester', LIME) : look < 0.8 ? surf('plester2', LIME2) : surf('batu-bait', [1.1, 1.05, 0.98]);
+    houseShell(g, w, h, d, plaster, { windows: rand() < 0.5 ? [0] : [-w / 4, w / 4] });
+    g.add(solid(boxGeo(w, 4, d, 2.5), plaster, 0, -2, 0)); // fondasi di lereng
     g.add(solid(new THREE.BoxGeometry(1.2, 2, 0.1), mat(0x3A2C20), w / 4, 1, d / 2 + 0.03));
     if (rand() < 0.25) g.add(solid(worldUV(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 2), surf('plester2', LIME2), 0, h + 0.18, 0));
-    g.position.set(x, 0, z);
-    g.rotation.y = Math.atan2(-x, -z) + (rand() < 0.5 ? 0 : Math.PI / 2);
-    scene.add(g); solids.push(g);
-    addBox(x, z, w / 2 + 0.2, d / 2 + 0.2, g.rotation.y);
+    g.position.set(x, hi, z);
+    g.rotation.y = rot;
+    bake(g);
+    addBox(x, z, w / 2 + 0.2, d / 2 + 0.2, rot);
     placed++;
   }
+  baked.forEach((list, material) => {
+    const m = new THREE.Mesh(mergeGeometries(list), material);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m); solids.push(m);
+  });
 })();
 
 // ---------- Pohon zaitun, pohon kurma, dan batu ----------
 const olives = [], palms = [];
-for (let i = 0; i < 160; i++) {
-  const a = rand() * Math.PI * 2, dist = 18 + rand() * 42;
-  const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
-  if (olives.length < (lightMode ? 14 : 26) && freeSpot(x, z, 1.4)) { olives.push({ x, z, s: 0.8 + rand() * 0.4, r: rand() * 6 }); colliders.push({ x, z, r: 0.6 }); }
+// Beberapa pohon di dalam kota
+for (let i = 0; i < 600 && olives.length < (lightMode ? 16 : 30); i++) {
+  const x = -110 + rand() * 200, z = -140 + rand() * 275;
+  if (freeSpot(x, z, 1.4)) { olives.push({ x, z, s: 0.8 + rand() * 0.4, r: rand() * 6 }); colliders.push({ x, z, r: 0.6 }); }
 }
-// Taman Getsemani dan lereng Bukit Zaitun di luar Gerbang Timur
-for (let i = 0; i < (lightMode ? 40 : 90); i++) {
-  const a = (rand() - 0.5) * 1.6, dist = 70 + rand() * 80;
-  const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
-  if (Math.abs(z) < 4) continue;
-  olives.push({ x, z, y: dist > 128 ? hillHeight(dist, a) : 0, s: 0.8 + rand() * 0.5, r: rand() * 6 });
-  if (dist < WORLD + 2) colliders.push({ x, z, r: 0.6 });
+// Taman Getsemani di kaki Bukit Zaitun, dan kebun zaitun di lerengnya
+for (let i = 0, n = 0; i < 900 && n < (lightMode ? 45 : 100); i++) {
+  const near = i % 3 === 0;
+  const x = near ? GETHSEMANE.x - 12 + rand() * 24 : 118 + rand() * 90, z = near ? GETHSEMANE.z - 14 + rand() * 28 : -150 + rand() * 230;
+  if (!freeSpot(x, z, 1.2, false)) continue;
+  olives.push({ x, z, s: 0.8 + rand() * 0.5, r: rand() * 6 }); n++;
+  if (Math.hypot(x, z) < WORLD + 2) colliders.push({ x, z, r: 0.6 });
 }
-for (let i = 0; i < (lightMode ? 25 : 60); i++) {
-  const a = rand() * Math.PI * 2, dist = 72 + rand() * 70;
-  if (Math.cos(a) > 0.6) continue;
+// Pohon di padang dan lereng lain di luar tembok
+for (let i = 0, n = 0; i < 900 && n < (lightMode ? 30 : 70); i++) {
+  const a = rand() * Math.PI * 2, dist = 120 + rand() * 120;
   const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
-  if (GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.08)) continue;
-  olives.push({ x, z, y: dist > 128 ? hillHeight(dist, a) : 0, s: 0.7 + rand() * 0.4, r: rand() * 6 });
-  if (dist < WORLD + 2) colliders.push({ x, z, r: 0.6 });
+  if (x > 100 || !freeSpot(x, z, 1.2, null) || insideWall(x, z)) continue;
+  olives.push({ x, z, s: 0.7 + rand() * 0.4, r: rand() * 6 }); n++;
+  if (Math.hypot(x, z) < WORLD + 2) colliders.push({ x, z, r: 0.6 });
 }
-// Pohon kurma di sekitar kolam dan taman Kota Atas
-[[-38, -24], [-29, -35], [39, 37], [29, 27], [-30, 28], [-38, 36], [-34, 39], [-6, 14], [6, 14]].forEach(([x, z]) => {
+// Pohon kurma di sekitar kolam, pasar, dan taman Kota Atas
+[[REGIONS[0].x - 5, REGIONS[0].z + 6], [REGIONS[0].x + 5, REGIONS[0].z - 6], [SILOAM.x + 7, SILOAM.z + 3], [SILOAM.x - 6, SILOAM.z - 5],
+  [REGIONS[3].x + 4, REGIONS[3].z - 3], [REGIONS[3].x - 4, REGIONS[3].z + 4], [REGIONS[2].x + 3, REGIONS[2].z + 3], [PLAZA.x - 6, PLAZA.z + 14], [PLAZA.x + 6, PLAZA.z + 14]].forEach(([x, z]) => {
   palms.push({ x, z, s: 0.85 + rand() * 0.3, r: rand() * 6 }); colliders.push({ x, z, r: 0.5 });
 });
 const oliveTint = (m) => { m.color = new THREE.Color(/Leaves/.test(m.name) ? 0xC2CDA0 : 0xA8977E); m.alphaTest = 0.4; m.transparent = false; return m; };
@@ -672,23 +842,24 @@ if (!scatter('zaitun', 4.6, olives, oliveTint)) {
     const t = new THREE.Group();
     t.add(mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 7), C.trunk, 0, 0.9, 0));
     t.add(mesh(new THREE.IcosahedronGeometry(1.6, 0), 0x8E9A6A, 0, 2.5, 0));
-    t.position.set(p.x, p.y || 0, p.z); scene.add(t);
+    t.position.set(p.x, heightAt(p.x, p.z), p.z); scene.add(t);
   });
 }
 scatter('kurma', 7, palms);
 // Batu-batu di padang luar kota
-for (let i = 0; i < 40; i++) {
-  const a = rand() * Math.PI * 2, dist = 68 + rand() * 26;
-  const rock = solid(worldUV(new THREE.DodecahedronGeometry(0.5 + rand() * 0.9, 0), 1.5), surf('tembok', 0xD8CDB5), Math.cos(a) * dist, 0.2, Math.sin(a) * dist);
+for (let i = 0; i < 60; i++) {
+  const a = rand() * Math.PI * 2, dist = 110 + rand() * 90, x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+  if (insideWall(x, z) || nearRoad(x, z, 1.5)) continue;
+  const rock = solid(worldUV(new THREE.DodecahedronGeometry(0.5 + rand() * 0.9, 0), 1.5), surf('tembok', 0xD8CDB5), x, groundHeight(x, z) + 0.2, z);
   rock.rotation.set(rand(), rand(), rand()); scene.add(rock);
 }
 // Awan tipis
 const clouds = [];
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 12; i++) {
   const c = new THREE.Group();
-  for (let k = 0; k < 3; k++) c.add(mesh(new THREE.SphereGeometry(3 + rand() * 2, 10, 8), C.white, k * 3.6 - 3.6, rand(), 0, { transparent: true, opacity: 0.85 }));
+  for (let k = 0; k < 3; k++) c.add(mesh(new THREE.SphereGeometry(4 + rand() * 3, 10, 8), C.white, k * 5 - 5, rand(), 0, { transparent: true, opacity: 0.85 }));
   c.children.forEach((m) => { m.castShadow = false; });
-  c.position.set(rand() * 260 - 130, 48 + rand() * 12, rand() * 260 - 130);
+  c.position.set(rand() * 700 - 350, 85 + rand() * 20, rand() * 700 - 350);
   scene.add(c); clouds.push(c);
 }
 
@@ -826,8 +997,9 @@ scene.add(player);
 // Warga berjalan bolak-balik di jalan, pedagang dan imam berdiri, gembala menjaga domba di luar tembok.
 // Warga yang punya `talk` bisa diajak bicara (teks di public/js/kota-warga.js).
 const npcs = [];
-function addWalker(person, path, speed = 1.3, follower = null, talk = null) {
-  person.group.position.set(path[0][0], 0, path[0][1]);
+function addWalker(person, rawPath, speed = 1.3, follower = null, talk = null) {
+  const path = rawPath.filter((p, i) => !i || Math.hypot(p[0] - rawPath[i - 1][0], p[1] - rawPath[i - 1][1]) > 0.01); // buang titik ganda
+  person.group.position.set(path[0][0], heightAt(path[0][0], path[0][1]), path[0][1]);
   scene.add(person.group);
   const lens = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0));
   const total = lens.reduce((a, b) => a + b, 0);
@@ -845,15 +1017,24 @@ function pointAt(n, dist) {
   return [n.path[0][0], n.path[0][1], 0];
 }
 function addStander(person, x, z, heading, talk = null) {
-  person.group.position.set(x, 0, z); person.group.rotation.y = heading;
+  person.group.position.set(x, heightAt(x, z), z); person.group.rotation.y = heading;
   scene.add(person.group); npcs.push({ person, still: true, heading, talk, talking: false });
 }
 const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
 if (models.pria || models.wanita) {
+  // Jalur jalan warga (urutan sama dengan WALKERS di kota-warga.js), mengikuti jalan batu
+  const rev = (pts) => [...pts].reverse();
   const walkers = [
-    [[0, 0], [-34, -30]], [[0, 0], [34, -30]], [[0, 0], [34, 32]], [[0, 0], [-34, 32]],
-    [[0, 0], [WALL_R + 12, 0]], [[0, 0], [-(WALL_R + 12), 0]], [[0, 0], [0, WALL_R + 12]], [[0, -2], [0, -31]],
-    [[-34, 32], [0, 0], [34, -30]], [[34, 32], [0, 0], [0, -30]]
+    [...PATHS.domba.slice(0, 3), ...PATHS.betesda.slice(1)],                 // Natan: ke Kolam Betesda
+    PATHS.domba,                                                             // Rut: ke Pasar Domba
+    [...PATHS.daud.slice(0, 4), ...PATHS.siloam.slice(1)],                   // Yonatan: ke Kota Daud dan Kolam Siloam
+    PATHS.atas,                                                              // Tobia: ke Kota Atas
+    [...PATHS.baitBarat, ...PATHS.timur.slice(1, 5)],                        // Salome: lewat Gerbang Timur ke Getsemani
+    PATHS.lembah.slice(0, 4),                                                // Asyer: dari Gerbang Lembah ke pasar
+    PATHS.air.slice(0, 4),                                                   // Eliab: penjaga Gerbang Air
+    [...PATHS.baitBarat.slice(0, 4), [33, -30], [33, -62]],                                         // Debora: ke Bait Allah
+    [...rev(PATHS.siloam), ...rev(PATHS.daud.slice(2, 4)), ...PATHS.baitSelatan.slice(1)], // Yakin: naik dari Siloam ke Bait Allah
+    [...rev(PATHS.atas), ...PATHS.daud.slice(1)]                             // Lewi: dari Kota Atas lewat pasar ke Kota Daud
   ].slice(0, lightMode ? 5 : 10);
   walkers.forEach((path, i) => {
     const model = i % 3 === 1 ? 'wanita' : 'pria';
@@ -877,18 +1058,19 @@ if (models.pria || models.wanita) {
     addWalker(person, pts, 1.1 + (i % 3) * 0.2, follower, WALKERS[i] || null);
   });
   // Pedagang di lapak pasar
-  [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].slice(0, lightMode ? 2 : 4).forEach(([x, z, r], i) => {
+  STALLS.slice(0, lightMode ? 2 : 4).forEach(([x, z, r], i) => {
     addStander(makePerson(npcLook(i + 3, i % 2 ? 'wanita' : 'pria')), x - Math.sin(r) * 1.2, z - Math.cos(r) * 1.2, r, MERCHANTS[i] || null);
   });
-  // Imam berjubah putih di pelataran Bait Allah
-  [[-4, -35], [4, -35]].slice(0, lightMode ? 1 : 2).forEach(([x, z], i) => {
-    addStander(makePerson({ model: 'pria', tunic: C.white, sash: C.indigo, headCloth: C.white, skin: SKINS[1] }), x, z, 0, PRIESTS[i] || null);
+  // Imam berjubah putih di dekat mezbah, di pelataran Bait Allah
+  [[ALTAR.x + 3.5, ALTAR.z - 3], [ALTAR.x + 3.5, ALTAR.z + 3]].slice(0, lightMode ? 1 : 2).forEach(([x, z], i) => {
+    addStander(makePerson({ model: 'pria', tunic: C.white, sash: C.indigo, headCloth: C.white, skin: SKINS[1] }), x, z, Math.PI / 2, PRIESTS[i] || null);
   });
-  // Gembala di padang luar Gerbang Air
-  addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), -14, 80, 2.4, SHEPHERD);
+  // Gembala di Padang Gembala, di luar Gerbang Lembah
+  addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), PASTURE.x + 6, PASTURE.z + 2, -0.8, SHEPHERD);
 }
 // Domba merumput di padang dan di kandang Pasar Domba
-const sheepSpots = [[-11, 78], [-16, 76], [-13, 83], [-9, 82], [-18, 81], [-7, 76], [33, -31], [35.5, -29], [32.5, -28.5]].slice(0, lightMode ? 6 : 9);
+const sheepSpots = [[3, -2], [-2, -4], [1, 3], [5, 2], [-4, 1], [7, -3]].map(([x, z]) => [PASTURE.x + x + 3, PASTURE.z + z + 6])
+  .concat([[-1, -1], [1.5, 1], [-1.5, 1.5]].map(([x, z]) => [PEN.x + x, PEN.z + z])).slice(0, lightMode ? 6 : 9);
 sheepSpots.forEach(([x, z], i) => {
   const s = prop('domba', 0.8, x, z, rand() * 6);
   if (s) { s.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; }); if (i < 6) colliders.push({ x, z, r: 0.5 }); }
@@ -916,26 +1098,29 @@ function updateNpcs(dt) {
     n.dist += n.dir * n.speed * dt;
     if (n.dist >= n.total || n.dist <= 0) { n.dist = Math.max(0, Math.min(n.total, n.dist)); n.dir *= -1; n.pause = 2 + rand() * 3; }
     const [x, z, h] = pointAt(n, n.dist);
-    n.person.group.position.set(x, 0, z);
+    n.person.group.position.set(x, heightAt(x, z), z);
     let diff = (n.dir > 0 ? h : h + Math.PI) - n.person.group.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     n.person.group.rotation.y += diff * Math.min(1, dt * 6);
     n.person.play('walk', n.speed / 1.3); n.person.update(dt);
     if (n.follower) {
       const [fx, fz, fh] = pointAt(n, Math.max(0, Math.min(n.total, n.dist - n.dir * 2.2)));
-      n.follower.holder.position.set(fx + 0.6, 0, fz + 0.6);
+      n.follower.holder.position.set(fx + 0.6, heightAt(fx + 0.6, fz + 0.6), fz + 0.6);
       n.follower.holder.rotation.y = n.dir > 0 ? fh : fh + Math.PI;
       n.follower.mixer.update(dt);
     }
   });
 }
 
-const state = { x: 0, z: 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null, npc: null };
-// Kembali ke posisi terakhir setelah keluar dari gedung
+// state.y = tinggi lompatan di atas tanah (bukan tinggi mutlak); tanah dihitung dengan heightAt
+const state = { x: PLAZA.x, z: PLAZA.z + 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null, npc: null };
+// Kembali ke posisi terakhir setelah keluar dari gedung (posisi dari peta lama, sebelum v2, diabaikan)
+const MAP_VERSION = 2;
 try {
   const saved = JSON.parse(sessionStorage.getItem('kota-posisi') || 'null');
-  if (saved) Object.assign(state, { x: saved.x, z: saved.z, heading: saved.heading, yaw: saved.yaw });
+  if (saved && saved.v === MAP_VERSION) Object.assign(state, { x: saved.x, z: saved.z, heading: saved.heading, yaw: saved.yaw });
 } catch (e) { /* abaikan */ }
+state.px = state.x; state.pz = state.z; // posisi sebelumnya (untuk penghalang garis)
 
 // ---------- Masukan (keyboard, joystick, geser kamera) ----------
 const keys = {};
@@ -1039,7 +1224,7 @@ function enterDoor() {
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
-  sessionStorage.setItem('kota-posisi', JSON.stringify({ x: state.x, z: state.z, heading: state.heading, yaw: state.yaw }));
+  sessionStorage.setItem('kota-posisi', JSON.stringify({ v: MAP_VERSION, x: state.x, z: state.z, heading: state.heading, yaw: state.yaw }));
 }
 ui.enterBtn.addEventListener('click', enterDoor);
 
@@ -1072,7 +1257,7 @@ $('kota-tangga-join').addEventListener('submit', (e) => {
 // Saat mengetik kode, tombol huruf (W A S D, E) tidak menggerakkan tokoh
 $('kota-tangga-code').addEventListener('keydown', (e) => e.stopPropagation());
 
-function goToDoor(d) { state.x = d.x; state.z = d.z; state.yaw = d.yaw; state.heading = d.yaw + Math.PI; }
+function goToDoor(d) { state.x = state.px = d.x; state.z = state.pz = d.z; state.yaw = d.yaw; state.heading = d.yaw + Math.PI; }
 
 // ---------- Bicara dengan warga ----------
 // Warga bercerita singkat tentang kisah Alkitab di tempat itu (beberapa kalimat, lalu ayat rujukan),
@@ -1247,11 +1432,20 @@ function update(dt, t) {
     if (ex - Math.abs(lx) < ez - Math.abs(lz)) lx = Math.sign(lx || 1) * ex; else lz = Math.sign(lz || 1) * ez;
     state.x = b.x + lx * b.c + lz * b.s; state.z = b.z - lx * b.s + lz * b.c;
   });
-  const ringR = Math.hypot(state.x, state.z);
-  if (Math.abs(ringR - WALL_R) < 1.75 && !inGate(Math.atan2(state.z, state.x))) {
-    const to = ringR < WALL_R ? WALL_R - 1.75 : WALL_R + 1.75;
-    state.x *= to / ringR; state.z *= to / ringR;
-  }
+  // Garis penghalang: tembok kota, tepi pelataran Bait Allah, sisi tangga (didorong ke sisi tempat pemain datang)
+  lines.forEach((l) => {
+    const dx = l.x2 - l.x1, dz = l.z2 - l.z1, len2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((state.x - l.x1) * dx + (state.z - l.z1) * dz) / len2));
+    const px = l.x1 + dx * t, pz = l.z1 + dz * t, ox = state.x - px, oz = state.z - pz, dist = Math.hypot(ox, oz), min = l.r + 0.45;
+    if (dist >= min) return;
+    let nx, nz;
+    if (dist > 0.0001) { nx = ox / dist; nz = oz / dist; } else { const n = Math.sqrt(len2); nx = -dz / n; nz = dx / n; }
+    // Jangan sampai menembus ke sisi lain: pakai sisi posisi sebelumnya
+    const side = (state.px - px) * nx + (state.pz - pz) * nz;
+    if (side < 0) { nx = -nx; nz = -nz; }
+    state.x = px + nx * min; state.z = pz + nz * min;
+  });
+  state.px = state.x; state.pz = state.z;
   const fromCenter = Math.hypot(state.x, state.z);
   if (fromCenter > WORLD) { state.x *= WORLD / fromCenter; state.z *= WORLD / fromCenter; }
   // Lompat
@@ -1260,7 +1454,8 @@ function update(dt, t) {
   state.vy -= 22 * dt; state.y = Math.max(0, state.y + state.vy * dt);
   if (state.y === 0) state.vy = 0;
 
-  player.position.set(state.x, state.y, state.z);
+  const groundY = heightAt(state.x, state.z);
+  player.position.set(state.x, groundY + state.y, state.z);
   let diff = state.heading - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.rotation.y += diff * Math.min(1, dt * 12);
@@ -1270,7 +1465,7 @@ function update(dt, t) {
   updateNpcs(dt);
 
   // Kamera orang ketiga
-  const aim = new THREE.Vector3(state.x, state.y + 1.5, state.z);
+  const aim = new THREE.Vector3(state.x, groundY + state.y + 1.5, state.z);
   const back = new THREE.Vector3(Math.sin(state.yaw) * Math.cos(state.pitch), Math.sin(state.pitch), Math.cos(state.yaw) * Math.cos(state.pitch));
   // Jika ada bangunan di antara pemain dan kamera, dekatkan kamera supaya tidak masuk ke dalam dinding
   ray.set(aim, back); ray.far = state.dist;
@@ -1278,9 +1473,10 @@ function update(dt, t) {
   const camDist = hit ? Math.max(1.5, hit.distance - 0.4) : state.dist;
   const target = aim.clone().addScaledVector(back, camDist);
   camera.position.lerp(target, hit ? 1 : Math.min(1, dt * 8));
-  camera.lookAt(state.x, state.y + 1.5, state.z);
+  camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.8); // kamera tidak masuk ke dalam bukit
+  camera.lookAt(aim);
   sky.position.copy(camera.position);
-  sun.position.set(state.x + 30, 50, state.z + 20); sun.target.position.set(state.x, 0, state.z);
+  sun.position.set(state.x + 30, groundY + 50, state.z + 20); sun.target.position.set(state.x, groundY, state.z);
 
   // Wilayah sekarang
   const here = placeName(state.x, state.z);
@@ -1327,7 +1523,7 @@ function update(dt, t) {
   // Awan dan bintang bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
   if (reduceMotion) return;
   stars.forEach((st) => { st.rotation.y = t * 1.5; st.position.y += Math.sin(t * 2) * 0.004; });
-  clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 130) c.position.x = -130; });
+  clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 350) c.position.x = -350; });
 }
 // Nama tempat untuk papan di atas layar dan pesan selamat datang
 
@@ -1383,12 +1579,13 @@ function applySnapshot(m) {
       const [sash, headCloth] = colorFor(p.i);
       let n = 0; for (const ch of p.i) n = (n * 7 + ch.charCodeAt(0)) >>> 0;
       const avatar = makePerson({ model: 'pria', tunic: TUNICS[n % TUNICS.length], sash, headCloth, skin: SKINS[n % SKINS.length], name: String(p.n || 'Pemain'), tagBg: 'rgba(15,23,42,0.6)' });
-      avatar.group.position.set(p.x, p.y, p.z);
+      avatar.group.position.set(p.x, heightAt(p.x, p.z) + p.y, p.z);
       scene.add(avatar.group);
-      o = { avatar, from: new THREE.Vector3(p.x, p.y, p.z), to: new THREE.Vector3(p.x, p.y, p.z), h: p.h, at: now };
+      // from/to: y = tinggi lompatan di atas tanah (sama seperti state.y), tinggi tanah ditambahkan saat digambar
+      o = { avatar, from: new THREE.Vector3(p.x, p.y, p.z), to: new THREE.Vector3(p.x, p.y, p.z), cur: new THREE.Vector3(p.x, p.y, p.z), h: p.h, at: now };
       others.set(p.i, o);
     }
-    o.from.copy(o.avatar.group.position);
+    o.from.copy(o.cur);
     o.to.set(p.x, p.y, p.z); o.h = p.h; o.at = now;
   });
   others.forEach((o, id) => { if (!ids.has(id)) { removeBubble(o.avatar); scene.remove(o.avatar.group); others.delete(id); } });
@@ -1401,13 +1598,14 @@ function updateLive(dt, t) {
     const k = Math.min(1, (now - o.at) / 160);
     const g = o.avatar.group;
     const wasX = g.position.x, wasZ = g.position.z;
-    g.position.lerpVectors(o.from, o.to, k);
+    o.cur.lerpVectors(o.from, o.to, k);
+    g.position.set(o.cur.x, heightAt(o.cur.x, o.cur.z) + o.cur.y, o.cur.z);
     let diff = o.h - g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     g.rotation.y += diff * Math.min(1, dt * 10);
     // Kecepatan dihaluskan supaya animasi jalan/lari tidak berkedip di antara kiriman server
     const step = Math.hypot(g.position.x - wasX, g.position.z - wasZ) / Math.max(dt, 0.001);
     o.speed = (o.speed || 0) * 0.85 + step * 0.15;
-    animatePerson(o.avatar, o.speed, g.position.y > 0.25);
+    animatePerson(o.avatar, o.speed, o.cur.y > 0.25);
     o.avatar.update(dt);
   });
   // Balon kata hilang setelah beberapa detik
@@ -1746,7 +1944,7 @@ missionUi.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') clo
 
 connectLive();
 
-window.__kota = { state, missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();

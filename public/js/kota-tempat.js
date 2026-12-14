@@ -1,38 +1,163 @@
-// Tempat-tempat di Kota Logos (Yerusalem). Dipakai bersama oleh browser (kota-logos.js) dan server
+// Peta Kota Logos: Yerusalem zaman Yesus. Dipakai bersama oleh browser (kota-logos.js) dan server
 // (misi harian "kunjungi tempat" dicek dari posisi pemain di src/routes/kotaLive.ts). Arah: -z = utara, +x = timur.
+// Satuan = meter di dalam game. Kota dibuat lebih kecil dari aslinya (sekitar 1/4) supaya bisa dijelajahi,
+// tetapi susunan bukit, lembah, dan letak tempat mengikuti Yerusalem abad pertama:
+// - Bukit Bait Allah (Gunung Moria) di sisi timur kota, di atas pelataran batu yang ditinggikan Herodes.
+// - Kota Atas di bukit barat, lebih tinggi dari pelataran Bait Allah.
+// - Lembah Tiropeon (tempat pasar) memisahkan kedua bukit, menurun ke selatan sampai Kolam Siloam.
+// - Kota Daud di punggung bukit sempit di selatan Bait Allah.
+// - Lembah Kidron di timur kota, lalu Bukit Zaitun (paling tinggi) di seberangnya.
+// - Kolam Betesda di utara Bait Allah, dekat Gerbang Domba (Yohanes 5:2).
 
-export const WORLD = 95;   // batas dunia: lingkaran berjari-jari 95
-export const WALL_R = 64;  // jari-jari tembok kota
-export const TEMPLE = { x: 0, z: -45, w: 38, d: 26 }; // Bait Allah di atas pelataran (utara)
+export const WORLD = 200; // batas dunia: lingkaran berjari-jari 200 dari pasar kota
 
-// Empat kawasan di dalam tembok Yerusalem, di sekitar pasar kota
-export const REGIONS = [
-  { name: 'Kolam Betesda', x: -34, z: -30, verse: 'Tempat Yesus menyembuhkan orang lumpuh (Yohanes 5)' },
-  { name: 'Pasar Domba', x: 34, z: -30, verse: 'Domba untuk persembahan di Bait Allah' },
-  { name: 'Kota Daud', x: 34, z: 32, verse: 'Kota tua Raja Daud dan Kolam Siloam (Yohanes 9)' },
-  { name: 'Kota Atas', x: -34, z: 32, verse: 'Tempat tinggal para imam dan pemuka kota' }
+// Pelataran Bait Allah (persegi panjang yang ditinggikan, tembok penahan di sekelilingnya)
+export const TEMPLE = { x: 55, z: -40, w: 70, d: 100, h: 16 };
+
+// Tembok kota (titik-titik sudut, searah jarum jam). Sisi timur pelataran Bait Allah sekaligus menjadi tembok kota.
+export const WALL = [
+  [-100, -80], [-45, -128], [20, -140], [62, -136], [90, -118], [90, 10], [82, 40], [76, 90], [52, 128],
+  [18, 134], [-22, 112], [-72, 90], [-104, 40], [-110, -20]
 ];
+
+// Gerbang kota: titik di tembok, nama dari kitab Nehemia
+export const GATES = [
+  { x: 90, z: -40, name: 'Gerbang Timur', sub: 'Menuju Bukit Zaitun' },
+  { x: 41, z: -138, name: 'Gerbang Domba', sub: 'Nehemia 3:1' },
+  { x: 79, z: 65, name: 'Gerbang Air', sub: 'Nehemia 3:26' },
+  { x: -47, z: 101, name: 'Gerbang Lembah', sub: 'Nehemia 2:13' }
+];
+export const GATE_HALF = 3.4; // setengah lebar celah gerbang
+
+// Pasar kota di dasar Lembah Tiropeon (titik awal pemain)
+export const PLAZA = { x: -5, z: 0, r: 13 };
+
+// Empat kawasan rumah game/materi
+export const REGIONS = [
+  { name: 'Kolam Betesda', x: 28, z: -116, verse: 'Tempat Yesus menyembuhkan orang lumpuh (Yohanes 5)' },
+  { name: 'Pasar Domba', x: -32, z: -100, verse: 'Domba untuk persembahan di Bait Allah' },
+  { name: 'Kota Daud', x: 50, z: 62, verse: 'Kota tua Raja Daud dan Kolam Siloam (Yohanes 9)' },
+  { name: 'Kota Atas', x: -62, z: 22, verse: 'Tempat tinggal para imam dan pemuka kota' }
+];
+export const SILOAM = { x: 32, z: 112 }; // Kolam Siloam di ujung selatan Kota Daud
+export const GETHSEMANE = { x: 128, z: -28 }; // Taman Getsemani di kaki Bukit Zaitun
+export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
+
+// Tangga naik ke pelataran Bait Allah: dari (x1, z1) di tepi pelataran turun ke (x2, z2), selebar w
+export const STAIRS = [
+  { name: 'barat', x1: TEMPLE.x - TEMPLE.w / 2, z1: -30, x2: 4, z2: -30, w: 7 },
+  { name: 'selatan', x1: 55, z1: TEMPLE.z + TEMPLE.d / 2, x2: 55, z2: 30, w: 16 },
+  { name: 'utara', x1: 55, z1: TEMPLE.z - TEMPLE.d / 2, x2: 55, z2: -106, w: 9 },
+  { name: 'timur', x1: TEMPLE.x + TEMPLE.w / 2, z1: -40, x2: 118, z2: -40, w: 7 }
+];
+
+// ---------- Bentuk tanah ----------
+const bump = (dx, dz, r) => Math.exp(-(dx * dx + dz * dz) / (r * r));
+// Jarak titik ke garis (x1, z1)-(x2, z2) beserta posisi relatifnya (0 = ujung pertama, 1 = ujung kedua)
+function toSegment(x, z, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1, len2 = dx * dx + dz * dz;
+  const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / len2));
+  return { d: Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t)), t };
+}
+function toLine(x, z, pts) {
+  let best = { d: Infinity, t: 0 };
+  for (let i = 1; i < pts.length; i++) {
+    const s = toSegment(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    if (s.d < best.d) best = s;
+  }
+  return best;
+}
+const HINNOM = [[-130, -60], [-118, 60], [-70, 120], [-10, 142], [50, 150], [100, 128]];
+// Tinggi tanah alami (tanpa pelataran dan tangga); juga dipakai untuk menggambar permukaan tanah
+function naturalHeight(x, z) {
+  let h = 5;
+  h += 13 * bump(x + 62, z - 18, 62);                     // bukit barat: Kota Atas
+  h += 6 * bump(x - 10, z + 125, 70);                     // dataran utara (Bezeta, Betesda)
+  const ridge = toSegment(x, z, 55, -90, 48, 120);        // punggung bukit timur: Bukit Bait Allah dan Kota Daud
+  h += (8 - 6 * ridge.t) * Math.exp(-((ridge.d / 30) ** 2));
+  const tyr = toSegment(x, z, 2, -70, 26, 125);           // Lembah Tiropeon, makin dalam ke selatan
+  h -= (2 + 5 * tyr.t) * Math.exp(-((tyr.d / 16) ** 2));
+  h -= 11 * Math.exp(-(((x - 110) / 12) ** 2));           // Lembah Kidron
+  h -= 9 * Math.exp(-((toLine(x, z, HINNOM).d / 15) ** 2)); // Lembah Hinom (barat dan selatan)
+  // Bukit Zaitun: naik dari Lembah Kidron sampai puncak sekitar x = 175, lalu turun pelan ke timur
+  const up = Math.max(0, Math.min(1, (x - 115) / 60)), down = Math.max(0, Math.min(1, (x - 175) / 80));
+  h += 36 * up * up * (3 - 2 * up) * (1 - 0.4 * down) * Math.exp(-(((z + 30) / 150) ** 2));
+  const r = Math.hypot(x, z);
+  if (r > 200) h += Math.min(1, (r - 200) / 120) ** 2 * (16 + 7 * Math.sin(Math.atan2(z, x) * 3 + 1)); // perbukitan jauh
+  h += 0.7 * Math.sin(x * 0.071) * Math.sin(z * 0.053);   // tanah sedikit bergelombang
+  return h;
+}
+// Tempat datar (pasar, kawasan, kolam): tanah diratakan dengan peralihan halus di tepinya
+const FLATS = [
+  { x: PLAZA.x, z: PLAZA.z, r: PLAZA.r + 3 },
+  ...REGIONS.map((g) => ({ x: g.x, z: g.z, r: 19 })),
+  { x: SILOAM.x, z: SILOAM.z, r: 7 },
+  { x: PASTURE.x, z: PASTURE.z, r: 10 }
+].map((f) => ({ ...f, h: naturalHeight(f.x, f.z) }));
+export function groundHeight(x, z) {
+  let h = naturalHeight(x, z);
+  for (const f of FLATS) {
+    const d = Math.hypot(x - f.x, z - f.z);
+    if (d < f.r + 10) {
+      const k = d <= f.r ? 1 : 1 - (d - f.r) / 10;
+      h += (f.h - h) * k * k * (3 - 2 * k);
+    }
+  }
+  return h;
+}
+export function onTemple(x, z) {
+  return Math.abs(x - TEMPLE.x) <= TEMPLE.w / 2 && Math.abs(z - TEMPLE.z) <= TEMPLE.d / 2;
+}
+// Tangga di titik ini (jika ada): t = 0 di tepi pelataran, 1 di kaki tangga
+export function stairAt(x, z) {
+  for (const s of STAIRS) {
+    const seg = toSegment(x, z, s.x1, s.z1, s.x2, s.z2);
+    const along = (s.x2 - s.x1) * (x - s.x1) + (s.z2 - s.z1) * (z - s.z1);
+    if (seg.d <= s.w / 2 && along >= 0 && seg.t < 1) return { stair: s, t: seg.t };
+  }
+  return null;
+}
+export const stairBottom = (s) => groundHeight(s.x2, s.z2);
+// Tinggi tempat kaki berpijak: tanah, pelataran Bait Allah, atau anak tangga
+export function heightAt(x, z) {
+  if (onTemple(x, z)) return TEMPLE.h;
+  const st = stairAt(x, z);
+  const g = groundHeight(x, z);
+  if (st) return Math.max(g, TEMPLE.h + (stairBottom(st.stair) - TEMPLE.h) * st.t);
+  return g;
+}
+
+// Apakah titik berada di dalam tembok kota
+export function insideWall(x, z) {
+  let inside = false;
+  for (let i = 0, j = WALL.length - 1; i < WALL.length; j = i++) {
+    const [xi, zi] = WALL[i], [xj, zj] = WALL[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
 
 // Nama tempat di titik (x, z) beserta keterangan singkatnya
 export function placeName(x, z) {
-  const r = Math.hypot(x, z);
-  if (r < 15) return { name: 'Pasar Kota', verse: 'Pusat keramaian Yerusalem' };
-  if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 2 && z < TEMPLE.z + TEMPLE.d / 2 + 2 && z > TEMPLE.z - TEMPLE.d / 2 - 2) return { name: 'Bait Allah', verse: 'Rumah-Ku akan disebut rumah doa (Matius 21:13)' };
-  if (r > WALL_R + 1.5) {
-    if (x > 0 && Math.abs(Math.atan2(z, x)) < 0.9) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
+  if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 3) return { name: 'Pasar Kota', verse: 'Pusat keramaian Yerusalem, di Lembah Tiropeon' };
+  if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 2 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 2) return { name: 'Bait Allah', verse: 'Rumah-Ku akan disebut rumah doa (Matius 21:13)' };
+  if (!insideWall(x, z)) {
+    if (x > 95) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
   }
-  const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 21);
-  return reg ? { name: reg.name, verse: reg.verse } : { name: 'Jalan Kota', verse: '' };
+  const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 22);
+  if (reg) return { name: reg.name, verse: reg.verse };
+  if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 12) return { name: 'Kota Daud', verse: 'Kolam Siloam: "Pergilah, basuhlah dirimu" (Yohanes 9:7)' };
+  return { name: 'Jalan Kota', verse: '' };
 }
 
 // Tempat yang bisa menjadi misi harian "kunjungi", dengan petunjuk arah dari pasar kota
 export const VISIT_PLACES = [
-  { name: 'Kolam Betesda', hint: 'di barat laut kota' },
-  { name: 'Pasar Domba', hint: 'di timur laut kota' },
-  { name: 'Kota Daud', hint: 'di tenggara kota, tempat Kolam Siloam' },
-  { name: 'Kota Atas', hint: 'di barat daya kota' },
-  { name: 'Bait Allah', hint: 'di utara kota' },
-  { name: 'Bukit Zaitun', hint: 'di luar Gerbang Timur' },
-  { name: 'Padang Gembala', hint: 'di luar Gerbang Air (selatan)' }
+  { name: 'Kolam Betesda', hint: 'di utara Bait Allah, dekat Gerbang Domba' },
+  { name: 'Pasar Domba', hint: 'di utara kota' },
+  { name: 'Kota Daud', hint: 'di selatan Bait Allah, menurun ke Kolam Siloam' },
+  { name: 'Kota Atas', hint: 'di bukit barat kota' },
+  { name: 'Bait Allah', hint: 'di timur kota, naik tangga ke pelataran' },
+  { name: 'Bukit Zaitun', hint: 'di luar Gerbang Timur, seberang Lembah Kidron' },
+  { name: 'Padang Gembala', hint: 'di luar Gerbang Lembah (barat daya)' }
 ];

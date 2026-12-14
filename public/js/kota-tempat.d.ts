@@ -1,7 +1,20 @@
 // Tipe untuk kota-tempat.js (dipakai juga oleh server TypeScript)
 export const WORLD: number;
-export const WALL_R: number;
-export const TEMPLE: { x: number; z: number; w: number; d: number };
+export const TEMPLE: { x: number; z: number; w: number; d: number; h: number };
+export const WALL: [number, number][];
+export const GATES: { x: number; z: number; name: string; sub: string }[];
+export const GATE_HALF: number;
+export const PLAZA: { x: number; z: number; r: number };
 export const REGIONS: { name: string; x: number; z: number; verse: string }[];
+export const SILOAM: { x: number; z: number };
+export const GETHSEMANE: { x: number; z: number };
+export const PASTURE: { x: number; z: number };
+export const STAIRS: { name: string; x1: number; z1: number; x2: number; z2: number; w: number }[];
+export function groundHeight(x: number, z: number): number;
+export function onTemple(x: number, z: number): boolean;
+export function stairAt(x: number, z: number): { stair: (typeof STAIRS)[number]; t: number } | null;
+export function stairBottom(s: (typeof STAIRS)[number]): number;
+export function heightAt(x: number, z: number): number;
+export function insideWall(x: number, z: number): boolean;
 export function placeName(x: number, z: number): { name: string; verse: string };
 export const VISIT_PLACES: { name: string; hint: string }[];

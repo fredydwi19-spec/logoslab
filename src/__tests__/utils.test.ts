@@ -13,7 +13,7 @@ import { weekStart, appHour } from "../utils/timezone";
 import { badgeEarned, kotaBadgeText, DISCOVERY_NAMES } from "../utils/kotaBadges";
 import { lastWeek, weekLabel, weekLabelFromKey, championText } from "../utils/weeklyChampions";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
-import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
+import { placeName, VISIT_PLACES, REGIONS, TEMPLE, GETHSEMANE, PASTURE, SILOAM, PLAZA, WORLD, STAIRS, groundHeight, heightAt, insideWall } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
@@ -454,9 +454,30 @@ describe("misi harian Kota Logos", () => {
   });
   it("semua tempat misi bisa dicapai lewat placeName", () => {
     REGIONS.forEach((r) => expect(placeName(r.x, r.z).name).toBe(r.name));
-    expect(placeName(0, -45).name).toBe("Bait Allah");
-    expect(placeName(80, 0).name).toBe("Bukit Zaitun");
-    expect(placeName(0, 80).name).toBe("Padang Gembala");
+    expect(placeName(TEMPLE.x, TEMPLE.z).name).toBe("Bait Allah");
+    expect(placeName(GETHSEMANE.x, GETHSEMANE.z).name).toBe("Bukit Zaitun");
+    expect(placeName(PASTURE.x, PASTURE.z).name).toBe("Padang Gembala");
+    expect(placeName(SILOAM.x, SILOAM.z).name).toBe("Kota Daud");
+    expect(placeName(PLAZA.x, PLAZA.z).name).toBe("Pasar Kota");
+    // Semua tempat misi ada di dalam batas dunia (server menolak posisi di luar WORLD)
+    [...REGIONS, TEMPLE, GETHSEMANE, PASTURE, SILOAM].forEach((p) => expect(Math.hypot(p.x, p.z)).toBeLessThan(WORLD));
+  });
+  it("peta kota: bukit dan lembah sesuai Yerusalem zaman Yesus", () => {
+    const atas = REGIONS.find((r) => r.name === "Kota Atas")!;
+    expect(groundHeight(atas.x, atas.z)).toBeGreaterThan(TEMPLE.h);                 // Kota Atas lebih tinggi dari pelataran
+    expect(groundHeight(PLAZA.x, PLAZA.z)).toBeLessThan(TEMPLE.h);                   // pasar di dasar Lembah Tiropeon
+    expect(groundHeight(SILOAM.x, SILOAM.z)).toBeLessThan(groundHeight(PLAZA.x, PLAZA.z)); // Siloam titik rendah
+    expect(groundHeight(112, -40)).toBeLessThan(0);                                  // Lembah Kidron
+    expect(groundHeight(175, -35)).toBeGreaterThan(TEMPLE.h + 15);                   // Bukit Zaitun paling tinggi
+    expect(heightAt(TEMPLE.x, TEMPLE.z)).toBe(TEMPLE.h);                             // berdiri di atas pelataran
+    expect(insideWall(PLAZA.x, PLAZA.z)).toBe(true);
+    expect(insideWall(GETHSEMANE.x, GETHSEMANE.z)).toBe(false);
+    // Tangga: ujung atas setinggi pelataran, ujung bawah setinggi tanah
+    STAIRS.forEach((st) => {
+      const ux = (st.x2 - st.x1), uz = (st.z2 - st.z1), len = Math.hypot(ux, uz);
+      expect(heightAt(st.x1 + ux / len * 0.5, st.z1 + uz / len * 0.5)).toBeGreaterThan(TEMPLE.h - 1);
+      expect(Math.abs(heightAt(st.x2 - ux / len * 0.3, st.z2 - uz / len * 0.3) - groundHeight(st.x2, st.z2))).toBeLessThan(1.5);
+    });
   });
 });
 
