@@ -90,9 +90,24 @@ export const UserDashboard = ({ username }: { username: string }) => {
               return new Date(dateStr).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             },
 
+            formatShortDate: function(dateStr) {
+              if (!dateStr) return '';
+              return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+            },
+
             formatDate: function(dateStr) {
               if (!dateStr) return '';
               return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            },
+
+            // Nama lencana yang ramah (bukan kode dari database)
+            getBadgeName: function(type) {
+              switch(type) {
+                case 'MATERI_TEKS_SELESAI': return 'Selesai Membaca';
+                case 'MATERI_VIDEO_SELESAI': return 'Selesai Menonton';
+                case 'GAME_SELESAI': return 'Tamat Game';
+                default: return 'Lencana';
+              }
             },
 
             // Ikon lencana (Bootstrap Icons, bukan emoji — lihat DESIGN_SYSTEM.md §07)
@@ -417,12 +432,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="champ.weekLabel"></p>
                   </div>
                 </template>
-                <template x-for="badge in unlockedBadges" :key="badge.claimedAt">
-                  <div class="flex flex-col items-center group cursor-help">
+                <template x-for="badge in unlockedBadges" :key="badge.id">
+                  <div class="flex flex-col items-center group cursor-help" :title="getBadgeName(badge.achievementType) + (badge.projectTitle ? ': ' + badge.projectTitle : '') + ' · ' + formatDate(badge.claimedAt)">
                     <div class="w-14 h-14 bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-300 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2">
                       <i class="bi text-amber-600" :class="getBadgeIcon(badge.achievementType)"></i>
                     </div>
-                    <p class="text-[9px] font-bold text-slate-500 text-center line-clamp-2" x-text="badge.achievementType.replace(/_/g, ' ')"></p>
+                    <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="getBadgeName(badge.achievementType)"></p>
+                    <p class="text-[9px] font-bold text-slate-500 text-center leading-tight line-clamp-2 break-words w-full" x-show="badge.projectTitle" x-text="badge.projectTitle"></p>
+                    <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(badge.claimedAt)"></p>
                   </div>
                 </template>
                 <template x-if="unlockedBadges.length === 0 && championBadges.length === 0">

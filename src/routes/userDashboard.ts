@@ -141,13 +141,17 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       myWeekRank = Number(ahead?.[0]?.n ?? 0) + 1;
     }
 
-    // 7. unlockedBadges
+    // 7. unlockedBadges (terbaru dulu) beserta judul materi/game-nya untuk nama lencana yang ramah
     const unlockedBadges = await db.select({
+      id: achievements.id,
       achievementType: achievements.achievementType,
+      projectTitle: projects.title,
       claimedAt: achievements.claimedAt
     })
     .from(achievements)
-    .where(eq(achievements.userId, userId));
+    .leftJoin(projects, eq(projects.id, achievements.projectId))
+    .where(eq(achievements.userId, userId))
+    .orderBy(desc(achievements.claimedAt), desc(achievements.id));
 
     // 8. Riwayat XP: jumlah per sumber + 10 baris terbaru
     const xpBySource = await db.select({ source: xpLogs.source, total: sql<number>`SUM(${xpLogs.amount})` })
