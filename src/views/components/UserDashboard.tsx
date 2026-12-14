@@ -13,6 +13,9 @@ export const UserDashboard = ({ username }: { username: string }) => {
             recommendedProjects: [],
             leaderboard: [],
             unlockedBadges: [],
+            xpHistory: { bySource: [], items: [], hasMore: false },
+            xpLoadingMore: false,
+            xpMoreError: '',
 
             init: async function() {
               try {
@@ -24,11 +27,48 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.recommendedProjects = data.recommendedProjects;
                 this.leaderboard = data.leaderboard;
                 this.unlockedBadges = data.unlockedBadges;
+                if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.loading = false;
               } catch (err) {
                 this.error = err.message;
                 this.loading = false;
               }
+            },
+
+            // Riwayat XP: muat 10 baris berikutnya
+            loadMoreXp: async function() {
+              this.xpLoadingMore = true; this.xpMoreError = '';
+              try {
+                var res = await fetch('/api/user/xp-history?offset=' + this.xpHistory.items.length, { credentials: 'include' });
+                if (!res.ok) throw new Error();
+                var page = await res.json();
+                this.xpHistory.items = this.xpHistory.items.concat(page.items);
+                this.xpHistory.hasMore = page.hasMore;
+              } catch (err) {
+                this.xpMoreError = 'Riwayat gagal dimuat. Coba lagi.';
+              }
+              this.xpLoadingMore = false;
+            },
+
+            // Nama, ikon, dan warna tiap sumber XP
+            xpSource: function(source) {
+              switch(source) {
+                case 'GAME': return { label: 'Game', icon: 'bi-controller', color: 'bg-primary/10 text-primary', bar: 'bg-primary' };
+                case 'JURNAL': return { label: 'Jurnal', icon: 'bi-journal-text', color: 'bg-success/10 text-success', bar: 'bg-success' };
+                case 'DUEL': return { label: 'Quiz Duel', icon: 'bi-trophy-fill', color: 'bg-accent/10 text-accent', bar: 'bg-accent' };
+                case 'MISI': return { label: 'Misi harian', icon: 'bi-bullseye', color: 'bg-highlight/30 text-primary', bar: 'bg-highlight' };
+                default: return { label: 'Sebelumnya', icon: 'bi-clock-history', color: 'bg-slate-100 text-slate-500', bar: 'bg-slate-300' };
+              }
+            },
+
+            xpPercent: function(total) {
+              var sum = this.xpHistory.bySource.reduce(function(a, r) { return a + r.total; }, 0);
+              return sum > 0 ? Math.max(2, Math.round(total * 100 / sum)) : 0;
+            },
+
+            formatDateTime: function(dateStr) {
+              if (!dateStr) return '';
+              return new Date(dateStr).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             },
 
             formatDate: function(dateStr) {
@@ -93,6 +133,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total XP</p>
                 <p class="text-xl font-black text-primary" x-text="stats.totalXp + ' XP'"></p>
+                <a href="#riwayat-xp" class="text-[10px] font-bold text-accent hover:underline">Lihat riwayat</a>
               </div>
             </div>
             <!-- Card 4 -->
@@ -180,6 +221,67 @@ export const UserDashboard = ({ username }: { username: string }) => {
               </div>
             </div>
           </div>
+
+          <!-- Riwayat XP: dari mana saja XP pemain berasal -->
+          <section id="riwayat-xp" class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="riwayat-xp-title">
+            <h3 id="riwayat-xp-title" class="text-sm font-black text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
+              <div class="w-1.5 h-4 bg-highlight rounded-full"></div> Riwayat XP
+            </h3>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <!-- Kiri: jumlah per sumber + cara mendapat XP -->
+              <div class="space-y-5">
+                <div class="space-y-3" x-show="xpHistory.bySource.length > 0">
+                  <template x-for="row in xpHistory.bySource" :key="row.source">
+                    <div>
+                      <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-1">
+                        <span class="flex items-center gap-1.5"><i class="bi" :class="xpSource(row.source).icon"></i><span x-text="xpSource(row.source).label"></span></span>
+                        <span class="text-primary font-black" x-text="row.total + ' XP'"></span>
+                      </div>
+                      <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" :class="xpSource(row.source).bar" :style="'width:' + xpPercent(row.total) + '%'"></div></div>
+                    </div>
+                  </template>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-100 p-4">
+                  <p class="text-xs font-black text-primary mb-2 flex items-center gap-1.5"><i class="bi bi-lightbulb-fill text-highlight"></i> Cara menambah XP</p>
+                  <ul class="space-y-1.5 text-xs text-slate-600">
+                    <li class="flex gap-2"><i class="bi bi-controller text-primary"></i><span><b>Game:</b> sebesar kenaikan skor terbaikmu di sebuah level.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-journal-text text-success"></i><span><b>Jurnal refleksi:</b> +20 XP, sekali untuk setiap game/materi (minimal 50 huruf).</span></li>
+                    <li class="flex gap-2"><i class="bi bi-trophy-fill text-accent"></i><span><b>Menang Quiz Duel:</b> +100 XP.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-bullseye text-primary"></i><span><b>Misi harian Kota Logos:</b> +30 XP per misi, bonus +60 XP bila ketiganya selesai.</span></li>
+                  </ul>
+                  <a href="/kota" class="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-accent hover:underline"><i class="bi bi-buildings"></i> Lihat misi hari ini di Kota Logos</a>
+                </div>
+              </div>
+              <!-- Kanan: daftar riwayat terbaru -->
+              <div class="lg:col-span-2">
+                <template x-if="xpHistory.items.length === 0">
+                  <div class="flex flex-col items-center justify-center py-10 text-center">
+                    <div class="text-4xl mb-3 text-slate-300"><i class="bi bi-lightning-charge"></i></div>
+                    <p class="text-sm font-bold text-slate-500 mb-1">Belum ada XP</p>
+                    <p class="text-xs text-slate-400">Mainkan game, tulis jurnal, atau selesaikan misi harian untuk mendapat XP pertamamu.</p>
+                  </div>
+                </template>
+                <ul class="divide-y divide-slate-100" x-show="xpHistory.items.length > 0">
+                  <template x-for="item in xpHistory.items" :key="item.id">
+                    <li class="flex items-center gap-3 py-3">
+                      <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" :class="xpSource(item.source).color"><i class="bi" :class="xpSource(item.source).icon"></i></div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-bold text-slate-800 truncate" x-text="item.label"></p>
+                        <p class="text-[11px] text-slate-400"><span x-text="xpSource(item.source).label"></span><span x-show="item.source !== 'AWAL'"> · <span x-text="formatDateTime(item.createdAt)"></span></span></p>
+                      </div>
+                      <span class="shrink-0 font-black text-sm text-success" x-text="'+' + item.amount + ' XP'"></span>
+                    </li>
+                  </template>
+                </ul>
+                <div class="mt-3 text-center" x-show="xpHistory.hasMore || xpMoreError">
+                  <p class="text-xs font-bold text-error mb-2" x-show="xpMoreError" x-text="xpMoreError" role="status"></p>
+                  <button type="button" @click="loadMoreXp()" :disabled="xpLoadingMore" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-primary hover:text-white text-primary font-black text-xs transition-colors disabled:opacity-60">
+                    <span x-show="!xpLoadingMore">Tampilkan lebih banyak</span><span x-show="xpLoadingMore">Memuat…</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
 
           <!-- Section 3: Leaderboard & Achievements -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

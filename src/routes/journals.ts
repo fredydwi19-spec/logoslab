@@ -4,6 +4,7 @@ import { db } from "../db/db";
 import { users, userJournals, projects } from "../db/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { recordActivity } from "../services/streakService";
+import { addXp } from "../services/xpService";
 
 // Aturan XP Jurnal Refleksi
 const JOURNAL_XP = 20;
@@ -68,9 +69,7 @@ export const journalsRoutes = new Elysia({ prefix: "/api/journals" })
         title: project.title.slice(0, 255),
         reflectionText,
       });
-      if (xpEarned > 0) {
-        await tx.update(users).set({ totalXp: sql`COALESCE(${users.totalXp}, 0) + ${xpEarned}` }).where(eq(users.id, userId));
-      }
+      await addXp(tx, userId, xpEarned, "JURNAL", `Jurnal refleksi: ${project.title}`);
     });
     await recordActivity(userId);
 

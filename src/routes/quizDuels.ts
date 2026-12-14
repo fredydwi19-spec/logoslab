@@ -3,6 +3,7 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db/db";
 import { users, projects, quizDuels, levelAttempts, questionBank } from "../db/schema";
 import { eq, or, desc, sql, and, isNotNull } from "drizzle-orm";
+import { addXp } from "../services/xpService";
 
 // Skor duel diambil dari sesi main Quiz yang sudah selesai milik pemain ini (dinilai server), bukan dari angka kiriman browser
 async function loadFinishedQuizAttempt(attemptId: string, userId: number) {
@@ -156,18 +157,22 @@ export const quizDuelsRoutes = new Elysia({ prefix: "/api/duels" })
       }
     }
 
-    await db.update(quizDuels).set({
-      opponentId: userId,
-      opponentScore: score,
-      opponentTimeSec: timeInSeconds,
-      status: "COMPLETED",
-      winnerId
-    }).where(eq(quizDuels.id, id));
-
-    // +100 XP to winner
-    if (winnerId) {
-      await db.execute(sql`UPDATE users SET total_xp = total_xp + 100 WHERE id = ${winnerId}`);
-    }
+    // Duel hanya bisa diselesaikan sekali: kiriman ganda (klik dua kali) tidak memberi XP dua kali
+    const [quiz] = await db.select({ title: projects.title }).from(projects).where(eq(projects.id, duel.quizId));
+    const finished = await db.transaction(async (tx) => {
+      const [res] = await tx.update(quizDuels).set({
+        opponentId: userId,
+        opponentScore: score,
+        opponentTimeSec: timeInSeconds,
+        status: "COMPLETED",
+        winnerId
+      }).where(and(eq(quizDuels.id, id), eq(quizDuels.status, "WAITING_OPPONENT")));
+      if (!res.affectedRows) return false;
+      // +100 XP untuk pemenang
+      if (winnerId) await addXp(tx, winnerId, 100, "DUEL", `Menang Quiz Duel: ${quiz?.title ?? "Quiz"}`);
+      return true;
+    });
+    if (!finished) return { success: false, error: "Duel already completed" };
 
     return {
       success: true,

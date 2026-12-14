@@ -397,3 +397,17 @@ export const dailyMissions = mysqlTable("daily_missions", {
 }, (table) => ({
   unq: unique("daily_missions_user_day_key").on(table.userId, table.day, table.missionKey),
 }));
+
+// Riwayat XP: satu baris = satu kali XP bertambah. users.total_xp tetap jadi angka totalnya;
+// tabel ini menjelaskan asal-usulnya. Semua penambahan XP lewat addXp() di src/services/xpService.ts.
+// AWAL = XP yang sudah ada sebelum riwayat mulai dicatat (14 Des 2026).
+export const xpLogs = mysqlTable("xp_logs", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  amount: int("amount").notNull(),
+  source: mysqlEnum("source", ["GAME", "JURNAL", "DUEL", "MISI", "AWAL"]).notNull(),
+  label: varchar("label", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdx: index("xp_logs_user_idx").on(table.userId, table.createdAt),
+}));

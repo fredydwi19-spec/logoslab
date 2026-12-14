@@ -8,6 +8,7 @@ import { publicAdventureScene, type AdventureScene } from "../utils/adventure";
 import { planBots } from "../utils/tangga";
 import { loadAdventureScenes } from "./adventure";
 import { recordActivity } from "../services/streakService";
+import { addXp } from "../services/xpService";
 
 type Project = typeof projects.$inferSelect;
 
@@ -452,9 +453,7 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
     const xpEarned = Math.max(0, score - previousBest);
     await db.transaction(async (tx) => {
       await tx.insert(userScores).values({ userId: user.id, projectId: project.id, score, level: attempt.level });
-      if (xpEarned > 0) {
-        await tx.update(users).set({ totalXp: sql`COALESCE(${users.totalXp}, 0) + ${xpEarned}` }).where(eq(users.id, user.id));
-      }
+      await addXp(tx, user.id, xpEarned, "GAME", `${project.title} · Level ${attempt.level}`);
     });
     await recordActivity(user.id);
     const nextLevel = before.levels.find(l => l.level === attempt.level + 1);

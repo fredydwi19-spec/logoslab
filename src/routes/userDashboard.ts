@@ -1,10 +1,29 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
-import { users, projects, userScores, materiReadProgress, achievements } from "../db/schema";
+import { users, projects, userScores, materiReadProgress, achievements, xpLogs } from "../db/schema";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { buildCatalogInfo } from "./levels";
 import { currentStreak } from "../services/streakService";
 import { jwt } from "@elysiajs/jwt";
+
+const XP_PAGE = 10; // jumlah baris riwayat XP per halaman
+
+// Riwayat XP pemain, terbaru dulu; baris AWAL (XP sebelum riwayat dicatat) selalu paling bawah.
+// offset = jumlah baris yang sudah tampil.
+async function xpHistoryPage(userId: number, offset: number) {
+  const rows = await db.select({ id: xpLogs.id, amount: xpLogs.amount, source: xpLogs.source, label: xpLogs.label, createdAt: xpLogs.createdAt })
+    .from(xpLogs).where(eq(xpLogs.userId, userId))
+    .orderBy(sql`${xpLogs.source} = 'AWAL'`, desc(xpLogs.createdAt), desc(xpLogs.id))
+    .limit(XP_PAGE + 1).offset(offset);
+  return { items: rows.slice(0, XP_PAGE), hasMore: rows.length > XP_PAGE };
+}
+
+async function userIdFrom(jwt: any, cookie: any): Promise<number | null> {
+  const value = cookie.auth?.value;
+  if (!value) return null;
+  const payload: any = await jwt.verify(value as string);
+  return payload ? Number(payload.id) : null;
+}
 
 export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
   .use(
@@ -92,7 +111,17 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     .from(achievements)
     .where(eq(achievements.userId, userId));
 
+    // 8. Riwayat XP: jumlah per sumber + 10 baris terbaru
+    const xpBySource = await db.select({ source: xpLogs.source, total: sql<number>`SUM(${xpLogs.amount})` })
+      .from(xpLogs).where(eq(xpLogs.userId, userId)).groupBy(xpLogs.source);
+    const xpHistory = {
+      bySource: xpBySource.map((r) => ({ source: r.source, total: Number(r.total) }))
+        .sort((a, b) => Number(a.source === "AWAL") - Number(b.source === "AWAL") || b.total - a.total),
+      ...(await xpHistoryPage(userId, 0)),
+    };
+
     return {
+      xpHistory,
       stats: {
         totalPlayed,
         completedCount,
@@ -104,4 +133,11 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       leaderboard,
       unlockedBadges
     };
+  })
+  // Halaman berikutnya riwayat XP (tombol "Tampilkan lebih banyak"); hanya riwayat milik pemain yang login
+  .get("/xp-history", async ({ jwt, cookie, query }) => {
+    const userId = await userIdFrom(jwt, cookie);
+    if (!userId) return new Response("Unauthorized", { status: 401 });
+    const offset = Math.min(10000, Math.max(0, Math.floor(Number((query as any).offset) || 0)));
+    return xpHistoryPage(userId, offset);
   });

@@ -3,8 +3,9 @@
 // yang diterima server, dan kegiatan belajar dari tabel level_attempts / materi_read_progress / user_journals.
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { dailyMissions, levelAttempts, materiReadProgress, projects, userJournals, users } from "../db/schema";
+import { dailyMissions, levelAttempts, materiReadProgress, projects, userJournals } from "../db/schema";
 import { appUtcOffset } from "../utils/timezone";
+import { addXp } from "./xpService";
 import { JOURNAL_XP_MIN_LENGTH } from "../routes/journals";
 import {
   BONUS_KEY, MISSION_BONUS_XP, MISSION_KEYS, MISSION_XP,
@@ -82,18 +83,16 @@ async function advance(userId: number, key: MissionKey, change: (mission: Missio
       ...(done ? { completedAt: now, xp: MISSION_XP } : {}),
     }).where(eq(dailyMissions.id, row.id));
     Object.assign(row, { progress, ...(next.seen ? { seen: JSON.stringify(next.seen) } : {}), ...(done ? { completedAt: now, xp: MISSION_XP } : {}) });
-    let xp = 0;
     if (done) {
-      xp += MISSION_XP;
+      await addXp(tx, userId, MISSION_XP, "MISI", `Misi harian: ${mission.title}`);
       finished.push(mission.title);
       const allDone = MISSION_KEYS.every((k) => rows.find((r) => r.missionKey === k)?.completedAt);
       if (allDone && !rows.some((r) => r.missionKey === BONUS_KEY)) {
         await tx.insert(dailyMissions).values({ userId, day, missionKey: BONUS_KEY, progress: 1, target: 1, xp: MISSION_BONUS_XP, completedAt: now });
         rows.push({ id: 0, userId, day, missionKey: BONUS_KEY, progress: 1, target: 1, seen: null, xp: MISSION_BONUS_XP, completedAt: now, createdAt: now });
-        xp += MISSION_BONUS_XP;
+        await addXp(tx, userId, MISSION_BONUS_XP, "MISI", "Bonus semua misi harian");
         finished.push("Semua misi hari ini");
       }
-      await tx.update(users).set({ totalXp: sql`COALESCE(${users.totalXp}, 0) + ${xp}` }).where(eq(users.id, userId));
     }
     return { state: buildState(day, missions, rows), finished };
   });
