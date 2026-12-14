@@ -9,7 +9,6 @@ export const FloatingChatWidget = ({ role, currentPage }: { role: string; curren
     <div
       id="logosAIWidget"
       x-data="logosAIChat()"
-      x-init="init()"
       class="fixed bottom-8 right-8 z-[200] flex flex-col items-end"
       style="pointer-events: none;"
     >

@@ -960,7 +960,7 @@ function moveJoy(e) {
 }
 ui.jump.addEventListener('pointerdown', (e) => { e.preventDefault(); input.jump = true; });
 
-// Geser layar untuk memutar kamera, roda mouse / cubit untuk zoom
+// Tekan + geser layar (mouse, touchpad, atau jari) untuk memutar kamera; dua jari di HP untuk zoom
 const drags = new Map();
 renderer.domElement.addEventListener('pointerdown', (e) => { drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -981,7 +981,22 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 const endDrag = (e) => drags.delete(e.pointerId);
 renderer.domElement.addEventListener('pointerup', endDrag);
 renderer.domElement.addEventListener('pointercancel', endDrag);
-renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); state.dist = Math.max(5, Math.min(18, state.dist + e.deltaY * 0.01)); }, { passive: false });
+// Roda mouse / touchpad: geser dua jari ke atas-bawah = zoom, ke kiri-kanan = putar kamera,
+// cubit dua jari (browser mengirimnya sebagai roda + ctrlKey) = zoom
+const zoomBy = (d) => { state.dist = Math.max(5, Math.min(18, state.dist + d)); };
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault(); // cegah zoom halaman dan geser-kembali (swipe back) browser
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; // ubah baris/halaman ke piksel
+  const dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (e.ctrlKey) { zoomBy(dy * 0.05); return; }
+  state.yaw += dx * 0.005;
+  zoomBy(dy * 0.01);
+}, { passive: false });
+// Safari (Mac) mengirim cubit touchpad sebagai gesture*, bukan roda
+let gestureScale = 1;
+renderer.domElement.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureScale = e.scale || 1; });
+renderer.domElement.addEventListener('gesturechange', (e) => { e.preventDefault(); const sc = e.scale || 1; zoomBy((gestureScale - sc) * 12); gestureScale = sc; });
+renderer.domElement.addEventListener('gestureend', (e) => e.preventDefault());
 
 // ---------- Masuk gedung ----------
 function placeUrl(place) {

@@ -31,6 +31,8 @@ Catatan: percobaan memindahkan sebagian halaman ke React (Agustus 2026) beserta 
 | Hosting | VPS (server sewaan); penyedia belum dipilih | |
 | Lingkungan lokal | `bun run dev` → http://localhost:8000 | |
 
+Catatan Alpine.js: fungsi `init()` di dalam `x-data` sudah dipanggil otomatis oleh Alpine. Jangan menambah `x-init="init()"`, karena `init()` akan berjalan dua kali (misalnya sambungan WebSocket atau pemuatan data terjadi dobel).
+
 ## 03 Struktur Folder
 ```
 src/index.tsx              # Titik awal aplikasi: pasang plugin, daftar route, halaman /dashboard/*
