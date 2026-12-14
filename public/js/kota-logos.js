@@ -1367,13 +1367,14 @@ function connectLive() {
   ws.onopen = () => { live.retry = 1000; live.lastSent = ''; };
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; live.u = m.u || null; }
+    if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; live.u = m.u || null; setChatMuted(m.muted || null); }
     else if (m.t === 'moved-away') { live.stopped = true; toast('Kota Logos dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
     else if (m.t === 'full') { live.stopped = true; toast('Kota sedang ramai. Kamu bermain sendiri dulu.'); }
     else if (m.t === 'snap') applySnapshot(m);
     else if (m.t === 'chat') onChat(m, true);
     else if (m.t === 'chat-hist') { clearChatLog(); (m.items || []).forEach((c) => onChat(c, false)); }
     else if (m.t === 'report-result') chatNote(String(m.text || ''));
+    else if (m.t === 'chat-muted') setChatMuted(m.muted || null);
     else if (m.t === 'chat-slow') chatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
   };
   ws.onclose = () => {
@@ -1433,11 +1434,12 @@ function updateLive(dt, t) {
 
 // ---------- Obrolan kota ----------
 // Pesan dari server selalu dipasang sebagai teks (textContent) atau digambar di kanvas, tidak pernah sebagai HTML.
-const chat = { log: [], unread: 0, open: false, menu: null };
+const chat = { log: [], unread: 0, open: false, menu: null, muted: null };
 const chatUi = {
   panel: $('kota-chat'), log: $('kota-chat-log'), empty: $('kota-chat-empty'), badge: $('kota-chat-badge'), openBtn: $('kota-chat-open'),
   form: $('kota-chat-form'), input: $('kota-chat-input'), quick: $('kota-chat-quick'), note: $('kota-chat-note'),
-  hidden: $('kota-chat-hidden'), hiddenText: $('kota-chat-hidden-text'), unhide: $('kota-chat-unhide')
+  hidden: $('kota-chat-hidden'), hiddenText: $('kota-chat-hidden-text'), unhide: $('kota-chat-unhide'),
+  muted: $('kota-chat-muted'), mutedText: $('kota-chat-muted-text')
 };
 const bubbles = new Map(); // tokoh -> { sprite, until }
 let noteTimer = 0;
@@ -1550,6 +1552,22 @@ function hidePlayer(u, name) {
   list.push({ u, n: String(name || 'Pemain').slice(0, 60) });
   try { localStorage.setItem(HIDE_KEY, JSON.stringify(list.slice(-50))); } catch (e) { /* penyimpanan penuh: abaikan */ }
 }
+// Larangan mengobrol dari Ketua Tim: kolom tulis dan pesan cepat dimatikan
+function muteLabel(mute) {
+  if (mute.until === null) return 'tanpa batas waktu';
+  const d = new Date(mute.until);
+  return 'sampai ' + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + ' pukul ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+function setChatMuted(mute) {
+  chat.muted = mute;
+  if (!chatUi.form) return;
+  chatUi.input.disabled = !!mute;
+  chatUi.input.placeholder = mute ? 'Kamu sedang dilarang mengobrol' : 'Tulis pesan…';
+  chatUi.form.querySelectorAll('button').forEach((b) => { b.disabled = !!mute; });
+  chatUi.quick.querySelectorAll('button').forEach((b) => { b.disabled = !!mute; });
+  chatUi.muted.classList.toggle('hidden', !mute);
+  if (mute) chatUi.mutedText.textContent = 'Kamu dilarang mengirim pesan ' + muteLabel(mute) + ' karena laporan pesan yang tidak sesuai aturan. Kamu tetap bisa bermain.';
+}
 function clearChatLog() { chat.log.length = 0; chat.menu = null; renderChatLog(); }
 function onChat(m, isNew) {
   const mine = m.i === live.you || (!!live.u && m.u === live.u); // juga pesan sendiri dari sambungan sebelumnya
@@ -1618,7 +1636,7 @@ if (chatUi.form) {
   (data.chatQuick || []).forEach((phrase) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'shrink-0 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold whitespace-nowrap';
+    b.className = 'shrink-0 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40 px-3 py-1 text-xs font-bold whitespace-nowrap';
     b.textContent = phrase;
     b.addEventListener('click', () => sendChat(phrase));
     chatUi.quick.appendChild(b);
@@ -1627,7 +1645,7 @@ if (chatUi.form) {
 
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();
