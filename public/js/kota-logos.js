@@ -1137,6 +1137,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { input.jump = true; e.preventDefault(); }
   if (e.code === 'KeyE' || e.code === 'Enter') enterDoor();
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
+  if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
+  if (e.code === 'Escape' && cityMap.open) closeMap();
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1395,7 +1397,7 @@ const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = talk.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
+  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
@@ -1521,6 +1523,7 @@ function update(dt, t) {
   }
   signs.forEach((sp) => { sp.visible = camera.position.distanceTo(sp.position) > 7; });
   // Awan dan bintang bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
+  if (t - cityMap.drawnAt > 0.1) { cityMap.drawnAt = t; drawMini(); if (cityMap.open) drawBigMap(); } // peta digambar ulang 10 kali per detik
   if (reduceMotion) return;
   stars.forEach((st) => { st.rotation.y = t * 1.5; st.position.y += Math.sin(t * 2) * 0.004; });
   clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 350) c.position.x = -350; });
@@ -1942,9 +1945,190 @@ missionUi.openBtn.addEventListener('click', () => (missions.open ? closeMissions
 $('kota-missions-close').addEventListener('click', closeMissions);
 missionUi.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMissions(); });
 
+// ---------- Peta kota ----------
+// Gambar dasar (tanah berbayang, jalan, tembok, pelataran, rumah) dibuat sekali di kanvas tersembunyi; peta kecil dan
+// peta besar menyalinnya lalu menambahkan titik yang bergerak (pemain, warga, pemain lain). Utara (-z) selalu di atas.
+const MAP = { x0: -150, z0: -200, w: 360, h: 400, s: 2 }; // batas peta (meter) dan piksel per meter gambar dasar
+const cityMap = { open: false, base: null, drawnAt: 0 };
+const mapUi = { mini: $('kota-mini'), miniCanvas: $('kota-mini-canvas'), panel: $('kota-map'), box: $('kota-map-box'), canvas: $('kota-map-canvas'), goal: $('kota-map-goal') };
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+// Titik tujuan untuk misi "kunjungi tempat" (nama sama dengan VISIT_PLACES di kota-tempat.js)
+const PLACE_POINTS = Object.fromEntries([
+  ...REGIONS.map((r) => [r.name, [r.x, r.z]]),
+  ['Bait Allah', [TEMPLE.x, TEMPLE.z]], ['Bukit Zaitun', [GETHSEMANE.x, GETHSEMANE.z]], ['Padang Gembala', [PASTURE.x, PASTURE.z]]
+]);
+// Nama tempat di peta besar: [x, z, teks, jenis] (jenis: kawasan / gerbang / alam)
+const MAP_LABELS = [
+  ...REGIONS.map((r) => [r.x, r.z - 15, r.name, 'kawasan']),
+  [TEMPLE.x, TEMPLE.z + 14, 'Bait Allah', 'kawasan'], [PLAZA.x, PLAZA.z + 19, 'Pasar Kota', 'kawasan'],
+  ...GATES.map((g) => [g.x, g.z, g.name, 'gerbang']),
+  [GETHSEMANE.x + 2, GETHSEMANE.z + 16, 'Getsemani', 'alam'], [172, -62, 'Bukit Zaitun', 'alam'], [110, 30, 'Lembah Kidron', 'alam'],
+  [16, 80, 'Lembah Tiropeon', 'alam'], [SILOAM.x - 2, SILOAM.z + 11, 'Kolam Siloam', 'alam'], [-82, 132, 'Lembah Hinom', 'alam'],
+  [PASTURE.x, PASTURE.z + 14, 'Padang Gembala', 'alam']
+];
+function buildBaseMap() {
+  const { x0, z0, w, h, s: S } = MAP;
+  // Tanah: satu titik per meter, warna dari tinggi dan arah lereng (cahaya dari barat laut), lalu diperbesar
+  const heights = new Float32Array((w + 2) * (h + 2));
+  for (let j = 0; j < h + 2; j++) for (let i = 0; i < w + 2; i++) heights[j * (w + 2) + i] = groundHeight(x0 + i - 0.5, z0 + j - 0.5);
+  const small = document.createElement('canvas'); small.width = w; small.height = h;
+  const sg = small.getContext('2d'), img = sg.createImageData(w, h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const at = (a, b) => heights[(j + 1 + b) * (w + 2) + (i + 1 + a)];
+    const x = x0 + i + 0.5, z = z0 + j + 0.5, hh = at(0, 0);
+    const slope = (at(1, 0) - at(-1, 0)) + (at(0, 1) - at(0, -1));
+    let k = Math.max(0.62, Math.min(1.15, 0.9 + slope * 0.12 + hh * 0.002));
+    const inside = insideWall(x, z);
+    const [r, g, b] = inside ? [214, 190, 146] : [168, 172, 116];
+    if (Math.hypot(x, z) > WORLD) k *= 0.62; // di luar batas dunia (tidak bisa didatangi)
+    const o = (j * w + i) * 4;
+    img.data[o] = Math.min(255, r * k); img.data[o + 1] = Math.min(255, g * k); img.data[o + 2] = Math.min(255, b * k); img.data[o + 3] = 255;
+  }
+  sg.putImageData(img, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = w * S; cv.height = h * S;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, cv.width, cv.height);
+  g.scale(S, S); g.translate(-x0, -z0); // mulai sekarang menggambar dalam satuan meter
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // Jalan batu
+  g.strokeStyle = 'rgba(247,240,222,0.95)'; g.lineWidth = 3.6;
+  Object.values(PATHS).forEach((pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); });
+  // Pasar kota
+  g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(PLAZA.x, PLAZA.z, PLAZA.r, 0, Math.PI * 2); g.fill();
+  // Pelataran Bait Allah dan tangga
+  g.fillStyle = '#EFE6D2'; g.strokeStyle = '#8C7B5A'; g.lineWidth = 1.6;
+  g.fillRect(TEMPLE.x - TEMPLE.w / 2, TEMPLE.z - TEMPLE.d / 2, TEMPLE.w, TEMPLE.d);
+  g.strokeRect(TEMPLE.x - TEMPLE.w / 2, TEMPLE.z - TEMPLE.d / 2, TEMPLE.w, TEMPLE.d);
+  STAIRS.forEach((st) => { g.strokeStyle = '#CDBB92'; g.lineCap = 'butt'; g.lineWidth = st.w; g.beginPath(); g.moveTo(st.x1, st.z1); g.lineTo(st.x2, st.z2); g.stroke(); });
+  g.lineCap = 'round';
+  // Kolam
+  g.fillStyle = hex(C.water);
+  g.fillRect(REGIONS[0].x - 3, REGIONS[0].z - 2, 6, 4);
+  g.beginPath(); g.arc(SILOAM.x, SILOAM.z, 3.5, 0, Math.PI * 2); g.fill();
+  // Rumah dan bangunan (kotak penghalang)
+  g.fillStyle = '#FBF6EA'; g.strokeStyle = 'rgba(90,70,40,0.35)'; g.lineWidth = 0.4;
+  boxes.forEach((bx) => {
+    g.save(); g.translate(bx.x, bx.z); g.transform(bx.c, -bx.s, bx.s, bx.c, 0, 0);
+    g.fillRect(-bx.hw, -bx.hd, bx.hw * 2, bx.hd * 2); g.strokeRect(-bx.hw, -bx.hd, bx.hw * 2, bx.hd * 2);
+    g.restore();
+  });
+  // Tembok kota (celah di gerbang) dan menara
+  g.strokeStyle = '#6B5A3E'; g.lineWidth = 2.6;
+  const ring = [...WALL, WALL[0]];
+  for (let i = 1; i < ring.length; i++) splitLine(ring[i - 1], ring[i], GATE_GAPS).forEach(([a, b]) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
+  // Rumah game/materi: titik berwarna jenis di depan pintu (Menara Tangga Yakub: kuning)
+  doors.forEach((d) => {
+    const kind = KIND[d.place.kind] || KIND.SOON;
+    g.fillStyle = hex(kind.color); g.strokeStyle = kind.color === C.white ? hex(C.primaryDark) : '#FFFFFF'; g.lineWidth = 0.7;
+    g.beginPath(); g.arc(d.x, d.z, 2.2, 0, Math.PI * 2); g.fill(); g.stroke();
+  });
+  cityMap.base = cv;
+}
+function missionGoal() {
+  const list = (missions.state && missions.state.missions) || [];
+  const visit = list.find((m) => m.key === 'KUNJUNGI' && !m.done && m.place);
+  return visit ? { name: visit.place, at: PLACE_POINTS[visit.place] } : null;
+}
+// Menggambar peta: (cx, cz) titik tengah (meter), scale piksel per meter, labels = tulis nama tempat
+function paintMap(cv, cx, cz, scale, labels) {
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = hex(C.primaryDark); g.fillRect(0, 0, cv.width, cv.height);
+  if (!cityMap.base) return;
+  const toX = (x) => cv.width / 2 + (x - cx) * scale, toY = (z) => cv.height / 2 + (z - cz) * scale;
+  g.imageSmoothingEnabled = true;
+  g.drawImage(cityMap.base, toX(MAP.x0), toY(MAP.z0), MAP.w * scale, MAP.h * scale);
+  const px = Math.max(1, cv.width / 240); // ukuran titik mengikuti ukuran kanvas
+  if (labels) {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    MAP_LABELS.forEach(([x, z, text, kind]) => {
+      g.font = (kind === 'kawasan' ? '800 ' : '700 ') + Math.round(px * (kind === 'kawasan' ? 5.2 : 4.4)) + 'px Inter, sans-serif';
+      g.lineWidth = px * 1.6; g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.fillStyle = kind === 'gerbang' ? hex(C.accent) : kind === 'alam' ? hex(C.success) : hex(C.primaryDark);
+      g.strokeText(text, toX(x), toY(z)); g.fillText(text, toX(x), toY(z));
+    });
+  }
+  // Tujuan misi "kunjungi tempat": lingkaran hijau; di peta kecil, panah di tepi bila tempatnya di luar layar
+  const goal = missionGoal();
+  if (goal && goal.at) {
+    const gx = toX(goal.at[0]), gy = toY(goal.at[1]);
+    const margin = px * 7, inView = gx > margin && gx < cv.width - margin && gy > margin && gy < cv.height - margin;
+    g.strokeStyle = hex(C.success); g.lineWidth = px * 1.6;
+    if (inView) { g.beginPath(); g.arc(gx, gy, px * 7, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(gx, gy, px * 3, 0, Math.PI * 2); g.stroke(); }
+    else {
+      const a = Math.atan2(gy - cv.height / 2, gx - cv.width / 2), r = Math.min(cv.width, cv.height) / 2 - margin;
+      const ex = cv.width / 2 + Math.cos(a) * r, ey = cv.height / 2 + Math.sin(a) * r;
+      g.fillStyle = hex(C.success); g.beginPath();
+      g.moveTo(ex + Math.cos(a) * px * 5, ey + Math.sin(a) * px * 5);
+      g.lineTo(ex + Math.cos(a + 2.4) * px * 4, ey + Math.sin(a + 2.4) * px * 4);
+      g.lineTo(ex + Math.cos(a - 2.4) * px * 4, ey + Math.sin(a - 2.4) * px * 4);
+      g.closePath(); g.fill();
+    }
+  }
+  // Warga yang bisa diajak bicara
+  g.fillStyle = hex(C.highlight); g.strokeStyle = hex(C.primaryDark); g.lineWidth = px * 0.6;
+  npcs.forEach((n) => { if (!n.talk) return; const p = n.person.group.position; g.beginPath(); g.arc(toX(p.x), toY(p.z), px * 1.8, 0, Math.PI * 2); g.fill(); g.stroke(); });
+  // Pemain lain
+  g.fillStyle = '#FFFFFF';
+  others.forEach((o) => { const p = o.avatar.group.position; g.beginPath(); g.arc(toX(p.x), toY(p.z), px * 2.2, 0, Math.PI * 2); g.fill(); g.stroke(); });
+  // Diri sendiri: segitiga Accent menunjuk arah hadap
+  const sx = toX(state.x), sy = toY(state.z), hx = Math.sin(state.heading), hz = Math.cos(state.heading);
+  g.fillStyle = hex(C.accent); g.strokeStyle = '#FFFFFF'; g.lineWidth = px * 0.9;
+  g.beginPath();
+  g.moveTo(sx + hx * px * 6, sy + hz * px * 6);
+  g.lineTo(sx - hx * px * 3.5 + hz * px * 3.8, sy - hz * px * 3.5 - hx * px * 3.8);
+  g.lineTo(sx - hx * px * 1.6, sy - hz * px * 1.6);
+  g.lineTo(sx - hx * px * 3.5 - hz * px * 3.8, sy - hz * px * 3.5 + hx * px * 3.8);
+  g.closePath(); g.fill(); g.stroke();
+}
+function fitCanvas(cv, cssW, cssH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+function drawMini() {
+  if (!mapUi.mini) return;
+  const r = mapUi.mini.getBoundingClientRect();
+  if (!r.width) return;
+  fitCanvas(mapUi.miniCanvas, r.width - 4, r.height - 4);
+  const view = 110; // lebar daerah yang terlihat (meter)
+  paintMap(mapUi.miniCanvas, state.x, state.z, mapUi.miniCanvas.width / view, false);
+}
+function drawBigMap() {
+  // Ukuran dari lebar kotak dan sisa tinggi layar (judul dan keterangan di atas-bawah peta ikut dihitung)
+  const box = mapUi.box.getBoundingClientRect(), shell = mapUi.box.parentElement.getBoundingClientRect();
+  const spareH = window.innerHeight * 0.98 - (shell.height - box.height) - 40;
+  const w = Math.max(200, Math.min(box.width - 24, spareH * MAP.w / MAP.h));
+  const h = w * MAP.h / MAP.w;
+  mapUi.canvas.style.width = w + 'px'; mapUi.canvas.style.height = h + 'px';
+  fitCanvas(mapUi.canvas, w, h);
+  paintMap(mapUi.canvas, MAP.x0 + MAP.w / 2, MAP.z0 + MAP.h / 2, mapUi.canvas.width / MAP.w, true);
+}
+function openMap() {
+  closeChat(); closeMissions();
+  cityMap.open = true;
+  mapUi.panel.classList.remove('hidden');
+  mapUi.mini.setAttribute('aria-expanded', 'true');
+  const goal = missionGoal();
+  mapUi.goal.classList.toggle('hidden', !goal);
+  drawBigMap();
+  $('kota-map-close').focus();
+}
+function closeMap() {
+  if (!cityMap.open) return;
+  cityMap.open = false;
+  mapUi.panel.classList.add('hidden');
+  mapUi.mini.setAttribute('aria-expanded', 'false');
+}
+function toggleMap() { if (cityMap.open) closeMap(); else openMap(); }
+mapUi.mini.addEventListener('click', openMap);
+$('kota-map-close').addEventListener('click', closeMap);
+mapUi.panel.addEventListener('click', (e) => { if (e.target === mapUi.panel) closeMap(); }); // ketuk di luar kotak peta
+// Gambar dasar dibuat sesudah kota tampil, supaya layar memuat tidak bertambah lama
+setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
+
 connectLive();
 
-window.__kota = { state, ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();
