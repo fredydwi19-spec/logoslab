@@ -118,11 +118,15 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
 
     <!-- Arena: kanvas lantai menara + papan posisi -->
     <div class="relative flex-1 min-h-0 flex gap-3 px-3 md:px-6 py-3">
-      <div x-ref="stage" class="relative flex-1 min-w-0 rounded-2xl overflow-hidden ring-1 ring-white/10 bg-primary-dark/40">
-        <canvas x-ref="canvas" @pointerdown="tapCanvas($event)" class="absolute inset-0 w-full h-full" :class="phase === 'play' && !myChoice && me.lives > 0 ? 'cursor-pointer' : ''" role="img" aria-label="Lantai Menara Pantau: empat pintu A sampai D"></canvas>
+      <!-- Arena 3D digambar oleh public/js/menara-pantau.js (kanvasnya ditaruh di dalam div ini) -->
+      <div x-ref="stage" data-menara-stage role="img" aria-label="Lantai Menara Pantau: empat pintu A sampai D"
+           @menara-door="choose($event.detail)" @menara-ready="sceneReady = true" @menara-error="sceneError = $event.detail"
+           class="relative flex-1 min-w-0 rounded-2xl overflow-hidden ring-1 ring-white/10 bg-primary-dark/40" style="touch-action:manipulation">
+        <div x-show="!sceneReady && !sceneError" class="absolute inset-0 flex items-center justify-center text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin mr-2"></i> Memuat menara…</div>
+        <div x-show="sceneError" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80"><p><i class="bi bi-door-closed-fill text-highlight text-3xl block mb-2"></i><span x-text="sceneError"></span></p></div>
 
         <!-- Pesan di tengah arena -->
-        <div x-show="banner" x-transition.opacity class="absolute inset-x-0 top-4 flex justify-center pointer-events-none px-3">
+        <div x-show="banner" x-transition.opacity class="absolute inset-x-0 bottom-4 z-10 flex justify-center pointer-events-none px-3">
           <div class="px-5 py-2 rounded-full font-black uppercase tracking-widest text-xs md:text-sm shadow-xl text-center"
                :class="bannerTone === 'good' ? 'bg-green-500 text-white' : (bannerTone === 'bad' ? 'bg-red-600 text-white' : 'bg-highlight text-primary')" x-text="banner"></div>
         </div>
@@ -131,7 +135,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         </div>
 
         <!-- Obrolan saat bermain (ruang bersama): pesan baru tampil sebentar; tombol obrolan membuka kolom tulis -->
-        <div x-show="mode === 'room' && !chatOpen && inGame()" class="absolute left-2 bottom-2 max-w-[80%] space-y-1 pointer-events-none" aria-hidden="true">
+        <div x-show="mode === 'room' && !chatOpen && inGame()" class="absolute left-2 bottom-16 z-10 max-w-[80%] space-y-1 pointer-events-none" aria-hidden="true">
           <template x-for="c in visibleChat().filter(function (c) { return c.fresh; }).slice(-3)" :key="c.key">
             <p class="w-fit max-w-full rounded-xl bg-primary-dark/80 px-2.5 py-1 text-xs leading-snug break-words"><b :class="c.mine ? 'text-highlight' : ''" x-text="c.name + ': '"></b><span x-text="c.text"></span></p>
           </template>
@@ -318,39 +322,29 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
     @media (prefers-reduced-motion: reduce) { .mp-pulse { animation: none; } }
   </style>
 
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+  <script type="module" src="/public/js/menara-pantau.js?v=5"></script>
   <script>
   (function () {
     var CONFIG = ${config};
     var LETTERS = ['A', 'B', 'C', 'D'];
     var QUESTION_SECONDS = CONFIG.questionSeconds, MAX_TOWER = CONFIG.maxTower;
-    // Dunia permainan memakai satuan tetap 860 x 560, lalu diperbesar/diperkecil mengikuti ukuran layar
-    var LW = 860, LH = 560, FLOOR_Y = 400, DOOR_W = 112, DOOR_H = 196, WAIT_Y = 500;
-    var DOOR_X = [190, 350, 510, 670];
-    var PLAYER_W = 30, PLAYER_H = 44, WALK_SPEED = 300;
+    // Urutan animasi setelah waktu habis (detik sejak pintu mulai terbuka); dipakai juga gambar 3D (G.timing):
+    // pintu terbuka -> semua berjalan ke antrean pintunya -> masuk satu per satu -> naik tangga atau jatuh ke jurang
+    var TIMING = { open: 0.6, walk: 1.4, enter: 2.1, gap: 0.24, step: 0.6, climb: 1.6 };
     var COLORS = ['#FF5722', '#FFFFFF', '#FFC107', '#4ADE80', '#60A5FA', '#F472B6', '#A78BFA', '#2DD4BF', '#FB923C', '#CBD5E1'];
-    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Urutan animasi setelah waktu habis (detik sejak pintu mulai terbuka):
-    // pintu terbuka -> semua berjalan ke pintunya -> masuk satu per satu -> naik tangga atau jatuh ke jurang
-    var T_OPEN = 0.5, D_WALK = 1.3, T_ENTER = 1.9, T_GAP = 0.18, D_ENTER = 0.35, D_CLIMB = 1.1, D_FALL = 1.1;
-    var REVEAL_SOLO_MS = 5400;
-    var G_REVEALING = false;
+    var REVEAL_SOLO_MS = 6300;
 
-    function doorX(letter) { return DOOR_X[LETTERS.indexOf(letter)]; }
-    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
-    function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
-    // Tempat menunggu di depan pintu, berjajar dari kiri ke kanan
-    function waitSpot(i, n) { return n <= 1 ? 430 : 110 + i * (640 / (n - 1)); }
     function post(url, body) {
       return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
         .then(function (res) { return res.json().then(function (json) { if (!res.ok) throw new Error(json.error || 'Gagal terhubung ke server.'); return json; }); });
     }
 
     window.menaraPantau = function () {
-      // Data gambar (diperbarui 60x per detik) disimpan di luar Alpine supaya ringan
+      // Keadaan yang dibaca gambar 3D (public/js/menara-pantau.js) disimpan di luar Alpine supaya ringan
       var G = {
-        ctx: null, dpr: 1, scale: 1, offX: 0, offY: 0, raf: 0, last: 0,
-        avatars: [], me: null, round: null, timerEnd: 0,
-        revealAt: 0, correct: null, fadeAt: 0, sparkles: [],
+        raf: 0, avatars: [], me: null, round: null, timerEnd: 0, timing: TIMING,
+        revealAt: 0, correct: null, fadeAt: 0, floor: 0, tower: MAX_TOWER, myChoice: '', canPick: false,
         says: {} // balon kata obrolan: id pemain -> { text, until }
       };
 
@@ -358,6 +352,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         QUESTION_SECONDS: QUESTION_SECONDS, doors: LETTERS,
         phase: 'lobby', loading: true, starting: false, error: '',
         levels: [], level: 1, tower: MAX_TOWER, countdown: 3,
+        sceneReady: false, sceneError: '',
         attemptId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS, myChoice: '',
         banner: '', bannerTone: 'info', reveal: null, result: null,
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
@@ -372,11 +367,9 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         init: function () {
           var self = this;
           this.loadHidden();
-          G.ctx = this.$refs.canvas.getContext('2d');
-          this.$refs.canvas._menara = G; // dibaca oleh uji otomatis (posisi pemain dan pintu), tidak berisi kunci jawaban sebelum waktu habis
-          var resize = function () { self.resize(); };
-          new ResizeObserver(resize).observe(this.$refs.stage);
-          resize();
+          this.$refs.stage._menara = G; // dibaca gambar 3D dan uji otomatis; tidak berisi kunci jawaban sebelum waktu habis
+          if (this.$refs.stage.dataset.menara === 'ready') this.sceneReady = true;
+          if (this.$refs.stage.dataset.menara === 'error') this.sceneError = this.$refs.stage.dataset.menaraError || '';
           window.addEventListener('keydown', function (e) { self.onKey(e); });
           if (CONFIG.roomCode) {
             this.phase = 'room'; this.loading = false;
@@ -389,19 +382,8 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           }).catch(function () { self.error = 'Gagal memuat level. Periksa koneksi lalu muat ulang halaman.'; })
             .finally(function () { self.loading = false; });
           this.resetFloor(0);
-          G.last = performance.now();
           var loop = function (now) { self.frame(now); G.raf = requestAnimationFrame(loop); };
           G.raf = requestAnimationFrame(loop);
-        },
-
-        resize: function () {
-          var stage = this.$refs.stage, canvas = this.$refs.canvas;
-          G.dpr = window.devicePixelRatio || 1;
-          canvas.width = Math.round(stage.clientWidth * G.dpr);
-          canvas.height = Math.round(stage.clientHeight * G.dpr);
-          G.scale = Math.min(canvas.width / LW, canvas.height / LH);
-          G.offX = (canvas.width - LW * G.scale) / 2;
-          G.offY = (canvas.height - LH * G.scale) / 2;
         },
 
         // Tombol keyboard A–D atau 1–4 memilih pintu
@@ -413,15 +395,6 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           if (i === -1) return;
           e.preventDefault();
           this.choose(LETTERS[i]);
-        },
-        // Ketuk/klik pintu di kanvas
-        tapCanvas: function (e) {
-          if (this.phase !== 'play') return;
-          var rect = this.$refs.canvas.getBoundingClientRect();
-          var x = ((e.clientX - rect.left) * G.dpr - G.offX) / G.scale, y = ((e.clientY - rect.top) * G.dpr - G.offY) / G.scale;
-          if (y < FLOOR_Y - DOOR_H - 50 || y > FLOOR_Y + 20) return;
-          var i = DOOR_X.findIndex(function (cx) { return Math.abs(x - cx) <= DOOR_W / 2 + 10; });
-          if (i !== -1) this.choose(LETTERS[i]);
         },
         choiceHint: function () {
           if (this.me.lives <= 0) return 'Nyawamu habis. Kamu menonton.';
@@ -435,7 +408,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         choose: function (letter) {
           if (this.phase !== 'play' || this.myChoice || this.me.lives <= 0 || !G.me || LETTERS.indexOf(letter) === -1) return;
           this.myChoice = letter;
-          G.me.picked = true; G.me.tx = doorX(letter); G.me.ty = FLOOR_Y + 16;
+          G.me.picked = true; G.me.chosen = letter;
           if (this.mode === 'room') this.sendLive({ t: 'pick', door: letter });
           else {
             // Jawaban langsung dicatat server (pilihan pertama dikunci); hasilnya baru ditampilkan saat waktu habis
@@ -609,7 +582,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
             this.phase = 'play';
             (m.picked || []).forEach(function (id) { var a = G.avatars.find(function (x) { return x.id === id; }); if (a) a.picked = true; });
             // Sambung ulang setelah memilih: pintu tetap terkunci
-            if (m.mine && G.me) { this.myChoice = m.mine; G.me.picked = true; G.me.x = G.me.tx = doorX(m.mine); G.me.y = G.me.ty = FLOOR_Y + 16; }
+            if (m.mine && G.me) { this.myChoice = m.mine; G.me.picked = true; G.me.chosen = m.mine; }
             if (this.me.lives <= 0) { this.banner = 'Nyawamu habis. Kamu menonton.'; this.bannerTone = 'info'; }
             return;
           }
@@ -679,18 +652,16 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         // Lantai baru: pintu tertutup, pemain di lantai ini berdiri berjajar di depan pintu
         resetFloor: function (floor) {
           var self = this;
-          G.revealAt = 0; G.correct = null; G.sparkles = []; G.fadeAt = performance.now();
+          G.revealAt = 0; G.correct = null; G.fadeAt = performance.now();
           var list = (this.players.length ? this.players : [{ id: 'me', isMe: true, color: COLORS[0], floor: 0, lives: 3, name: 'Kamu' }])
             .filter(function (p) { return p.lives > 0 && p.floor === floor; });
           // Pemain sendiri di tengah barisan supaya mudah ditemukan
           var me = list.filter(function (p) { return p.isMe; }), others = list.filter(function (p) { return !p.isMe; });
           var half = Math.floor(others.length / 2);
           list = others.slice(0, half).concat(me, others.slice(half));
-          G.avatars = list.map(function (p, i) {
-            var x = waitSpot(i, list.length);
-            return { id: p.id, isMe: p.isMe, bot: self.mode === 'room' ? !!p.bot : !p.isMe, color: p.color, name: p.isMe ? 'Kamu' : p.name.replace(' (bot)', ''),
-              x: x, y: WAIT_Y, tx: x, ty: WAIT_Y, face: 1, picked: false, pickAt: 0,
-              door: '', queue: 0, from: null };
+          G.avatars = list.map(function (p) {
+            return { id: p.id, isMe: p.isMe, bot: self.mode === 'room' ? !!p.bot : !p.isMe, color: p.color, name: p.isMe ? 'Kamu' : p.name,
+              picked: false, pickAt: 0, chosen: '', door: '', queue: 0 };
           });
           G.me = G.avatars.find(function (a) { return a.isMe; }) || null;
         },
@@ -769,13 +740,10 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           // Pemain sendiri masuk lebih dulu di antrean pintunya
           G.avatars.slice().sort(function (a, b) { return (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0); }).forEach(function (a) {
             a.door = picks[a.id] || '';
-            a.from = { x: a.x, y: a.y };
             if (a.door) a.queue = queues[a.door]++;
           });
-          var x = doorX(correct);
-          for (var s = 0; s < 22; s++) G.sparkles.push({ x: x + (Math.random() - 0.5) * DOOR_W, y: FLOOR_Y - Math.random() * DOOR_H, vy: -60 - Math.random() * 100, life: 1 + Math.random() * 0.6, delay: T_OPEN });
           var mine = G.me && G.me.door;
-          return Math.round((mine ? T_ENTER + D_ENTER + 0.35 : T_OPEN + 0.4) * 1000);
+          return Math.round((mine ? TIMING.enter + TIMING.step + 0.45 : TIMING.open + 0.5) * 1000);
         },
 
         finish: function () {
@@ -809,266 +777,19 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           this.myRank = mine ? mine.rank : 1;
         },
 
-        // --- Gerak dan gambar tiap frame ---
+        // --- Tiap frame: hitung mundur dan keadaan untuk gambar 3D ---
         frame: function (now) {
-          var dt = Math.min(0.033, (now - G.last) / 1000); G.last = now;
           if (this.phase === 'play') {
             var left = Math.max(0, (G.timerEnd - now) / 1000);
             this.timeLeft = Math.ceil(left);
             if (this.mode !== 'room') G.avatars.forEach(function (a) { if (!a.isMe && a.pickAt && now >= a.pickAt) a.picked = true; });
             if (left <= 0) this.endRound();
           }
-          this.step(dt);
-          this.draw(now);
-        },
-
-        // Sebelum pintu dibuka: tokoh berjalan menuju tujuannya (pemain sendiri ke depan pintu pilihannya)
-        step: function (dt) {
-          if (G.revealAt) return;
-          G.avatars.forEach(function (a) {
-            var dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
-            if (d < 1) { a.x = a.tx; a.y = a.ty; a.moving = false; return; }
-            var k = Math.min(1, WALK_SPEED * dt / d);
-            a.x += dx * k; a.y += dy * k; a.moving = true;
-            if (Math.abs(dx) > 1) a.face = dx > 0 ? 1 : -1;
-          });
-        },
-
-        // Posisi tokoh pada waktu t (detik sejak pintu dibuka). inside = sedang di dalam lubang pintu (digambar terpotong bingkai pintu)
-        pose: function (a, t) {
-          var p = { x: a.x, y: a.y, s: 1, alpha: 1, rot: 0, inside: false, moving: !!a.moving, face: a.face };
-          if (!G.revealAt || !a.door) return p;
-          var dx = doorX(a.door), stepX = dx + (a.queue % 3 - 1) * 18, stepY = FLOOR_Y + 16 + Math.min(a.queue, 4) * 6;
-          if (t < T_OPEN) { p.x = a.from.x; p.y = a.from.y; return p; }
-          var w = clamp01((t - T_OPEN) / D_WALK), e = ease(w);
-          p.x = a.from.x + (stepX - a.from.x) * e; p.y = a.from.y + (stepY - a.from.y) * e;
-          p.moving = w > 0 && w < 1; if (p.moving && Math.abs(stepX - a.from.x) > 2) p.face = stepX > a.from.x ? 1 : -1;
-          var te = T_ENTER + a.queue * T_GAP;
-          if (t < te) return p;
-          var u = clamp01((t - te) / D_ENTER);
-          p.x = stepX + (dx - stepX) * u; p.y = stepY + (FLOOR_Y - stepY) * u; p.s = 1 - 0.2 * u; p.moving = u < 1; p.inside = u > 0.4;
-          if (u < 1) return p;
-          var tt = t - te - D_ENTER;
-          if (a.door === G.correct) {
-            // Naik tangga di balik pintu: bergerak ke kanan atas sambil mengecil, lalu menghilang
-            var c = clamp01(tt / D_CLIMB);
-            p.x = dx - 4 + 30 * c; p.y = FLOOR_Y - (DOOR_H - 70) * c - Math.abs(Math.sin(c * Math.PI * 5)) * 5;
-            p.s = 0.8 - 0.3 * c; p.face = 1; p.moving = c < 1; p.alpha = c < 0.75 ? 1 : 1 - (c - 0.75) / 0.25;
-          } else {
-            // Jurang: tokoh goyah sebentar di tepi, lalu jatuh berputar dan mengecil menuju dasar jurang (tengah lingkaran)
-            var f = clamp01(tt / D_FALL);
-            if (f < 0.2) { p.rot = Math.sin(f * 60) * 0.12; p.s = 0.8; }
-            else {
-              var g = (f - 0.2) / 0.8;
-              p.y = FLOOR_Y - 18 * g; p.s = 0.8 * (1 - 0.92 * g * g); p.rot = g * 5 * (a.queue % 2 ? 1 : -1);
-            }
-            p.moving = false; p.alpha = f < 0.85 ? 1 : 1 - (f - 0.85) / 0.15;
-          }
-          return p;
-        },
-
-        draw: function (now) {
-          var ctx = G.ctx, cv = this.$refs.canvas, self = this;
-          if (!ctx) return;
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.fillStyle = '#121858'; ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.setTransform(G.scale, 0, 0, G.scale, G.offX, G.offY);
-          var floor = this.me.floor, t = G.revealAt ? (now - G.revealAt) / 1000 : 0;
-          var open = G.revealAt ? ease(clamp01(t / T_OPEN)) : 0;
-
-          // Dinding batu menara
-          var wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
-          wall.addColorStop(0, '#121858'); wall.addColorStop(1, '#1A237E');
-          ctx.fillStyle = wall; ctx.fillRect(0, 0, LW, FLOOR_Y);
-          ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
-          for (var row = 0; row * 34 < FLOOR_Y; row++) {
-            var by = FLOOR_Y - row * 34;
-            ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(LW, by); ctx.stroke();
-            for (var bx = (row % 2) * 40; bx < LW; bx += 80) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 34); ctx.stroke(); }
-          }
-          // Jendela celah di antara pintu, memperlihatkan langit
-          [270, 430, 590].forEach(function (wx) {
-            ctx.fillStyle = 'rgba(255,193,7,' + (0.12 + Math.min(floor, 10) * 0.02) + ')';
-            roundRect(ctx, wx - 7, 70, 14, 60, 7); ctx.fill();
-          });
-          // Lantai depan
-          var ground = ctx.createLinearGradient(0, FLOOR_Y, 0, LH);
-          ground.addColorStop(0, '#475569'); ground.addColorStop(1, '#121858');
-          ctx.fillStyle = ground; ctx.fillRect(0, FLOOR_Y, LW, LH - FLOOR_Y);
-          ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, FLOOR_Y, LW, 3);
-
-          // Penanda lantai: tulisan kiri atas dan menara kecil di kanan atas (lantai yang sudah dilewati berwarna emas)
-          ctx.save();
-          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '700 16px Poppins, sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText('LANTAI ' + floor + ' / ' + this.tower, 24, 40);
-          var stepH = 130 / this.tower;
-          for (var i = 0; i < this.tower; i++) {
-            ctx.fillStyle = i < floor ? 'rgba(255,193,7,0.85)' : 'rgba(255,255,255,0.12)';
-            roundRect(ctx, LW - 70, 180 - (i + 1) * stepH, 40, Math.max(3, stepH - 3), 2); ctx.fill();
-          }
-          ctx.fillStyle = '#FFC107'; ctx.font = '900 20px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', LW - 50, 40);
-          ctx.restore();
-
-          // Empat pintu
-          LETTERS.forEach(function (letter, i) { drawDoor(ctx, letter, DOOR_X[i], open, G.correct, self.myChoice === letter, G.scale); });
-
-          // Tokoh: yang di dalam lubang pintu digambar terpotong bingkai pintu, sisanya di depan
-          G_REVEALING = !!G.revealAt; // nama bot disembunyikan saat berjalan ke pintu supaya tidak bertumpuk
-          var poses = G.avatars.map(function (a) { return { a: a, p: self.pose(a, t) }; });
-          poses.filter(function (o) { return o.p.inside; }).forEach(function (o) {
-            ctx.save(); archPath(ctx, doorX(o.a.door), FLOOR_Y - DOOR_H, DOOR_W, DOOR_H); ctx.clip();
-            drawAvatar(ctx, o.a, o.p, now, G.scale, false);
-            ctx.restore();
-          });
-          poses.filter(function (o) { return !o.p.inside; })
-            .sort(function (x, y) { return (x.a.isMe ? 1 : 0) - (y.a.isMe ? 1 : 0) || x.p.y - y.p.y; })
-            .forEach(function (o) {
-              drawAvatar(ctx, o.a, o.p, now, G.scale, !G.revealAt && o.a.picked && !o.a.isMe);
-              var say = G.says[o.a.id];
-              if (say && now < say.until) drawBubble(ctx, o.p, say.text);
-            });
-
-          // Kilau emas di pintu yang benar
-          G.sparkles.forEach(function (s) {
-            if (t < s.delay) return;
-            var life = s.life - (t - s.delay) * 0.8;
-            if (life <= 0) return;
-            ctx.fillStyle = 'rgba(255,193,7,' + Math.min(1, life) + ')';
-            ctx.beginPath(); ctx.arc(s.x, s.y + s.vy * (t - s.delay), 3, 0, Math.PI * 2); ctx.fill();
-          });
-
-          // Lantai baru muncul perlahan
-          var fade = 1 - (now - G.fadeAt) / 450;
-          if (fade > 0 && !reduceMotion) { ctx.fillStyle = 'rgba(18,24,88,' + fade + ')'; ctx.fillRect(0, 0, LW, LH); }
+          G.floor = this.me.floor; G.tower = this.tower; G.myChoice = this.myChoice;
+          G.canPick = this.phase === 'play' && !this.myChoice && this.me.lives > 0;
         }
       };
     };
-
-    // Lubang pintu: persegi dengan atap lengkung
-    function archPath(ctx, cx, top, w, h) {
-      var r = w / 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - r, top + h); ctx.lineTo(cx - r, top + r);
-      ctx.arc(cx, top + r, r, Math.PI, 0);
-      ctx.lineTo(cx + r, top + h); ctx.closePath();
-    }
-
-    // Satu pintu (correct = huruf pintu benar setelah waktu habis, atau null): isi di baliknya (tangga emas atau jurang gelap), daun pintu yang membuka, bingkai batu, dan huruf
-    function drawDoor(ctx, letter, cx, open, correct, mine, scale) {
-      var top = FLOOR_Y - DOOR_H, left = cx - DOOR_W / 2, r = DOOR_W / 2;
-      var revealed = !!correct, good = revealed && letter === correct;
-      ctx.save();
-      archPath(ctx, cx, top, DOOR_W, DOOR_H); ctx.clip();
-      if (open > 0) {
-        if (good) {
-          var light = ctx.createLinearGradient(0, top, 0, FLOOR_Y);
-          light.addColorStop(0, '#FFFFFF'); light.addColorStop(1, '#FFC107');
-          ctx.fillStyle = light; ctx.fillRect(left, top, DOOR_W, DOOR_H);
-          // Anak tangga naik ke kanan atas
-          for (var s = 0; s < 8; s++) {
-            var sy = FLOOR_Y - (s + 1) * 18, sx = left + 8 + s * 9;
-            ctx.fillStyle = s % 2 ? '#FB923C' : '#FF5722';
-            ctx.fillRect(sx, sy, DOOR_W - 16 - s * 9, 18);
-            ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(sx, sy, DOOR_W - 16 - s * 9, 3);
-          }
-        } else {
-          // Jurang: gelap, dengan lingkaran samar yang makin kecil ke bawah (kesan dalam)
-          var dark = ctx.createLinearGradient(0, top, 0, FLOOR_Y);
-          dark.addColorStop(0, '#60A5FA'); dark.addColorStop(0.35, '#1A237E'); dark.addColorStop(1, '#000000');
-          ctx.fillStyle = dark; ctx.fillRect(left, top, DOOR_W, DOOR_H);
-          ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
-          for (var k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(cx, FLOOR_Y - 18, DOOR_W * 0.5 / k, 10 / k, 0, 0, Math.PI * 2); ctx.stroke(); }
-          // Tepi lantai yang patah
-          ctx.fillStyle = '#475569';
-          ctx.beginPath(); ctx.moveTo(left, FLOOR_Y); ctx.lineTo(left, FLOOR_Y - 8); ctx.lineTo(left + 18, FLOOR_Y - 4); ctx.lineTo(left + 26, FLOOR_Y);
-          ctx.moveTo(left + DOOR_W, FLOOR_Y); ctx.lineTo(left + DOOR_W, FLOOR_Y - 10); ctx.lineTo(left + DOOR_W - 20, FLOOR_Y - 3); ctx.lineTo(left + DOOR_W - 30, FLOOR_Y); ctx.fill();
-        }
-      }
-      // Daun pintu (dua bilah kayu) yang bergeser ke samping saat dibuka
-      if (open < 1) {
-        var half = (DOOR_W / 2) * (1 - open);
-        ctx.fillStyle = '#E64A19';
-        ctx.fillRect(left, top, half, DOOR_H); ctx.fillRect(left + DOOR_W - half, top, half, DOOR_H);
-        ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2;
-        for (var px = 14; px < DOOR_W / 2; px += 14) {
-          if (px < half) { ctx.beginPath(); ctx.moveTo(left + px, top); ctx.lineTo(left + px, FLOOR_Y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(left + DOOR_W - px, top); ctx.lineTo(left + DOOR_W - px, FLOOR_Y); ctx.stroke(); }
-        }
-        ctx.fillStyle = '#FFC107';
-        if (half > 8) { ctx.beginPath(); ctx.arc(left + half - 8, top + DOOR_H * 0.58, 4, 0, Math.PI * 2); ctx.arc(left + DOOR_W - half + 8, top + DOOR_H * 0.58, 4, 0, Math.PI * 2); ctx.fill(); }
-      }
-      ctx.restore();
-      // Bingkai batu
-      ctx.save();
-      archPath(ctx, cx, top, DOOR_W, DOOR_H);
-      if (mine && !revealed) { ctx.shadowColor = '#FFC107'; ctx.shadowBlur = 26; }
-      ctx.lineWidth = 10; ctx.strokeStyle = good ? '#4ADE80' : (mine ? '#FFC107' : '#CBD5E1'); ctx.stroke();
-      ctx.restore();
-      // Huruf pintu
-      var by = top - 30, rad = Math.max(22, 11 / scale);
-      ctx.save();
-      if (revealed && !good) ctx.globalAlpha = 0.55;
-      ctx.fillStyle = good ? '#16A34A' : (revealed ? '#475569' : '#FFC107');
-      ctx.beginPath(); ctx.arc(cx, by, rad, 0, Math.PI * 2); ctx.fill();
-      if (mine) { ctx.lineWidth = 4; ctx.strokeStyle = '#FFFFFF'; ctx.stroke(); }
-      ctx.fillStyle = good ? '#FFFFFF' : '#1A237E'; ctx.font = '900 ' + Math.round(rad * 1.1) + 'px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(letter, cx, by + 1);
-      ctx.restore();
-    }
-
-    function roundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
-    }
-
-    // Balon kata obrolan di atas tokoh (satu baris, dipotong jika terlalu panjang)
-    function drawBubble(ctx, p, text) {
-      ctx.save();
-      ctx.font = '700 15px Inter, sans-serif';
-      var t = text;
-      if (ctx.measureText(t).width > 220) { while (t.length > 1 && ctx.measureText(t + '…').width > 220) t = t.slice(0, -1); t += '…'; }
-      var w = ctx.measureText(t).width + 20, h = 28, x = Math.max(4, Math.min(LW - w - 4, p.x - w / 2)), y = p.y - PLAYER_H - 70;
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      roundRect(ctx, x, y, w, h, 10); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(p.x - 6, y + h); ctx.lineTo(p.x + 6, y + h); ctx.lineTo(p.x, y + h + 7); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#121858'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(t, x + 10, y + h / 2 + 1);
-      ctx.restore();
-    }
-
-    // Tokoh sederhana: badan bulat berwarna, mata menghadap arah jalan, nama di atas.
-    // p = posisi/ukuran saat ini (lihat pose); picked = tanda centang "sudah memilih" untuk pemain lain
-    function drawAvatar(ctx, a, p, now, scale, picked) {
-      if (p.alpha <= 0) return;
-      var bob = p.moving && !reduceMotion ? -Math.abs(Math.sin(now / 90 + a.x)) * 4 : 0;
-      ctx.save();
-      ctx.globalAlpha = p.alpha * (a.isMe ? 1 : 0.92);
-      ctx.translate(p.x, p.y);
-      ctx.scale(p.s, p.s);
-      ctx.rotate(p.rot);
-      if (!p.inside) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 2, 14, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = a.color;
-      roundRect(ctx, -PLAYER_W / 2, bob - PLAYER_H, PLAYER_W, PLAYER_H, 13); ctx.fill();
-      if (a.isMe) { ctx.lineWidth = 3; ctx.strokeStyle = '#FFC107'; ctx.stroke(); }
-      ctx.fillStyle = '#1A237E';
-      ctx.beginPath(); ctx.arc(-5 + p.face * 4, bob - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.arc(5 + p.face * 4, bob - PLAYER_H + 15, 3, 0, Math.PI * 2); ctx.fill();
-      if (p.s >= 0.99 && (a.isMe || !G_REVEALING)) {
-        // Di layar kecil nama bot disembunyikan supaya tidak bertumpuk; nama "Kamu" tetap terbaca
-        var small = scale < 0.6;
-        ctx.font = (a.isMe ? '800 ' + Math.round(Math.max(15, 10 / scale)) + 'px' : '600 12px') + ' Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = a.isMe ? '#FFC107' : 'rgba(255,255,255,0.75)';
-        if (a.isMe || !small) ctx.fillText(a.name, 0, bob - PLAYER_H - 8);
-        if (a.isMe) { ctx.beginPath(); ctx.moveTo(-6, bob - PLAYER_H - 28); ctx.lineTo(6, bob - PLAYER_H - 28); ctx.lineTo(0, bob - PLAYER_H - 21); ctx.closePath(); ctx.fill(); }
-      }
-      if (picked) {
-        ctx.fillStyle = '#16A34A'; ctx.beginPath(); ctx.arc(PLAYER_W / 2, bob - PLAYER_H, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5; ctx.beginPath();
-        ctx.moveTo(PLAYER_W / 2 - 4, bob - PLAYER_H); ctx.lineTo(PLAYER_W / 2 - 1, bob - PLAYER_H + 3); ctx.lineTo(PLAYER_W / 2 + 4, bob - PLAYER_H - 3); ctx.stroke();
-      }
-      ctx.restore();
-    }
   })();
   </script>
   `;

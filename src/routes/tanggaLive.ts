@@ -22,7 +22,7 @@ import { buildProgress, loadLevelContent } from "./levels";
 
 const MAX_ROOMS = 200;
 const ANSWER_GRACE_MS = 300;      // tunggu pilihan yang dikirim tepat di detik terakhir
-const REVEAL_MS = 5600;           // lama animasi pintu (naik/jatuh) sebelum ronde berikutnya
+const REVEAL_MS = 6500;           // lama animasi pintu (berjalan, masuk, naik/jatuh) sebelum ronde berikutnya
 const COUNTDOWN_MS = 2600;
 const ROOM_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 

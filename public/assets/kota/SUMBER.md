@@ -1,5 +1,7 @@
 # Sumber Aset Kota Logos
 
+Aset ini dipakai Kota Logos dan juga arena 3D Menara Pantau (`public/js/menara-pantau.js`: model `pria`/`wanita` dan tekstur `tembok`, `jalan`, `batu-bait`, `kayu`, `tanah`, `plester`).
+
 Semua aset di folder ini berlisensi **CC0 1.0 (Public Domain)**: boleh dipakai, diubah, dan dibagikan tanpa izin dan tanpa wajib mencantumkan nama pembuat. Nama pembuat tetap dicatat di sini sebagai penghargaan.
 Diunduh 14 Des 2026. Tekstur diperkecil (warna 1024 px, normal map 512 px, JPEG kualitas 80); model zaitun diperkecil gambarnya (normal map kulit kayu dibuang).
 
