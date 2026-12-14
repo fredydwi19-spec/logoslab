@@ -10,6 +10,7 @@ import { toAdventureScene, validateAdventure, publicAdventureScene } from "../ut
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
 import { weekStart, appHour } from "../utils/timezone";
+import { targetPercent, monthKey, monthLabel, publishedPerMonth, averageDays, TRIAL_TARGETS } from "../utils/trialTargets";
 import { badgeEarned, kotaBadgeText, DISCOVERY_NAMES } from "../utils/kotaBadges";
 import { lastWeek, weekLabel, weekLabelFromKey, championText } from "../utils/weeklyChampions";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
@@ -540,5 +541,33 @@ describe("lencana Kota Logos", () => {
   });
   it("teks notifikasi", () => {
     expect(kotaBadgeText("PEZIARAH")).toContain('lencana "Peziarah"');
+  });
+});
+
+describe("target uji coba", () => {
+  it("persen kemajuan dibatasi 0-100", () => {
+    expect(targetPercent(3, 10)).toBe(30);
+    expect(targetPercent(150, 100)).toBe(100);
+    expect(targetPercent(0, 30)).toBe(0);
+    expect(targetPercent(5, 0)).toBe(0);
+    expect(TRIAL_TARGETS).toMatchObject({ published: 10, players: 100, weeklyActive: 30 });
+  });
+  it("bulan dihitung menurut WITA", () => {
+    // 31 Des 2026 pukul 20.00 UTC = 1 Jan 2027 pukul 04.00 WITA
+    expect(monthKey(new Date("2026-12-31T20:00:00Z"))).toBe("2027-01");
+    expect(monthLabel("2027-02")).toBe("Feb 2027");
+  });
+  it("terbit per bulan: 6 bulan terakhir termasuk lintas tahun, bulan kosong bernilai 0", () => {
+    const now = new Date("2027-02-10T03:00:00Z");
+    const rows = publishedPerMonth([new Date("2027-02-01T02:00:00Z"), new Date("2026-12-05T02:00:00Z"), new Date("2026-12-20T02:00:00Z"), new Date("2026-01-01T02:00:00Z")], now);
+    expect(rows.map((r) => r.key)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"]);
+    expect(rows.map((r) => r.count)).toEqual([0, 0, 0, 2, 0, 1]);
+  });
+  it("rata-rata hari dari dibuat sampai terbit", () => {
+    expect(averageDays([])).toBeNull();
+    expect(averageDays([
+      { createdAt: new Date("2026-12-01T00:00:00Z"), publishedAt: new Date("2026-12-04T00:00:00Z") },
+      { createdAt: new Date("2026-12-01T00:00:00Z"), publishedAt: new Date("2026-12-11T12:00:00Z") }
+    ])).toBe(6.8);
   });
 });

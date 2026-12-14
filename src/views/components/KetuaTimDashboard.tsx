@@ -10,6 +10,7 @@ export const KetuaTimDashboard = () => {
             kpi: {},
             funnel: [],
             heatmap: [],
+            trial: null,
             _chart: null,
 
             init: async function() {
@@ -22,6 +23,7 @@ export const KetuaTimDashboard = () => {
                 this.kpi     = d.kpiCards    || {};
                 this.funnel  = d.funnelChart || [];
                 this.heatmap = d.heatmap     || [];
+                this.trial   = d.trial       || null;
                 this.kpiLoading = false;
                 var self = this;
                 this.$nextTick(function() { self.drawSpider(d.spiderChart || {}); });
@@ -93,6 +95,12 @@ export const KetuaTimDashboard = () => {
               if (!this.funnel || !this.funnel.length) return 0;
               var max = this.funnel[0] ? this.funnel[0].value : 0;
               return max > 0 ? Math.round((val / max) * 100) : 0;
+            },
+
+            // Batang per bulan: tinggi relatif terhadap bulan terbanyak
+            monthPct: function(n) {
+              var max = (this.trial && this.trial.perMonth || []).reduce(function(m, x) { return Math.max(m, x.count); }, 0);
+              return max > 0 ? Math.max(6, Math.round((n / max) * 100)) : 0;
             },
 
             heatMax: function() {
@@ -228,6 +236,114 @@ export const KetuaTimDashboard = () => {
               </div>
             </div>
           </div>
+
+          <!-- Target uji coba (docs/PRD.md bagian 07) -->
+          <section x-show="trial" class="bg-white rounded-2xl p-5 sm:p-6 shadow-lg border border-slate-100" aria-labelledby="trial-title">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
+              <div class="h-6 w-1.5 bg-success rounded-full"></div>
+              <h3 id="trial-title" class="text-sm font-black text-primary uppercase tracking-widest">Target Uji Coba</h3>
+              <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Sampai <span x-text="trial && trial.deadlineLabel"></span></span>
+            </div>
+            <p class="text-xs text-slate-500 mb-5">Dihitung otomatis dari data yang tercatat di sistem. Minggu dihitung mulai Senin pukul 00.00 WITA.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 md:items-start gap-4">
+              <!-- Konten terbit -->
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                <div class="flex items-center gap-3">
+                  <div class="shrink-0 w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><i class="bi bi-collection-play-fill"></i></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Game &amp; materi terbit</p>
+                    <p class="text-lg font-black text-primary leading-tight"><span x-text="trial && trial.published.value"></span><span class="text-sm text-slate-400"> / <span x-text="trial && trial.published.target"></span></span></p>
+                  </div>
+                  <template x-if="trial && trial.published.percent >= 100"><span class="shrink-0 rounded-full bg-success/10 text-success text-[10px] font-black uppercase tracking-widest px-2 py-1"><i class="bi bi-check-circle-fill"></i> Tercapai</span></template>
+                </div>
+                <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Kemajuan konten terbit" :aria-valuenow="trial && trial.published.percent" aria-valuemin="0" aria-valuemax="100">
+                  <div class="h-full rounded-full" :class="trial && trial.published.percent >= 100 ? 'bg-success' : 'bg-highlight'" :style="'width:' + (trial ? trial.published.percent : 0) + '%'"></div>
+                </div>
+                <p class="mt-2 text-[11px] text-slate-500"><span x-text="trial && trial.published.games"></span> game · <span x-text="trial && trial.published.materi"></span> materi</p>
+              </div>
+
+              <!-- Pemain terdaftar -->
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                <div class="flex items-center gap-3">
+                  <div class="shrink-0 w-10 h-10 rounded-xl bg-yellow-50 text-highlight flex items-center justify-center"><i class="bi bi-people-fill"></i></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Pemain terdaftar</p>
+                    <p class="text-lg font-black text-primary leading-tight"><span x-text="trial && trial.players.value"></span><span class="text-sm text-slate-400"> / <span x-text="trial && trial.players.target"></span></span></p>
+                  </div>
+                  <template x-if="trial && trial.players.percent >= 100"><span class="shrink-0 rounded-full bg-success/10 text-success text-[10px] font-black uppercase tracking-widest px-2 py-1"><i class="bi bi-check-circle-fill"></i> Tercapai</span></template>
+                </div>
+                <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Kemajuan pemain terdaftar" :aria-valuenow="trial && trial.players.percent" aria-valuemin="0" aria-valuemax="100">
+                  <div class="h-full rounded-full" :class="trial && trial.players.percent >= 100 ? 'bg-success' : 'bg-highlight'" :style="'width:' + (trial ? trial.players.percent : 0) + '%'"></div>
+                </div>
+                <p class="mt-2 text-[11px] text-slate-500">Akun Pengguna (bukan akun tim) · <span class="font-bold text-primary">+<span x-text="trial && trial.players.newThisWeek"></span></span> minggu ini</p>
+              </div>
+
+              <!-- Pemain aktif minggu ini -->
+              <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                <div class="flex items-center gap-3">
+                  <div class="shrink-0 w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center"><i class="bi bi-activity"></i></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Pemain aktif minggu ini</p>
+                    <p class="text-lg font-black text-primary leading-tight"><span x-text="trial && trial.weeklyActive.value"></span><span class="text-sm text-slate-400"> / <span x-text="trial && trial.weeklyActive.target"></span></span></p>
+                  </div>
+                  <template x-if="trial && trial.weeklyActive.percent >= 100"><span class="shrink-0 rounded-full bg-success/10 text-success text-[10px] font-black uppercase tracking-widest px-2 py-1"><i class="bi bi-check-circle-fill"></i> Tercapai</span></template>
+                </div>
+                <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Kemajuan pemain aktif minggu ini" :aria-valuenow="trial && trial.weeklyActive.percent" aria-valuemin="0" aria-valuemax="100">
+                  <div class="h-full rounded-full" :class="trial && trial.weeklyActive.percent >= 100 ? 'bg-success' : 'bg-highlight'" :style="'width:' + (trial ? trial.weeklyActive.percent : 0) + '%'"></div>
+                </div>
+                <p class="mt-2 text-[11px] text-slate-500">Menyelesaikan minimal 1 level game atau 1 materi · minggu lalu: <span class="font-bold text-primary" x-text="trial && trial.weeklyActive.lastWeek"></span> pemain</p>
+              </div>
+
+              <!-- Semua konten lewat Pakar -->
+              <div class="rounded-xl border p-4" :class="trial && trial.withoutPakar.count > 0 ? 'border-red-200 bg-red-50' : 'border-slate-100 bg-slate-50'">
+                <div class="flex items-center gap-3">
+                  <div class="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center" :class="trial && trial.withoutPakar.count > 0 ? 'bg-red-100 text-red-600' : 'bg-success/10 text-success'"><i class="bi bi-shield-check"></i></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Terbit tanpa persetujuan Pakar</p>
+                    <p class="text-lg font-black leading-tight" :class="trial && trial.withoutPakar.count > 0 ? 'text-red-600' : 'text-success'" x-text="trial && trial.withoutPakar.count > 0 ? trial.withoutPakar.count + ' konten' : 'Tidak ada'"></p>
+                  </div>
+                  <template x-if="trial && trial.withoutPakar.count === 0"><span class="shrink-0 rounded-full bg-success/10 text-success text-[10px] font-black uppercase tracking-widest px-2 py-1"><i class="bi bi-check-circle-fill"></i> Aman</span></template>
+                </div>
+                <p x-show="trial && trial.withoutPakar.count === 0" class="mt-3 text-[11px] text-slate-500">Target: semua konten terbit sudah disetujui Pakar.</p>
+                <div x-show="trial && trial.withoutPakar.count > 0" class="mt-3">
+                  <p class="text-[11px] text-red-700">Konten ini terbit tanpa catatan persetujuan Pakar di riwayat review (bisa juga data lama sebelum riwayat dicatat). Mohon periksa:</p>
+                  <ul class="mt-1.5 space-y-1">
+                    <template x-for="item in (trial ? trial.withoutPakar.items : [])" :key="item.id">
+                      <li class="text-xs font-bold text-red-700 truncate"><i class="bi bi-dot"></i><span x-text="item.title"></span></li>
+                    </template>
+                  </ul>
+                  <p x-show="trial && trial.withoutPakar.count > trial.withoutPakar.items.length" class="mt-1 text-[11px] text-red-600">dan <span x-text="trial ? trial.withoutPakar.count - trial.withoutPakar.items.length : 0"></span> lainnya</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dipantau: terbit per bulan dan lama pengerjaan -->
+            <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="md:col-span-2 rounded-xl border border-slate-100 p-4">
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Konten terbit per bulan (6 bulan terakhir)</p>
+                <div class="flex items-end gap-2 h-28">
+                  <template x-for="m in (trial ? trial.perMonth : [])" :key="m.key">
+                    <div class="flex-1 h-full flex flex-col items-center justify-end gap-1">
+                      <span class="text-[10px] font-black text-primary" x-text="m.count"></span>
+                      <div class="w-full max-w-[2.5rem] rounded-t-md" :class="m.count > 0 ? 'bg-primary' : 'bg-slate-100'" :style="'height:' + (m.count > 0 ? monthPct(m.count) : 4) + '%'"></div>
+                      <span class="text-[9px] font-bold text-slate-400 whitespace-nowrap" x-text="m.label"></span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              <div class="rounded-xl border border-slate-100 p-4 flex flex-col">
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Rata-rata lama pengerjaan</p>
+                <p class="mt-2 text-2xl font-black text-primary leading-none">
+                  <span x-text="trial && trial.averageDays !== null ? (trial.averageDays < 1 ? '< 1' : String(trial.averageDays).replace('.', ',')) : '–'"></span>
+                  <span class="text-sm font-bold text-slate-400" x-show="trial && trial.averageDays !== null">hari</span>
+                </p>
+                <p class="mt-2 text-[11px] text-slate-500 leading-snug">Dari proyek dibuat sampai pertama kali terbit<span x-show="trial && trial.averageBasis > 0">, rata-rata dari <span x-text="trial && trial.averageBasis"></span> proyek</span>.</p>
+                <p x-show="trial && trial.averageBasis === 0" class="mt-1 text-[11px] text-slate-500">Belum ada proyek yang terbit lewat persetujuan Ketua.</p>
+                <p x-show="trial && trial.undated > 0" class="mt-auto pt-2 text-[10px] text-slate-400"><span x-text="trial && trial.undated"></span> konten terbit tanpa catatan tanggal (data lama) tidak ikut dihitung.</p>
+              </div>
+            </div>
+          </section>
 
           <!-- Spider Chart + Funnel -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">

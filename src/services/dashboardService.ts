@@ -1,6 +1,90 @@
 import { db } from "../db/db";
 import { projects, users, reviewsHistory, achievements, materiReadProgress, userScores } from "../db/schema";
 import { eq, and, sql, gte } from "drizzle-orm";
+import { weekStart } from "../utils/timezone";
+import { TRIAL_TARGETS, targetPercent, publishedPerMonth, averageDays } from "../utils/trialTargets";
+
+/**
+ * Pantauan target uji coba (docs/PRD.md bagian 07). Semua angka dihitung dari data yang tercatat:
+ * - Konten terbit: proyek berstatus PUBLISHED.
+ * - Pemain terdaftar: akun role USER.
+ * - Pemain aktif per minggu (Senin 00.00 WITA): pemain role USER yang menyelesaikan minimal satu level game
+ *   (level_attempts.finished_at) atau membaca materi sampai tuntas (selesai atau minimal 80%), seperti misi harian.
+ * - Tanggal terbit: persetujuan pertama Ketua Tim (reviews_history ACCEPT oleh KETUA_TIM).
+ * - Persetujuan Pakar: ada catatan ACCEPT dari akun Pakar di reviews_history.
+ */
+// Hasil min()/max() kolom waktu datang sebagai teks "YYYY-MM-DD HH:MM:SS" dalam UTC (tanpa tanda zona)
+function fromDbUtc(value: unknown): Date {
+  if (value instanceof Date) return value;
+  return new Date(String(value).replace(" ", "T") + "Z");
+}
+
+export async function getTrialTargets(now = new Date()) {
+  const published = await db.select({ type: projects.type, n: sql<number>`count(*)` }).from(projects)
+    .where(eq(projects.status, "PUBLISHED")).groupBy(projects.type);
+  const games = Number(published.find((r) => r.type === "GAME")?.n ?? 0);
+  const materi = Number(published.find((r) => r.type === "MATERI")?.n ?? 0);
+
+  const thisWeek = weekStart(now);
+  const lastWeek = new Date(thisWeek.getTime() - 7 * 86400000);
+  const [players] = await db.select({
+    n: sql<number>`count(*)`,
+    fresh: sql<number>`sum(case when ${users.createdAt} >= ${thisWeek} then 1 else 0 end)`
+  }).from(users).where(eq(users.role, "USER"));
+
+  const activeBetween = async (from: Date, to: Date) => {
+    const [rows]: any = await db.execute(sql`
+      SELECT COUNT(DISTINCT t.user_id) AS n FROM (
+        SELECT la.user_id FROM level_attempts la
+        WHERE la.user_id IS NOT NULL AND la.finished_at >= ${from} AND la.finished_at < ${to}
+        UNION
+        SELECT mp.user_id FROM materi_read_progress mp
+        WHERE mp.updated_at >= ${from} AND mp.updated_at < ${to}
+          AND (mp.is_completed = 1 OR GREATEST(COALESCE(mp.scroll_percentage, 0), COALESCE(mp.video_watched_percentage, 0)) >= 80)
+      ) t INNER JOIN users u ON u.id = t.user_id
+      WHERE u.role = 'USER'`);
+    return Number(rows?.[0]?.n ?? 0);
+  };
+  const activeThisWeek = await activeBetween(thisWeek, now);
+  const activeLastWeek = await activeBetween(lastWeek, thisWeek);
+
+  // Tanggal terbit pertama setiap proyek (persetujuan pertama Ketua Tim)
+  const publishRows = await db.select({
+    projectId: reviewsHistory.projectId,
+    publishedAt: sql<Date>`min(${reviewsHistory.createdAt})`.mapWith(fromDbUtc),
+    createdAt: projects.createdAt
+  }).from(reviewsHistory)
+    .innerJoin(users, eq(users.id, reviewsHistory.reviewerId))
+    .innerJoin(projects, eq(projects.id, reviewsHistory.projectId))
+    .where(and(eq(reviewsHistory.statusGiven, "ACCEPT"), eq(users.role, "KETUA_TIM")))
+    .groupBy(reviewsHistory.projectId, projects.createdAt);
+  const withDate = new Set(publishRows.map((r) => r.projectId));
+
+  // Konten terbit yang tidak punya catatan persetujuan Pakar
+  const [noPakarRows]: any = await db.execute(sql`
+    SELECT p.id, p.title FROM projects p
+    WHERE p.status = 'PUBLISHED' AND NOT EXISTS (
+      SELECT 1 FROM reviews_history rh INNER JOIN users u ON u.id = rh.reviewer_id
+      WHERE rh.project_id = p.id AND rh.status_given = 'ACCEPT' AND u.role = 'PAKAR'
+    ) ORDER BY p.id DESC`);
+  const noPakar = (noPakarRows ?? []) as { id: number; title: string }[];
+  const [publishedIds]: any = await db.execute(sql`SELECT id FROM projects WHERE status = 'PUBLISHED'`);
+  const undated = ((publishedIds ?? []) as { id: number }[]).filter((r) => !withDate.has(Number(r.id))).length;
+
+  const totalPublished = games + materi;
+  const playerCount = Number(players?.n ?? 0);
+  return {
+    deadlineLabel: TRIAL_TARGETS.deadlineLabel,
+    published: { value: totalPublished, target: TRIAL_TARGETS.published, percent: targetPercent(totalPublished, TRIAL_TARGETS.published), games, materi },
+    players: { value: playerCount, target: TRIAL_TARGETS.players, percent: targetPercent(playerCount, TRIAL_TARGETS.players), newThisWeek: Number(players?.fresh ?? 0) },
+    weeklyActive: { value: activeThisWeek, target: TRIAL_TARGETS.weeklyActive, percent: targetPercent(activeThisWeek, TRIAL_TARGETS.weeklyActive), lastWeek: activeLastWeek },
+    withoutPakar: { count: noPakar.length, items: noPakar.slice(0, 10).map((r) => ({ id: Number(r.id), title: String(r.title) })) },
+    perMonth: publishedPerMonth(publishRows.map((r) => r.publishedAt), now),
+    averageDays: averageDays(publishRows.filter((r) => r.createdAt).map((r) => ({ createdAt: r.createdAt as Date, publishedAt: r.publishedAt }))),
+    averageBasis: publishRows.length,
+    undated
+  };
+}
 
 /**
  * Mengambil seluruh metrik KPI untuk dashboard Ketua Tim.
@@ -209,5 +293,6 @@ export async function getDashboardKpiSummary() {
     },
     funnelChart: funnelData,
     heatmap: heatmapData,
+    trial: await getTrialTargets(),
   };
 }
