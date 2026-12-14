@@ -6,6 +6,7 @@ import { users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
 import { canReport, saveChatReport } from "../utils/chatReport";
+import { getMute, onMuteChange } from "../utils/chatMute";
 
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
@@ -66,6 +67,12 @@ function broadcastSnapshot() {
   visitors.forEach((v) => v.socket.send(message));
 }
 
+// Larangan mengobrol diubah Ketua: pemain yang sedang tersambung langsung diberi tahu
+onMuteChange((userId, muted) => {
+  const out = JSON.stringify({ t: "chat-muted", muted });
+  visitors.forEach((v) => { if (v.userId === userId) v.socket.send(out); });
+});
+
 function markAllMoved() {
   visitors.forEach((v) => { v.moved = true; });
 }
@@ -105,7 +112,8 @@ export const kotaLiveRoutes = new Elysia()
         });
       }
       visitors.set(ws.id, { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [] });
-      ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null }));
+      const muted = userId !== null ? await getMute(userId).catch(() => null) : null;
+      ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null, muted }));
       const fresh = recentChat.filter((c) => Date.now() - c.at < CHAT_KEEP_MS);
       if (fresh.length) ws.send(JSON.stringify({ t: "chat-hist", items: fresh.map(publicChat) }));
       markAllMoved();
@@ -118,6 +126,9 @@ export const kotaLiveRoutes = new Elysia()
       if (message?.t === "chat") {
         const text = cleanChat(message.text);
         if (!text) return;
+        // Pemain yang dilarang mengobrol: pesan tidak diteruskan
+        const muted = await getMute(visitor.userId).catch(() => null);
+        if (muted) return ws.send(JSON.stringify({ t: "chat-muted", muted }));
         if (!chatAllowed(visitor.chatTimes, now)) return ws.send(JSON.stringify({ t: "chat-slow" }));
         const item: ChatItem = { m: newMessageId(), i: ws.id, n: visitor.name, u: chatUserKey(visitor.userId), text, at: now, userId: visitor.userId, reportedBy: [] };
         recentChat.push(item);

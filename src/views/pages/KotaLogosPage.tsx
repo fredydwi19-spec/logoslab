@@ -91,9 +91,10 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     <form id="kota-chat-form" class="flex gap-2 px-3 pb-3">
       <label for="kota-chat-input" class="sr-only">Tulis pesan</label>
       <input id="kota-chat-input" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…"
-             class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400">
-      <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
-    </form>` : `
+             class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400 disabled:opacity-60">
+      <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+    </form>
+    <p id="kota-chat-muted" role="status" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-red-300"><i class="bi bi-mic-mute-fill"></i> <span id="kota-chat-muted-text"></span></p>` : `
     <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-3 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun untuk ikut mengobrol</a>`}
     <p id="kota-chat-note" role="status" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-highlight"></p>
     <p id="kota-chat-hidden" class="hidden px-3 pb-1.5 text-[11px] text-white/60"><i class="bi bi-eye-slash"></i> <span id="kota-chat-hidden-text"></span> · <button type="button" id="kota-chat-unhide" class="font-bold text-highlight hover:underline">Tampilkan lagi</button></p>
@@ -231,7 +232,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=16"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=17"></script>
 </body>
 </html>`;
 }

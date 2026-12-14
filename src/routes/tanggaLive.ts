@@ -6,6 +6,7 @@ import { users, projects, questionBank } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
 import { canReport, saveChatReport } from "../utils/chatReport";
+import { getMute, onMuteChange } from "../utils/chatMute";
 import { shuffled, randomOptionOrder, arrangeOptions, publicQuizQuestion, toShownLetter } from "../utils/level";
 import {
   BOT_NAMES, planBots, derange, roomCode, isRoomCode, scoreRound, gameOver, tileIndexAt,
@@ -270,6 +271,11 @@ setInterval(() => {
   });
 }, 60_000).unref?.();
 
+// Larangan mengobrol diubah Ketua: pemain yang sedang di ruang langsung diberi tahu
+onMuteChange((userId, muted) => {
+  socketRoom.forEach(({ seat }) => { if (seat.userId === userId) send(seat, { t: "chat-muted", muted }); });
+});
+
 export const tanggaLiveRoutes = new Elysia()
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
   .ws("/ws/tangga", {
@@ -289,7 +295,8 @@ export const tanggaLiveRoutes = new Elysia()
         return;
       }
       (ws.data as any).player = { userId: me.id, name: me.name };
-      ws.send(JSON.stringify({ t: "ready" }));
+      const muted = await getMute(me.id).catch(() => null);
+      ws.send(JSON.stringify({ t: "ready", muted }));
     },
     async message(ws, message: any) {
       const player = (ws.data as any).player as { userId: number; name: string } | undefined;
@@ -312,6 +319,9 @@ export const tanggaLiveRoutes = new Elysia()
         // Obrolan ruang: boleh di ruang tunggu maupun saat bermain
         const text = cleanChat(message.text);
         if (!text) return;
+        // Pemain yang dilarang mengobrol: pesan tidak diteruskan
+        const muted = await getMute(player.userId).catch(() => null);
+        if (muted) return send(seat, { t: "chat-muted", muted });
         seat.chatTimes ??= [];
         if (!chatAllowed(seat.chatTimes, Date.now())) return send(seat, { t: "chat-slow" });
         const item: RoomChat = { m: newMessageId(), id: seat.id, name: seat.name, u: chatUserKey(player.userId), text, userId: player.userId, reportedBy: [] };

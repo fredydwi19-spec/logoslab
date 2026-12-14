@@ -364,3 +364,18 @@ export const chatReports = mysqlTable("chat_reports", {
 }, (table) => ({
   statusIdx: index("chat_reports_status_idx").on(table.status, table.createdAt),
 }));
+
+// Larangan mengobrol (dari halaman Laporan Obrolan). Pemain tetap bisa bermain, hanya tidak bisa mengirim pesan.
+// Larangan aktif: lifted_at kosong dan (until kosong = selamanya, atau until belum lewat).
+export const chatMutes = mysqlTable("chat_mutes", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  mutedBy: bigint("muted_by", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  reportId: bigint("report_id", { mode: 'number', unsigned: true }).references(() => chatReports.id, { onDelete: 'set null' }),
+  until: timestamp("until"),
+  liftedAt: timestamp("lifted_at"),
+  liftedBy: bigint("lifted_by", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdx: index("chat_mutes_user_idx").on(table.userId),
+}));

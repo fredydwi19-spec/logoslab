@@ -86,3 +86,38 @@ export function reportAllowed(times: number[], now: number) {
   times.push(now);
   return true;
 }
+
+// ---------- Larangan mengobrol (fungsi murni; penyimpanan di src/utils/chatMute.ts) ----------
+export const MUTE_OPTIONS = [
+  { days: 1, label: "1 hari" },
+  { days: 7, label: "7 hari" },
+  { days: 0, label: "Selamanya" },
+] as const;
+
+export type MuteState = { until: number | null }; // until: waktu berakhir (ms), null = selamanya
+
+// Masih berlaku?
+export function muteActive(mute: MuteState | null | undefined, now = Date.now()) {
+  return !!mute && (mute.until === null || mute.until > now);
+}
+
+// Kalimat untuk pemain/Ketua, misalnya "sampai 15 Des 2026 pukul 18.30" atau "tanpa batas waktu"
+export function muteText(mute: MuteState) {
+  if (mute.until === null) return "tanpa batas waktu";
+  const d = new Date(mute.until);
+  return "sampai " + d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) + " pukul " +
+    d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+}
+
+// Hitung waktu berakhir dari pilihan hari (0 = selamanya)
+export function muteUntil(days: number, now = Date.now()): number | null {
+  return days > 0 ? now + days * 24 * 60 * 60 * 1000 : null;
+}
+
+// Dari dua larangan, mana yang berakhir paling lama (null = selamanya)
+export function longerMute(a: MuteState, b: MuteState): MuteState {
+  if (a.until === null) return a;
+  if (b.until === null) return b;
+  return a.until >= b.until ? a : b;
+}
+

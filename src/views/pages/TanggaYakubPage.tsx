@@ -40,15 +40,16 @@ const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
             <p x-show="hiddenPlayers.length" class="mt-1 text-[11px] text-white/60"><i class="bi bi-eye-slash"></i> <span x-text="hiddenPlayers.length + ' pemain disembunyikan'"></span> · <button type="button" @click="unhideAll()" class="font-bold text-highlight hover:underline">Tampilkan lagi</button></p>
             <div class="mt-2 flex gap-1.5 overflow-x-auto pb-1">
               <template x-for="q in chatQuick" :key="q">
-                <button type="button" @click="sendChat(q)" class="shrink-0 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-bold whitespace-nowrap" x-text="q"></button>
+                <button type="button" @click="sendChat(q)" :disabled="!!chatMuted" class="shrink-0 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-40 px-3 py-1 text-xs font-bold whitespace-nowrap" x-text="q"></button>
               </template>
             </div>
             <form @submit.prevent="sendChat(chatText)" class="mt-1 flex gap-2">
-              <input x-model="chatText" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…" aria-label="Tulis pesan"
+              <input x-model="chatText" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" :placeholder="chatMuted ? 'Kamu sedang dilarang mengobrol' : 'Tulis pesan…'" aria-label="Tulis pesan" :disabled="!!chatMuted"
                      @keydown.escape="chatOpen = false"
-                     class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400">
-              <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+                     class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400 disabled:opacity-60">
+              <button type="submit" :disabled="!!chatMuted" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
             </form>
+            <p x-show="chatMuted" class="mt-1 text-[11px] font-bold text-red-300"><i class="bi bi-mic-mute-fill"></i> <span x-text="mutedText()"></span></p>
             <p x-show="chatNote" x-text="chatNote" class="mt-1 text-[11px] font-bold text-highlight"></p>
             ${showRules ? `<p class="mt-1 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>` : ""}
           </div>`;
@@ -376,7 +377,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null, sentAt: 0, lastSent: '',
         // Obrolan ruang
         chat: [], chatText: '', chatOpen: false, chatUnread: 0, chatNote: '', chatQuick: CONFIG.chatQuick,
-        chatMenu: null, hiddenPlayers: [],
+        chatMenu: null, hiddenPlayers: [], chatMuted: null,
         reportReasons: Object.keys(CONFIG.reportReasons).map(function (code) { return { code: code, text: CONFIG.reportReasons[code] }; }),
 
         // Dipanggil otomatis oleh Alpine sekali saja (jangan tambah x-init="init()", nanti sambungan ruang terbuka dua kali)
@@ -502,6 +503,17 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           try { localStorage.removeItem('logos-sembunyi'); } catch (e) { /* abaikan */ }
           this.showChatNote('Semua pemain ditampilkan lagi.');
         },
+        // Larangan mengobrol dari Ketua Tim (dikirim server saat tersambung dan saat diubah)
+        mutedText: function () {
+          var m = this.chatMuted;
+          if (!m) return '';
+          var when = 'tanpa batas waktu';
+          if (m.until !== null) {
+            var d = new Date(m.until);
+            when = 'sampai ' + d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) + ' pukul ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          }
+          return 'Kamu dilarang mengirim pesan ' + when + ' karena laporan pesan yang tidak sesuai aturan. Kamu tetap bisa bermain.';
+        },
         reportChat: function (c, reason) {
           this.chatMenu = null;
           if (!this.live || this.live.readyState !== 1) return this.showChatNote('Belum tersambung. Coba lagi sebentar.');
@@ -543,7 +555,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
         },
         onLive: function (m) {
           var self = this, now = performance.now();
-          if (m.t === 'ready') { if (this.pending) { this.sendLive(this.pending); this.pending = null; } return; }
+          if (m.t === 'ready') { this.chatMuted = m.muted || null; if (this.pending) { this.sendLive(this.pending); this.pending = null; } return; }
           if (m.t === 'error') {
             this.starting = false;
             if (this.phase === 'play' || this.phase === 'reveal' || this.phase === 'countdown') return this.fail(new Error(m.message));
@@ -553,6 +565,7 @@ export const TanggaYakubGame = ({ projectId, title, roomCode }: { projectId: num
           if (m.t === 'chat-hist') { this.chat = []; m.items.forEach(function (c) { self.onChat(c, false); }); return; }
           if (m.t === 'chat-slow') return this.showChatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
           if (m.t === 'report-result') return this.showChatNote(String(m.text || ''));
+          if (m.t === 'chat-muted') { this.chatMuted = m.muted || null; return; }
           if (m.t === 'moved-away') { this.left = true; return this.fail(new Error('Ruang ini dibuka di tab lain.')); }
           if (m.t === 'room') {
             this.room = m;

@@ -1,5 +1,5 @@
 import { escapeHtml } from "../../utils/html";
-import { REPORT_REASONS } from "../../utils/chat";
+import { REPORT_REASONS, MUTE_OPTIONS, muteText, type MuteState } from "../../utils/chat";
 
 // Halaman Ketua Tim: daftar laporan pesan obrolan dari Kota Logos dan ruang Tangga Yakub.
 // Semua isi berasal dari pemain, jadi wajib di-escape sebelum masuk ke HTML.
@@ -17,7 +17,10 @@ export type ChatReportRow = {
   reportedName: string;
   reviewerName: string | null;
   reportedTotal: number;
+  reportedUserId: number;
+  reportedMute: MuteState | null;
 };
+export type ActiveMute = { userId: number; name: string; until: number | null; byName: string | null; createdAt: Date | null };
 
 const STATUS_STYLE: Record<ChatReportRow["status"], { label: string; cls: string }> = {
   BARU: { label: "Baru", cls: "bg-highlight text-primary" },
@@ -34,6 +37,29 @@ const actionButton = (id: number, tab: ChatReportTab, status: string, label: str
     <input type="hidden" name="kembali" value="${tab}">
     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors ${cls}"><i class="bi ${icon}"></i> ${label}</button>
   </form>`;
+
+// Tombol larang (1 hari / 7 hari / selamanya) atau keterangan larangan yang sedang berlaku + tombol cabut
+function muteControls(userId: number, name: string, mute: MuteState | null, tab: ChatReportTab, reportId?: number) {
+  const hidden = `<input type="hidden" name="userId" value="${userId}"><input type="hidden" name="kembali" value="${tab}">`;
+  if (mute) {
+    return `
+      <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-error/5 border border-error/20 px-3 py-2">
+        <span class="flex-1 min-w-[12rem] text-xs font-bold text-error"><i class="bi bi-mic-mute-fill"></i> ${escapeHtml(name)} sedang dilarang mengobrol ${escapeHtml(muteText(mute))}</span>
+        <form method="post" action="/dashboard/laporan-obrolan/cabut">${hidden}
+          <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"><i class="bi bi-mic-fill"></i> Cabut larangan</button>
+        </form>
+      </div>`;
+  }
+  return `
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <span class="text-xs font-bold text-slate-500"><i class="bi bi-mic-mute"></i> Larang mengobrol:</span>
+      ${MUTE_OPTIONS.map((o) => `
+        <form method="post" action="/dashboard/laporan-obrolan/larang" onsubmit="return confirm(this.dataset.ask)" data-ask="${escapeHtml(`Larang ${name} mengobrol ${o.days ? "selama " + o.label : "tanpa batas waktu"}? Pemain tetap bisa bermain.`)}">${hidden}
+          <input type="hidden" name="days" value="${o.days}">${reportId ? `<input type="hidden" name="reportId" value="${reportId}">` : ""}
+          <button type="submit" class="px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest bg-white border border-error/40 text-error hover:bg-error/5">${o.label}</button>
+        </form>`).join("")}
+    </div>`;
+}
 
 function reportCard(r: ChatReportRow, tab: ChatReportTab) {
   const st = STATUS_STYLE[r.status];
@@ -63,10 +89,11 @@ function reportCard(r: ChatReportRow, tab: ChatReportTab) {
       ${contextHtml}
       <p class="mt-3 text-xs text-slate-500">Dilaporkan oleh <b>${escapeHtml(r.reporterName)}</b>${r.reviewerName ? ` · Ditinjau oleh <b>${escapeHtml(r.reviewerName)}</b> (${formatTime(r.reviewedAt)})` : ""}</p>
       <div class="mt-4 flex flex-wrap gap-2">${actions}</div>
+      ${muteControls(r.reportedUserId, r.reportedName, r.reportedMute, tab, r.id)}
     </article>`;
 }
 
-export const KetuaChatReports = ({ reports, tab, counts }: { reports: ChatReportRow[]; tab: ChatReportTab; counts: Record<"BARU" | "SELESAI" | "DIABAIKAN", number> }) => {
+export const KetuaChatReports = ({ reports, tab, counts, mutes }: { reports: ChatReportRow[]; tab: ChatReportTab; counts: Record<"BARU" | "SELESAI" | "DIABAIKAN", number>; mutes: ActiveMute[] }) => {
   const tabs: { key: ChatReportTab; label: string; total?: number }[] = [
     { key: "BARU", label: "Baru", total: counts.BARU },
     { key: "SELESAI", label: "Selesai", total: counts.SELESAI },
@@ -86,7 +113,25 @@ export const KetuaChatReports = ({ reports, tab, counts }: { reports: ChatReport
         </div>
       </div>
 
-      <p class="text-sm text-slate-500 leading-relaxed">Tinjau pesan beserta pesan sebelumnya. <b class="text-slate-700">Tandai selesai</b> jika sudah ditindaklanjuti (misalnya pemain sudah ditegur), atau <b class="text-slate-700">Abaikan</b> jika pesan tidak melanggar aturan. Pemain juga bisa menyembunyikan pesan orang lain sendiri di perangkatnya.</p>
+      <p class="text-sm text-slate-500 leading-relaxed">Tinjau pesan beserta pesan sebelumnya. <b class="text-slate-700">Tandai selesai</b> jika sudah ditindaklanjuti (misalnya pemain sudah ditegur), atau <b class="text-slate-700">Abaikan</b> jika pesan tidak melanggar aturan. Untuk pelanggaran berat atau berulang, <b class="text-slate-700">larang pemain mengobrol</b> sementara; pemain itu tetap bisa bermain dan mendapat notifikasi.</p>
+
+      ${mutes.length ? `
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5">
+        <h3 class="text-sm font-semibold text-primary uppercase tracking-wider flex items-center gap-2"><span class="h-4 w-1.5 bg-error rounded-full"></span> Sedang dilarang mengobrol (${mutes.length})</h3>
+        <ul class="mt-3 divide-y divide-slate-100">
+          ${mutes.map((m) => `
+          <li class="py-2.5 flex flex-wrap items-center gap-2">
+            <div class="flex-1 min-w-[12rem]">
+              <p class="font-bold text-slate-800">${escapeHtml(m.name)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(muteText({ until: m.until }))}${m.byName ? ` · oleh ${escapeHtml(m.byName)}` : ""}</p>
+            </div>
+            <form method="post" action="/dashboard/laporan-obrolan/cabut">
+              <input type="hidden" name="userId" value="${m.userId}"><input type="hidden" name="kembali" value="${tab}">
+              <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-widest bg-white border border-slate-300 text-slate-600 hover:bg-slate-50"><i class="bi bi-mic-fill"></i> Cabut larangan</button>
+            </form>
+          </li>`).join("")}
+        </ul>
+      </section>` : ""}
 
       <nav class="flex gap-2 overflow-x-auto pb-1" aria-label="Status laporan">
         ${tabs.map((t) => `

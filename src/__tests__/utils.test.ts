@@ -9,7 +9,7 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
-import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS } from "../utils/chat";
+import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
@@ -389,5 +389,30 @@ describe("laporkan & sembunyikan pemain obrolan", () => {
     for (let i = 0; i < REPORT_WINDOW_MAX; i++) expect(reportAllowed(times, 1000 + i)).toBe(true);
     expect(reportAllowed(times, 2000)).toBe(false);
     expect(reportAllowed(times, 1000 + REPORT_WINDOW_MS + 10)).toBe(true);
+  });
+});
+
+describe("larangan mengobrol", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  it("menghitung waktu berakhir; 0 hari = selamanya", () => {
+    expect(muteUntil(1, 1000)).toBe(1000 + DAY);
+    expect(muteUntil(7, 0)).toBe(7 * DAY);
+    expect(muteUntil(0, 1000)).toBeNull();
+    expect(MUTE_OPTIONS.map((o) => o.days)).toEqual([1, 7, 0]);
+  });
+  it("larangan berlaku sampai waktunya lewat; selamanya selalu berlaku", () => {
+    expect(muteActive({ until: 5000 }, 4999)).toBe(true);
+    expect(muteActive({ until: 5000 }, 5000)).toBe(false);
+    expect(muteActive({ until: null }, 9e15)).toBe(true);
+    expect(muteActive(null)).toBe(false);
+  });
+  it("memilih larangan yang paling lama", () => {
+    expect(longerMute({ until: 10 }, { until: 20 })).toEqual({ until: 20 });
+    expect(longerMute({ until: null }, { until: 20 })).toEqual({ until: null });
+    expect(longerMute({ until: 30 }, { until: null })).toEqual({ until: null });
+  });
+  it("kalimat waktu larangan", () => {
+    expect(muteText({ until: null })).toBe("tanpa batas waktu");
+    expect(muteText({ until: Date.UTC(2026, 11, 15, 10, 30) })).toStartWith("sampai 15 Des 2026 pukul ");
   });
 });
