@@ -71,8 +71,13 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     const completedGameIds = [...catalog.entries()].filter(([, info]) => info.levelCount > 0 && info.passedLevels >= info.levelCount).map(([id]) => id);
     const completedGames = completedGameIds.length;
     // Lencana Tamat Game untuk game yang sudah lulus semua levelnya (juga yang lulus sebelum lencana ini ada)
-    for (const game of playedGames.filter(g => completedGameIds.includes(g.id))) {
-      await awardGameBadge(userId, game).catch((err) => console.error("Lencana Tamat Game gagal:", err));
+    const missingBadge = playedGames.filter(g => completedGameIds.includes(g.id));
+    if (missingBadge.length) {
+      const owned = new Set((await db.select({ projectId: achievements.projectId }).from(achievements)
+        .where(and(eq(achievements.userId, userId), eq(achievements.achievementType, "GAME_SELESAI")))).map(r => r.projectId));
+      for (const game of missingBadge.filter(g => !owned.has(g.id))) {
+        await awardGameBadge(userId, game).catch((err) => console.error("Lencana Tamat Game gagal:", err));
+      }
     }
     const [completedMateri] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress)
       .where(and(eq(materiReadProgress.userId, userId), eq(materiReadProgress.isCompleted, true)));

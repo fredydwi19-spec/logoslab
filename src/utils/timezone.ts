@@ -1,7 +1,21 @@
 // Zona waktu aplikasi. Database selalu dipakai dalam UTC (lihat src/db/db.ts); zona ini hanya untuk
 // menampilkan jam/tanggal dan menentukan "hari ini" (hari beruntun, grafik harian).
 // Bawaan WITA (Asia/Makassar). Ubah lewat APP_TIME_ZONE di .env bila perlu.
-export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || "Asia/Makassar";
+const DEFAULT_TIME_ZONE = "Asia/Makassar";
+
+// Nama zona yang salah ketik membuat semua fungsi tanggal error, jadi diperiksa sekali saat server menyala
+function validTimeZone(name: string | undefined): string {
+  if (!name) return DEFAULT_TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: name });
+    return name;
+  } catch {
+    console.warn(`⚠️ APP_TIME_ZONE "${name}" tidak dikenal; memakai ${DEFAULT_TIME_ZONE}. Periksa file .env.`);
+    return DEFAULT_TIME_ZONE;
+  }
+}
+
+export const APP_TIME_ZONE = validTimeZone(process.env.APP_TIME_ZONE);
 
 // Semua toLocaleString/getDate di server ikut zona aplikasi, tidak bergantung pengaturan jam komputer server
 process.env.TZ = APP_TIME_ZONE;
