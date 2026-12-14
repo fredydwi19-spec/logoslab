@@ -7,6 +7,7 @@ import { currentStreak } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
 import { championBadges } from "../services/weeklyChampionService";
+import { awardGameBadge } from "../services/badgeService";
 import { jwt } from "@elysiajs/jwt";
 
 const XP_PAGE = 10; // jumlah baris riwayat XP per halaman
@@ -66,7 +67,12 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       ? await db.select().from(projects).where(and(inArray(projects.id, playedGameIds), eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")))
       : [];
     const catalog = await buildCatalogInfo(playedGames, userId);
-    const completedGames = [...catalog.values()].filter(info => info.levelCount > 0 && info.passedLevels >= info.levelCount).length;
+    const completedGameIds = [...catalog.entries()].filter(([, info]) => info.levelCount > 0 && info.passedLevels >= info.levelCount).map(([id]) => id);
+    const completedGames = completedGameIds.length;
+    // Lencana Tamat Game untuk game yang sudah lulus semua levelnya (juga yang lulus sebelum lencana ini ada)
+    for (const game of playedGames.filter(g => completedGameIds.includes(g.id))) {
+      await awardGameBadge(userId, game).catch((err) => console.error("Lencana Tamat Game gagal:", err));
+    }
     const [completedMateri] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress)
       .where(and(eq(materiReadProgress.userId, userId), eq(materiReadProgress.isCompleted, true)));
     const completedCount = completedGames + Number(completedMateri?.count ?? 0);

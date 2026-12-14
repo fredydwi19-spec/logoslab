@@ -9,6 +9,7 @@ import { planBots } from "../utils/tangga";
 import { loadAdventureScenes } from "./adventure";
 import { recordActivity } from "../services/streakService";
 import { addXp } from "../services/xpService";
+import { awardGameBadge } from "../services/badgeService";
 
 type Project = typeof projects.$inferSelect;
 
@@ -456,6 +457,9 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
       await addXp(tx, user.id, xpEarned, "GAME", `${project.title} · Level ${attempt.level}`);
     });
     await recordActivity(user.id);
+    // Lencana Tamat Game: semua level terbit sudah lulus setelah permainan ini
+    const allPassed = before.levels.length > 0 && before.levels.every(l => l.passed || (l.level === attempt.level && passed));
+    const gameBadge = allPassed ? await awardGameBadge(user.id, project).catch((err) => { console.error("Lencana Tamat Game gagal:", err); return false; }) : false;
     const nextLevel = before.levels.find(l => l.level === attempt.level + 1);
     return {
       ...result,
@@ -464,6 +468,7 @@ export const levelRoutes = new Elysia({ prefix: "/api/projects" })
       bestScore: Math.max(score, previousBest),
       nextLevel: nextLevel && (passed || target?.passed) ? attempt.level + 1 : null,
       isLastLevel: !nextLevel,
+      gameBadge,
       upcoming: before.upcoming,
     };
   });
