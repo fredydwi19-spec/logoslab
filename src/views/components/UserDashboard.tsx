@@ -18,6 +18,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             unlockedBadges: [],
             championBadges: [],
             kotaBadges: [],
+            lastWeek: { weekLabel: '', champions: [] },
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
             xpLoadingMore: false,
@@ -37,6 +38,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.unlockedBadges = data.unlockedBadges;
                 this.championBadges = data.championBadges || [];
                 this.kotaBadges = data.kotaBadges || [];
+                if (data.lastWeek) this.lastWeek = data.lastWeek;
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
                 this.loading = false;
@@ -377,6 +379,22 @@ export const UserDashboard = ({ username }: { username: string }) => {
                   <button type="button" role="tab" :aria-selected="lbTab === 'total'" @click="lbTab = 'total'" class="px-3 py-1.5 rounded-lg transition-colors" :class="lbTab === 'total' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-primary'">Total</button>
                 </div>
               </div>
+
+              <!-- Juara minggu lalu (ditetapkan otomatis setiap Senin), terlihat oleh semua pemain -->
+              <template x-if="lastWeek.champions.length > 0">
+                <div class="mb-4 rounded-xl border border-highlight/60 bg-highlight/10 px-4 py-3">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-primary"><i class="bi bi-award-fill text-accent"></i> Juara minggu lalu <span class="font-bold normal-case tracking-normal text-slate-500" x-text="'(' + lastWeek.weekLabel + ')'"></span></p>
+                  <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+                    <template x-for="c in lastWeek.champions" :key="c.rank">
+                      <li class="flex items-center gap-1.5 text-sm font-bold text-slate-800 min-w-0" :title="'Juara ' + c.rank + ' · +' + c.xp + ' XP'">
+                        <i class="bi bi-trophy-fill" :class="c.rank === 1 ? 'text-highlight' : c.rank === 2 ? 'text-slate-400' : 'text-accent'"></i>
+                        <span class="truncate max-w-[9rem]" x-text="c.name"></span>
+                        <span x-show="c.me" class="text-[10px] font-black text-accent uppercase">Kamu</span>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
 
               <div class="space-y-3">
                 <template x-if="lbRows().length === 0">

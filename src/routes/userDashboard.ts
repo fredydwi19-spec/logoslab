@@ -6,7 +6,7 @@ import { buildCatalogInfo } from "./levels";
 import { currentStreak } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
-import { championBadges } from "../services/weeklyChampionService";
+import { championBadges, lastWeekChampions } from "../services/weeklyChampionService";
 import { awardGameBadge } from "../services/badgeService";
 import { kotaBadgeList } from "../services/kotaBadgeService";
 import { jwt } from "@elysiajs/jwt";
@@ -191,6 +191,7 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       myWeek: { xp: myWeekXp, rank: myWeekRank, sinceLabel: since.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" }) },
       unlockedBadges,
       championBadges: await championBadges(userId),
+      lastWeek: await lastWeekChampions(userId),
       kotaBadges: await kotaBadgeList(userId)
     };
   })

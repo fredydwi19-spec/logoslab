@@ -44,3 +44,13 @@ export async function championBadges(userId: number) {
     .from(weeklyChampions).where(eq(weeklyChampions.userId, userId)).orderBy(desc(weeklyChampions.weekStart));
   return rows.map((r) => ({ rank: r.rank, xp: r.xp, weekLabel: weekLabelFromKey(r.weekStart) }));
 }
+
+// Juara minggu lalu (untuk ditampilkan di leaderboard semua pemain): nama tampilan, peringkat, XP, dan
+// penanda milik pemain yang login. Tanpa id pengguna. exec = db atau transaksi (untuk uji).
+export async function lastWeekChampions(userId: number, now = new Date(), exec: Pick<typeof db, "select"> = db) {
+  const week = lastWeek(now);
+  const rows = await exec.select({ rank: weeklyChampions.rank, xp: weeklyChampions.xp, userId: weeklyChampions.userId, name: users.name })
+    .from(weeklyChampions).innerJoin(users, eq(users.id, weeklyChampions.userId))
+    .where(eq(weeklyChampions.weekStart, week.key)).orderBy(asc(weeklyChampions.rank));
+  return { weekLabel: week.label, champions: rows.map((r) => ({ rank: r.rank, xp: r.xp, name: r.name, me: r.userId === userId })) };
+}
