@@ -21,7 +21,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <script src="/public/js/tailwind-config.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
-  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <style>
     html, body { overscroll-behavior: none; }
     .font-heading { font-family: Poppins, Inter, sans-serif; }
@@ -174,8 +174,8 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <!-- Sedang memuat -->
   <div id="kota-loading" class="fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3">
     <i class="bi bi-buildings text-highlight text-5xl animate-pulse"></i>
-    <p class="font-heading font-extrabold text-xl">Membangun Kota Logos...</p>
-    <p class="text-sm text-white/60">Sebentar ya, dunia 3D sedang disiapkan.</p>
+    <p class="font-heading font-extrabold text-xl">Menuju Yerusalem...</p>
+    <p id="kota-loading-text" class="text-sm text-white/60">Sebentar ya, dunia 3D sedang disiapkan.</p>
   </div>
 
   <!-- Gagal: perangkat tidak mendukung 3D atau pustaka gagal dimuat -->
@@ -191,16 +191,17 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <noscript><div class="fixed inset-0 bg-primary-dark flex items-center justify-center p-6 text-center">Aktifkan JavaScript untuk membuka Kota Logos.</div></noscript>
 
   <script>
-    // Jika dunia belum tampil dalam 20 detik (pustaka 3D gagal dimuat), tampilkan pesan gagal
+    // Jika pustaka 3D belum berjalan dalam 20 detik (gagal dimuat), tampilkan pesan gagal.
+    // Model dan tekstur boleh lebih lama dimuat; kemajuannya tampil di layar memuat.
     setTimeout(function () {
       var loading = document.getElementById('kota-loading');
-      if (loading && !loading.classList.contains('hidden')) {
+      if (loading && !loading.classList.contains('hidden') && !window.__kotaStarted) {
         loading.classList.add('hidden');
         document.getElementById('kota-error').classList.remove('hidden');
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=9"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=10"></script>
 </body>
 </html>`;
 }

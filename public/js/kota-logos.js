@@ -1,6 +1,10 @@
-// Kota Logos: dunia 3D bertema Alkitab. Pemain berjalan di kota dan masuk gedung untuk membuka game/materi yang sudah terbit.
-// Semua bentuk 3D dibuat dari bentuk dasar Three.js (tanpa model atau gambar dari luar).
+// Kota Logos: Yerusalem zaman Alkitab dalam 3D. Pemain berjalan di kota dan masuk rumah untuk membuka game/materi yang sudah terbit.
+// Tekstur foto (Poly Haven) dan model tokoh/hewan/pohon/barang (Quaternius dkk.) berlisensi CC0, disimpan di /public/assets/kota
+// (daftar sumber: public/assets/kota/SUMBER.md). Rumah, tembok kota, dan Bait Allah dibentuk di sini dari bentuk dasar Three.js.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
 const $ = (id) => document.getElementById(id);
@@ -9,8 +13,13 @@ const $ = (id) => document.getElementById(id);
 const C = {
   primary: 0x1A237E, primaryDark: 0x121858, accent: 0xFF5722, highlight: 0xFFC107, success: 0x16A34A, white: 0xFFFFFF,
   sand: 0xE9DCB8, sandDark: 0xD8C79C, stone: 0xCDBB92, wall: 0xF3EAD3, grass: 0x9BB96A, olive: 0x6E8B47, trunk: 0x7A5B3A,
-  water: 0x4FA3D9, skin: 0xE8B98A, roofDark: 0xB89B6A
+  water: 0x4FA3D9, skin: 0xE8B98A, roofDark: 0xB89B6A,
+  // Warna kain dan rambut zaman itu (pewarna alami: linen, wol, cokelat, nila, merah kesumba)
+  linen: 0xE9DFC8, wool: 0xA79A82, brown: 0x7A5638, indigo: 0x34476B, madder: 0x9A3B2A, olive: 0x6E6A3C, white: 0xF4F0E6,
+  hair: 0x2A1E16, sandal: 0x5C4330
 };
+const SKINS = [0xC99A6E, 0xB5835A, 0xD4A77C, 0xA97650];
+const TUNICS = [C.linen, C.wool, C.brown, C.indigo, C.madder, C.olive];
 
 // Gaya gedung per jenis proyek: warna atap/tenda dan label
 const KIND = {
@@ -24,15 +33,23 @@ const KIND = {
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
-// Empat wilayah di sekitar alun-alun
+// Empat kawasan di dalam tembok Yerusalem, di sekitar pasar kota
 const REGIONS = [
-  { name: 'Betlehem', x: -34, z: -30, verse: 'Kota Daud, tempat Yesus lahir' },
-  { name: 'Nazaret', x: 34, z: -30, verse: 'Kota masa kecil Yesus' },
-  { name: 'Danau Galilea', x: 34, z: 32, verse: 'Tempat Yesus memanggil para murid' },
-  { name: 'Yerusalem', x: -34, z: 32, verse: 'Kota kudus' }
+  { name: 'Kolam Betesda', x: -34, z: -30, verse: 'Tempat Yesus menyembuhkan orang lumpuh (Yohanes 5)' },
+  { name: 'Pasar Domba', x: 34, z: -30, verse: 'Domba untuk persembahan di Bait Allah' },
+  { name: 'Kota Daud', x: 34, z: 32, verse: 'Kota tua Raja Daud dan Kolam Siloam (Yohanes 9)' },
+  { name: 'Kota Atas', x: -34, z: 32, verse: 'Tempat tinggal para imam dan pemuka kota' }
 ];
-const SLOTS = [[-9, -8], [9, -8], [-11, 6], [11, 6], [0, -13], [0, 12]]; // posisi gedung relatif ke pusat wilayah
-const WORLD = 70; // batas dunia: -70..70
+const SLOTS = [[-9, -8], [9, -8], [-11, 6], [11, 6], [0, -13], [0, 12]]; // posisi rumah relatif ke pusat kawasan
+const WORLD = 95; // batas dunia: lingkaran berjari-jari 95 (sama dengan src/routes/kotaLive.ts)
+const WALL_R = 64; // jari-jari tembok kota
+// Gerbang kota (sudut = atan2(z, x)); nama dari kitab Nehemia
+const GATES = [
+  { a: 0, name: 'Gerbang Timur', sub: 'Menuju Bukit Zaitun' },
+  { a: Math.PI / 2, name: 'Gerbang Air', sub: 'Nehemia 3:26' },
+  { a: Math.PI, name: 'Gerbang Lembah', sub: 'Nehemia 2:13' }
+];
+const GATE_HALF = 3.4 / WALL_R; // setengah lebar celah gerbang (radian)
 
 // ---------- Elemen tampilan ----------
 const ui = {
@@ -59,13 +76,13 @@ renderer.domElement.setAttribute('aria-label', 'Dunia 3D Kota Logos');
 renderer.domElement.style.touchAction = 'none';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xBFE3F5);
-scene.fog = new THREE.Fog(0xBFE3F5, 70, 150);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+scene.background = new THREE.Color(0xEADFC6);
+scene.fog = new THREE.Fog(0xEADFC6, 90, 300);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
 
-const hemi = new THREE.HemisphereLight(0xFFFFFF, 0xC9B98F, 1.1);
+const hemi = new THREE.HemisphereLight(0xFFF6E8, 0xB59D74, 1.15);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xFFF4DD, 1.6);
+const sun = new THREE.DirectionalLight(0xFFEBCB, 1.9);
 sun.position.set(30, 50, 20);
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
@@ -76,7 +93,7 @@ function applyQuality() {
   renderer.shadowMap.enabled = !lightMode;
   sun.castShadow = !lightMode;
   ui.quality.textContent = lightMode ? 'Grafik: Ringan' : 'Grafik: Bagus';
-  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   resize();
 }
 function resize() {
@@ -141,35 +158,198 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
-// ---------- Tanah, jalan, alun-alun ----------
-const ground = mesh(new THREE.CircleGeometry(WORLD + 30, 64), C.sand, 0, 0, 0);
-ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+// ---------- Tekstur foto (CC0, Poly Haven) ----------
+// UV dihitung dari ukuran benda (dalam meter), jadi satu tekstur bisa dipakai di benda besar maupun kecil tanpa melar.
+const TEX = '/public/assets/kota/textures/';
+const texLoader = new THREE.TextureLoader();
+const texCache = new Map();
+function tex(name, color = true) {
+  if (!texCache.has(name)) {
+    const t = texLoader.load(TEX + name + '.jpg');
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texCache.set(name, t);
+  }
+  return texCache.get(name);
+}
+const surfCache = new Map();
+// Bahan bertekstur; normal map (kesan timbul) hanya dimuat di grafik Bagus
+// color boleh angka hex atau [r, g, b]; nilai > 1 mencerahkan tekstur (batu kapur Yerusalem berwarna krem pucat)
+function surf(name, color = 0xFFFFFF) {
+  const key = name + color;
+  if (!surfCache.has(key)) {
+    const m = new THREE.MeshLambertMaterial({ map: tex(name), normalMap: lightMode ? null : tex(name + '_n', false) });
+    if (Array.isArray(color)) m.color.setRGB(color[0], color[1], color[2]); else m.color.setHex(color);
+    surfCache.set(key, m);
+  }
+  return surfCache.get(key);
+}
+const LIME = [1, 1, 1], LIME2 = [1.04, 1.02, 1], LIME_DIM = [0.86, 0.84, 0.82];
+function worldUV(geo, tile = 2.5) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    let u, v;
+    if (ny >= nx && ny >= nz) { u = pos.getX(i); v = pos.getZ(i); } else if (nx >= nz) { u = pos.getZ(i); v = pos.getY(i); } else { u = pos.getX(i); v = pos.getY(i); }
+    uv.setXY(i, u / tile, v / tile);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+const boxGeo = (w, h, d, tile) => worldUV(new THREE.BoxGeometry(w, h, d), tile);
+function solid(geo, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+// ---------- Penghalang ----------
+// Kotak berputar (rumah, Bait Allah): { x, z, hw, hd, c, s }
+const boxes = [];
+function addBox(x, z, hw, hd, rot = 0) { boxes.push({ x, z, hw, hd, c: Math.cos(rot), s: Math.sin(rot) }); }
+const inGate = (a) => GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < GATE_HALF);
+
+// ---------- Model 3D (CC0) ----------
+const loadingText = $('kota-loading-text');
+const MODEL_NAMES = ['pria', 'wanita', 'keledai', 'domba', 'zaitun', 'kurma', 'kendi', 'tempayan', 'peti', 'gerobak', 'lapak'];
+const gltfLoader = new GLTFLoader();
+let loadedCount = 0;
+function loadModel(name) {
+  return new Promise((resolve) => {
+    const done = (g) => { clearTimeout(timer); loadedCount++; if (loadingText) loadingText.textContent = 'Memuat penduduk dan pepohonan… ' + Math.round(loadedCount * 100 / MODEL_NAMES.length) + '%'; resolve(g); };
+    const timer = setTimeout(() => done(null), 30000); // terlalu lama: kota tetap dibuka dengan bentuk sederhana
+    gltfLoader.load('/public/assets/kota/models/' + name + '.glb', done, undefined, () => done(null));
+  });
+}
+const models = Object.fromEntries((await Promise.all(MODEL_NAMES.map(loadModel))).map((g, i) => [MODEL_NAMES[i], g]));
+if (loadingText) loadingText.textContent = 'Membangun Yerusalem…';
+
+// Ukuran asli model diubah ke tinggi tertentu (meter); titik bawah tepat di tanah
+function fitModel(name, height) {
+  const g = models[name];
+  if (!g) return null;
+  if (!g.userData.fit) {
+    g.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g.scene, true);
+    g.userData.fit = { box, center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
+  }
+  const f = g.userData.fit;
+  return { g, scale: height / f.size.y, center: f.center, minY: f.box.min.y };
+}
+function prop(name, height, x, z, rot = 0, y = 0) {
+  const info = fitModel(name, height);
+  if (!info) return null;
+  let skinned = false;
+  info.g.scene.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
+  const inner = skinned ? SkeletonUtils.clone(info.g.scene) : info.g.scene.clone(true); // model bertulang perlu salinan tulang sendiri
+  inner.position.set(-info.center.x, -info.minY, -info.center.z);
+  const wrap = new THREE.Group();
+  wrap.add(inner); wrap.scale.setScalar(info.scale); wrap.position.set(x, y, z); wrap.rotation.y = rot;
+  wrap.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(wrap);
+  return wrap;
+}
+// Banyak salinan satu model (pohon) digambar sekaligus supaya ringan: list = [{ x, y, z, s, r }]
+function scatter(name, height, list, tune) {
+  const info = fitModel(name, height);
+  if (!info || !list.length) return false;
+  const parts = [];
+  info.g.scene.traverse((o) => { if (o.isMesh) parts.push(o); });
+  const shift = new THREE.Matrix4().makeTranslation(-info.center.x, -info.minY, -info.center.z);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  parts.forEach((part) => {
+    const material = tune ? tune(part.material.clone()) : part.material;
+    const inst = new THREE.InstancedMesh(part.geometry, material, list.length);
+    list.forEach((p, i) => {
+      q.setFromAxisAngle(up, p.r || 0);
+      m.compose(new THREE.Vector3(p.x, p.y || 0, p.z), q, new THREE.Vector3().setScalar(info.scale * (p.s || 1)));
+      inst.setMatrixAt(i, m.multiply(shift).multiply(part.matrixWorld));
+    });
+    inst.castShadow = true; inst.receiveShadow = true;
+    inst.computeBoundingSphere();
+    scene.add(inst);
+  });
+  return true;
+}
+
+// ---------- Langit, tanah, perbukitan ----------
+const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color(0x6FA4D6) }, bottom: { value: new THREE.Color(0xF1E5CC) } },
+  vertexShader: 'varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main() { float h = clamp(vP.y * 1.8 + 0.04, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.7)), 1.0); \n#include <colorspace_fragment>\n }'
+}));
+sky.renderOrder = -1;
+scene.add(sky);
+
+const ground = new THREE.Mesh(worldUV(new THREE.CircleGeometry(130, 72), 5), surf('tanah', [1.12, 1.07, 1.0]));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
 scene.add(ground);
-// Rumput di tepi wilayah
-REGIONS.forEach((r) => {
-  const patch = mesh(new THREE.CircleGeometry(19, 40), C.grass, r.x, 0.01, r.z);
-  patch.rotation.x = -Math.PI / 2; patch.castShadow = false; scene.add(patch);
-});
-// Jalan batu dari alun-alun ke tiap wilayah
-REGIONS.forEach((r) => {
-  const len = Math.hypot(r.x, r.z) - 8;
-  const road = mesh(new THREE.BoxGeometry(4, 0.06, len), C.stone, r.x / 2, 0.03, r.z / 2);
-  road.rotation.y = Math.atan2(r.x, r.z); road.castShadow = false; scene.add(road);
-});
-// Alun-alun: lantai bundar, sumur di tengah, papan nama kota
-const plaza = mesh(new THREE.CylinderGeometry(12, 12, 0.12, 48), C.sandDark, 0, 0.06, 0);
-plaza.castShadow = false; scene.add(plaza);
+// Perbukitan di luar kota; paling tinggi di timur (Bukit Zaitun)
+function hillHeight(r, a) {
+  const k = Math.min(1, Math.max(0, (r - 100) / 70));
+  const east = Math.max(0, Math.cos(a));
+  return k * k * (10 + 6 * Math.sin(a * 3 + 1) + 4 * Math.sin(a * 7) + 22 * east * east);
+}
+(function hills() {
+  const rings = 22, segs = 120, pos = [], idx = [];
+  for (let i = 0; i <= rings; i++) {
+    const r = 128 + i * 12;
+    for (let j = 0; j <= segs; j++) {
+      const a = (j / segs) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, hillHeight(r - 28, a), Math.sin(a) * r);
+    }
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
+    const p = i * (segs + 1) + j;
+    idx.push(p, p + 1, p + segs + 1, p + 1, p + segs + 2, p + segs + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, geo.attributes.position.getX(i) / 8, geo.attributes.position.getZ(i) / 8);
+  const m = new THREE.Mesh(geo, surf('tanah', 0xE4D3B0));
+  m.receiveShadow = true; scene.add(m);
+})();
+
+// ---------- Jalan batu dan pasar kota ----------
+const ROADS = [];
+function road(x1, z1, x2, z2, width = 4) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const g = worldUV(new THREE.BoxGeometry(width, 0.06, len), 3);
+  const m = new THREE.Mesh(g, surf('jalan'));
+  m.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+  m.receiveShadow = true; scene.add(m);
+  ROADS.push({ x1, z1, x2, z2, w: width });
+}
+REGIONS.forEach((r) => road(0, 0, r.x, r.z));
+GATES.forEach((g) => road(0, 0, Math.cos(g.a) * (WALL_R + 14), Math.sin(g.a) * (WALL_R + 14), 4.5));
+road(0, 0, 0, -31, 5);
+const plaza = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(13, 13, 0.1, 48), 3), surf('jalan', 0xF2E6D0));
+plaza.position.y = 0.05; plaza.receiveShadow = true; scene.add(plaza);
+// Sumur batu di tengah pasar
 const well = new THREE.Group();
-well.add(mesh(new THREE.CylinderGeometry(1.8, 2, 1.1, 20), C.wall, 0, 0.55, 0));
-well.add(mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.05, 20), C.water, 0, 1.08, 0));
-[-1.5, 1.5].forEach((x) => well.add(mesh(new THREE.BoxGeometry(0.25, 2.2, 0.25), C.trunk, x, 1.6, 0)));
-solids.push(well);
-well.add(mesh(new THREE.BoxGeometry(3.6, 0.3, 1.6), C.accent, 0, 2.8, 0));
-scene.add(well);
+well.add(solid(worldUV(new THREE.CylinderGeometry(1.8, 2, 1.1, 20), 1.2), surf('tembok'), 0, 0.55, 0));
+well.add(solid(new THREE.CylinderGeometry(1.45, 1.45, 0.05, 20), mat(C.water), 0, 1.0, 0));
+[-1.5, 1.5].forEach((x) => well.add(solid(boxGeo(0.25, 2.3, 0.25, 1), surf('kayu'), x, 1.6, 0)));
+well.add(solid(boxGeo(3.4, 0.22, 0.3, 1), surf('kayu'), 0, 2.7, 0));
+well.add(solid(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), mat(C.trunk), 0.4, 2.05, 0));
+scene.add(well); solids.push(well);
 colliders.push({ x: 0, z: 0, r: 2.4 });
-const cityName = label(['SELAMAT DATANG DI', 'Kota Logos'], { width: 600 });
-cityName.position.set(0, 5.6, 0);
+const cityName = label(['SELAMAT DATANG DI', 'Yerusalem'], { width: 600 });
+cityName.position.set(0, 5.4, 0);
 scene.add(cityName);
+// Lapak pedagang, gerobak, tempayan, dan peti di sekeliling pasar
+[[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].forEach(([x, z, r]) => {
+  if (prop('lapak', 3.2, x, z, r)) colliders.push({ x, z, r: 1.8 });
+  prop('peti', 0.6, x + Math.cos(r) * 1.6, z - Math.sin(r) * 1.6, r);
+  prop('tempayan', 0.8, x - Math.cos(r) * 1.7, z + Math.sin(r) * 1.7, r);
+});
+prop('gerobak', 1.8, -4, 10.5, 1.2); colliders.push({ x: -4, z: 10.5, r: 1.4 });
+[[3, 2.6], [2.4, 3.1], [-2.7, -2.6]].forEach(([x, z]) => prop('kendi', 0.55, x, z, x));
 
 // ---------- Kemajuan pemain ----------
 // place.progress hanya ada jika pemain login: game = level lulus/total, materi = selesai (0/1) + persen baca
@@ -186,7 +366,7 @@ function progressRatio(place) {
   if (!pr) return null;
   return place.kind === 'MATERI' ? (isDone(place) ? 1 : pr.percent / 100) : (pr.total ? pr.done / pr.total : 0);
 }
-// Bintang emas berputar di atas gedung yang sudah selesai
+// Bintang emas berputar di atas rumah yang sudah selesai
 const stars = [];
 function starMesh() {
   const shape = new THREE.Shape();
@@ -199,41 +379,60 @@ function starMesh() {
   return mesh(geo, C.highlight, 0, 0, 0, { emissive: C.highlight, emissiveIntensity: 0.55 });
 }
 
-// ---------- Gedung ----------
-const doors = []; // { x, z, place }
-function building(place, x, z, faceX, faceZ) {
+// ---------- Rumah zaman Alkitab ----------
+// Dinding batu berplester, atap datar dengan tembok pembatas, pintu kayu, jendela kecil, tangga luar ke atap.
+// Kain peneduh di depan pintu memakai warna jenis game (penanda), rumah "Segera hadir" tanpa kain dan pintunya tertutup.
+function houseShell(g, w, h, d, plaster, opts = {}) {
+  g.add(solid(boxGeo(w, h, d, 2.5), plaster, 0, h / 2, 0));
+  g.add(solid(boxGeo(w + 0.2, 0.18, d + 0.2, 2.5), surf('plester2', LIME_DIM), 0, h + 0.09, 0)); // atap datar
+  const ph = 0.55, pt = 0.22;
+  g.add(solid(boxGeo(w + 0.2, ph, pt, 2.5), plaster, 0, h + ph / 2 + 0.18, d / 2 + 0.1 - pt / 2));
+  g.add(solid(boxGeo(w + 0.2, ph, pt, 2.5), plaster, 0, h + ph / 2 + 0.18, -d / 2 - 0.1 + pt / 2));
+  g.add(solid(boxGeo(pt, ph, d + 0.2, 2.5), plaster, w / 2 + 0.1 - pt / 2, h + ph / 2 + 0.18, 0));
+  g.add(solid(boxGeo(pt, ph, d + 0.2, 2.5), plaster, -w / 2 - 0.1 + pt / 2, h + ph / 2 + 0.18, 0));
+  // Jendela kecil berbingkai kayu
+  const winY = h * 0.68;
+  (opts.windows || [-w / 3, w / 3]).forEach((wx) => {
+    g.add(solid(new THREE.BoxGeometry(0.55, 0.7, 0.08), mat(0x2B2118), wx, winY, d / 2 + 0.03));
+    g.add(solid(boxGeo(0.75, 0.1, 0.14, 1), surf('kayu'), wx, winY + 0.4, d / 2 + 0.05));
+  });
+  if (opts.stairs) {
+    // Tangga batu di sisi kanan menuju atap
+    for (let i = 0; i < 6; i++) g.add(solid(boxGeo(0.9, (i + 1) * (h / 6), 0.7, 2.5), plaster, w / 2 + 0.45, (i + 1) * (h / 12), d / 2 - 0.4 - i * 0.7));
+  }
+}
+const doors = []; // { x, z, yaw, place, region }
+function building(place, x, z, faceX, faceZ, index) {
   const kind = KIND[place.kind] || KIND.SOON;
   const g = new THREE.Group();
   const soon = place.kind === 'SOON';
-  const w = 6, d = 5, h = soon ? 3.4 : 4.4;
-  g.add(mesh(new THREE.BoxGeometry(w, h, d), soon ? C.stone : C.wall, 0, h / 2, 0));
-  g.add(mesh(new THREE.BoxGeometry(w + 0.4, 0.35, d + 0.4), soon ? C.roofDark : C.sandDark, 0, h + 0.17, 0)); // atap datar
+  const w = 6, d = 5, h = soon ? 3.6 : 4.4;
+  const plaster = surf(index % 2 ? 'plester' : 'plester2', soon ? LIME_DIM : (index % 2 ? LIME : LIME2));
+  houseShell(g, w, h, d, plaster, { stairs: !soon && index % 3 !== 1 });
+  // Pintu kayu dengan ambang batu
+  g.add(solid(boxGeo(1.5, 2.3, 0.14, 1.2), surf('kayu', soon ? 0x8A7A68 : 0xFFFFFF), 0, 1.15, d / 2 + 0.04));
+  g.add(solid(boxGeo(2.1, 0.35, 0.3, 1.2), surf('tembok'), 0, 2.45, d / 2 + 0.1));
   if (!soon) {
-    // Tenda berwarna di atas pintu dan pita di atap (warna menandai jenis game)
-    const awning = mesh(new THREE.BoxGeometry(3.2, 0.18, 1.4), kind.color, 0, 2.9, d / 2 + 0.6);
-    awning.rotation.x = 0.25; g.add(awning);
-    g.add(mesh(new THREE.BoxGeometry(w + 0.5, 0.25, d + 0.5), kind.color, 0, h + 0.47, 0));
-    g.add(mesh(new THREE.BoxGeometry(1.6, 2.4, 0.15), C.trunk, 0, 1.2, d / 2 + 0.03));
-    // Lampu pintu bercahaya
-    const lamp = mesh(new THREE.SphereGeometry(0.22, 12, 8), C.highlight, 1.2, 2.6, d / 2 + 0.2, { emissive: C.highlight, emissiveIntensity: 0.8 });
-    g.add(lamp);
-  } else {
-    g.add(mesh(new THREE.BoxGeometry(1.6, 2.2, 0.15), C.roofDark, 0, 1.1, d / 2 + 0.03));
+    // Kain peneduh berwarna jenis game di atas dua tiang kayu
+    const cloth = solid(new THREE.BoxGeometry(3.2, 0.06, 1.7), mat(kind.color), 0, 2.85, d / 2 + 0.85);
+    cloth.rotation.x = 0.22; g.add(cloth);
+    [-1.5, 1.5].forEach((px) => g.add(solid(boxGeo(0.12, 2.7, 0.12, 1), surf('kayu'), px, 1.35, d / 2 + 1.6)));
+    // Pelita minyak bercahaya di samping pintu
+    g.add(solid(new THREE.SphereGeometry(0.16, 10, 8), mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.9 }), 1.05, 2.2, d / 2 + 0.2));
+    if (index % 2 === 0) { const jar = prop('tempayan', 0.7, 0, 0, 0); if (jar) { scene.remove(jar); jar.position.set(-1.9, 0, d / 2 + 0.5); g.add(jar); } }
   }
-  // Jendela kecil
-  [-2, 2].forEach((wx) => g.add(mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), C.primaryDark, wx, h * 0.62, d / 2 + 0.02)));
   g.position.set(x, 0, z);
   g.rotation.y = Math.atan2(faceX - x, faceZ - z);
   scene.add(g); solids.push(g);
-  colliders.push({ x, z, r: 3.6 });
+  addBox(x, z, w / 2 + (soon ? 0 : 0.5), d / 2, g.rotation.y);
   const extra = soon ? '' : progressText(place);
   const head = kind.label.toUpperCase() + (extra ? ' · ' + extra.toUpperCase() : '');
   const sign = label([head, place.title], soon ? { bg: 'rgba(100,116,139,0.85)', sub: '#E2E8F0' } : { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
-  sign.position.set(x, h + 2.2, z);
+  sign.position.set(x, h + 2.4, z);
   scene.add(sign);
   if (!soon && isDone(place)) {
     const star = starMesh();
-    star.position.set(x, h + 4.3, z);
+    star.position.set(x, h + 4.5, z);
     scene.add(star); stars.push(star);
   }
   if (!soon) {
@@ -243,113 +442,487 @@ function building(place, x, z, faceX, faceZ) {
   }
 }
 
-// Menara Tangga Yakub di utara alun-alun (hanya jika ada Quiz yang terbit)
+const TOWER = { x: 12, z: -22 };
+// Menara Tangga Yakub di timur laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
 function tower() {
   const quizzes = data.places.filter((p) => p.kind === 'QUIZ');
   if (!quizzes.length) return;
   const g = new THREE.Group();
   for (let i = 0; i < 7; i++) {
     const s = 4.2 - i * 0.42;
-    g.add(mesh(new THREE.BoxGeometry(s, 1.4, s), i % 2 ? C.wall : C.stone, 0, 0.7 + i * 1.4, 0));
-    // Anak tangga melingkar
+    g.add(solid(boxGeo(s, 1.4, s, 2), surf(i % 2 ? 'batu-bait' : 'tembok'), 0, 0.7 + i * 1.4, 0));
     const a = i * 1.1;
-    g.add(mesh(new THREE.BoxGeometry(1.2, 0.2, 0.6), C.highlight, Math.cos(a) * (s / 2 + 0.4), 1.2 + i * 1.4, Math.sin(a) * (s / 2 + 0.4)));
+    g.add(solid(boxGeo(1.2, 0.2, 0.6, 1), surf('kayu'), Math.cos(a) * (s / 2 + 0.4), 1.2 + i * 1.4, Math.sin(a) * (s / 2 + 0.4)));
   }
   g.add(mesh(new THREE.OctahedronGeometry(0.8), C.highlight, 0, 11.2, 0, { emissive: C.highlight, emissiveIntensity: 0.6 }));
-  g.position.set(0, 0, -20);
+  g.position.set(TOWER.x, 0, TOWER.z);
   scene.add(g); solids.push(g);
-  colliders.push({ x: 0, z: -20, r: 2.8 });
+  colliders.push({ x: TOWER.x, z: TOWER.z, r: 2.8 });
   const sign = label(['MENARA', 'Tangga Yakub']);
-  sign.position.set(0, 13.4, -20);
+  sign.position.set(TOWER.x, 13.4, TOWER.z);
   scene.add(sign);
-  doors.push({ x: 0, z: -16.4, yaw: 0, place: { kind: 'TANGGA', title: 'Tangga Yakub', quizzes }, region: null });
+  doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Tangga Yakub', quizzes }, region: null });
 }
 
-// Bagi proyek terbit ke empat wilayah bergantian; slot kosong diisi rumah "Segera hadir"
+// Bagi proyek terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir"
 const perRegion = REGIONS.map(() => []);
 data.places.forEach((p, i) => perRegion[i % REGIONS.length].push(p));
+let houseIndex = 0;
 REGIONS.forEach((r, ri) => {
   const list = perRegion[ri];
   const count = Math.max(3, Math.min(SLOTS.length, list.length));
   for (let s = 0; s < count; s++) {
     const [ox, oz] = SLOTS[s];
     const place = list[s] ? { ...list[s], region: r.name } : { kind: 'SOON', title: 'Segera hadir', region: r.name };
-    building(place, r.x + ox, r.z + oz, r.x, r.z);
+    building(place, r.x + ox, r.z + oz, r.x, r.z, houseIndex++);
   }
-  const sign = label(['WILAYAH', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
-  sign.position.set(r.x, 5, r.z); sign.scale.multiplyScalar(0.75); scene.add(sign);
-  scene.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), C.trunk, r.x, 2.1, r.z));
-  colliders.push({ x: r.x, z: r.z, r: 0.3 });
+  const sign = label(['KAWASAN', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
+  sign.position.set(r.x, 5.2, r.z + (ri === 0 || ri === 2 ? 5 : 0)); sign.scale.multiplyScalar(0.75); scene.add(sign);
 });
 tower();
 
-// Danau Galilea dengan perahu kecil
-const lake = mesh(new THREE.CircleGeometry(11, 40), C.water, 52, 0.04, 52, { transparent: true, opacity: 0.9 });
-lake.rotation.x = -Math.PI / 2; lake.castShadow = false; scene.add(lake);
-colliders.push({ x: 52, z: 52, r: 11 });
-const boat = new THREE.Group();
-boat.add(mesh(new THREE.BoxGeometry(3, 0.5, 1.1), C.trunk, 0, 0.3, 0));
-boat.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), C.trunk, 0, 1.6, 0));
-boat.add(mesh(new THREE.BoxGeometry(0.05, 1.6, 1.2), C.white, 0.15, 1.8, 0));
-boat.position.set(50, 0, 50); scene.add(boat);
-// Tembok Yerusalem (setengah lingkaran rendah di belakang wilayah)
-for (let i = 0; i < 9; i++) {
-  const a = Math.PI * 0.55 + (i / 8) * Math.PI * 0.9;
-  const wx = -34 + Math.cos(a) * 21, wz = 32 + Math.sin(a) * 21;
-  const seg = mesh(new THREE.BoxGeometry(5, 2.6, 1), C.stone, wx, 1.3, wz);
-  seg.rotation.y = -a + Math.PI / 2; scene.add(seg); solids.push(seg);
-  colliders.push({ x: wx, z: wz, r: 2.2 });
+// ---------- Ciri tiap kawasan ----------
+function pool(x, z, w, d, round) {
+  const rim = round ? worldUV(new THREE.CylinderGeometry(w / 2 + 0.6, w / 2 + 0.7, 0.5, 32), 1.5) : boxGeo(w + 1.2, 0.5, d + 1.2, 1.5);
+  scene.add(solid(rim, surf('tembok'), x, 0.25, z));
+  const water = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 32) : new THREE.PlaneGeometry(w, d), mat(C.water, { transparent: true, opacity: 0.88 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(x, 0.52, z); scene.add(water);
+  if (round) colliders.push({ x, z, r: w / 2 + 0.6 }); else addBox(x, z, w / 2 + 0.6, d / 2 + 0.6);
 }
-// Pohon zaitun dan batu acak (posisi tetap supaya kota selalu sama)
+// Kolam Betesda: kolam persegi dengan serambi bertiang
+pool(-34, -30, 6, 4, false);
+for (let i = -1; i <= 1; i++) [[-34 + i * 3, -27.2], [-34 + i * 3, -32.8]].forEach(([cx, cz]) => {
+  scene.add(solid(worldUV(new THREE.CylinderGeometry(0.22, 0.25, 3, 10), 1.5), surf('batu-bait'), cx, 1.5, cz));
+});
+[-27.2, -32.8].forEach((cz) => scene.add(solid(boxGeo(7, 0.4, 0.6, 2), surf('batu-bait'), -34, 3.2, cz)));
+// Kolam Siloam: kolam bundar bertangga
+pool(34, 32, 6, 6, true);
+// Pasar Domba: kandang kayu berisi domba
+(function pen() {
+  const cx = 34, cz = -30, hw = 3.2, hd = 2.4;
+  for (let i = -hw; i <= hw + 0.01; i += 1.6) [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), cx + i, 0.55, pz)));
+  for (let i = -hd; i <= hd + 0.01; i += 1.6) [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), px, 0.55, cz + i)));
+  [0.4, 0.85].forEach((y) => {
+    [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(hw * 2, 0.08, 0.06, 2), surf('kayu'), cx, y, pz)));
+    [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.06, 0.08, hd * 2, 2), surf('kayu'), px, y, cz)));
+  });
+  addBox(cx, cz, hw + 0.1, hd + 0.1);
+})();
+
+// ---------- Bait Allah di atas pelataran ----------
+const TEMPLE = { x: 0, z: -45, w: 38, d: 26 };
+(function temple() {
+  const stone = surf('batu-bait'), gold = mat(0xC9A227, { emissive: 0x3A2A00 });
+  scene.add(solid(boxGeo(TEMPLE.w, 0.3, TEMPLE.d, 3), stone, TEMPLE.x, 0.15, TEMPLE.z));
+  // Serambi bertiang di tepi pelataran (sisi selatan terbuka di tengah sebagai jalan masuk)
+  const colGeo = worldUV(new THREE.CylinderGeometry(0.32, 0.38, 5, 12), 1.5);
+  const spots = [];
+  for (let x = -TEMPLE.w / 2 + 1; x <= TEMPLE.w / 2 - 1 + 0.01; x += 3) {
+    spots.push([x, TEMPLE.z - TEMPLE.d / 2 + 1]);
+    if (Math.abs(x) > 5) spots.push([x, TEMPLE.z + TEMPLE.d / 2 - 1]);
+  }
+  for (let z = TEMPLE.z - TEMPLE.d / 2 + 4; z <= TEMPLE.z + TEMPLE.d / 2 - 2; z += 3) spots.push([-TEMPLE.w / 2 + 1, z], [TEMPLE.w / 2 - 1, z]);
+  const cols = new THREE.InstancedMesh(colGeo, stone, spots.length);
+  const m = new THREE.Matrix4();
+  spots.forEach(([x, z], i) => { cols.setMatrixAt(i, m.makeTranslation(x, 2.8, z)); colliders.push({ x, z, r: 0.5 }); });
+  cols.castShadow = true; cols.receiveShadow = true; cols.computeBoundingSphere(); scene.add(cols);
+  const beam = (w, d, x, z) => scene.add(solid(boxGeo(w, 0.6, d, 2), stone, x, 5.6, z));
+  beam(TEMPLE.w - 1, 1.2, 0, TEMPLE.z - TEMPLE.d / 2 + 1);
+  beam(TEMPLE.w / 2 - 6, 1.2, -(TEMPLE.w / 4 + 2.5), TEMPLE.z + TEMPLE.d / 2 - 1);
+  beam(TEMPLE.w / 2 - 6, 1.2, TEMPLE.w / 4 + 2.5, TEMPLE.z + TEMPLE.d / 2 - 1);
+  beam(1.2, TEMPLE.d - 2, -TEMPLE.w / 2 + 1, TEMPLE.z);
+  beam(1.2, TEMPLE.d - 2, TEMPLE.w / 2 - 1, TEMPLE.z);
+  // Gedung Bait Suci: ruang utama + serambi depan yang tinggi, pintu dan hiasan emas
+  const g = new THREE.Group();
+  g.add(solid(boxGeo(10, 12, 15, 3), stone, 0, 6.3, -2));
+  g.add(solid(boxGeo(16, 16, 3, 3), stone, 0, 8.3, 6.5));
+  g.add(solid(new THREE.BoxGeometry(16.4, 0.5, 3.4), gold, 0, 16.4, 6.5));
+  g.add(solid(new THREE.BoxGeometry(10.4, 0.4, 15.4), gold, 0, 12.4, -2));
+  g.add(solid(new THREE.BoxGeometry(3.6, 7.5, 0.3), mat(0x2B2118), 0, 4.05, 8.05));
+  g.add(solid(new THREE.BoxGeometry(4.4, 0.4, 0.4), gold, 0, 8, 8.15));
+  for (let i = -7; i <= 7; i += 1) g.add(solid(new THREE.ConeGeometry(0.12, 0.7, 4), gold, i, 17, 6.5)); // paku-paku emas di atap
+  g.position.set(TEMPLE.x, 0.3, TEMPLE.z - 2);
+  scene.add(g); solids.push(g);
+  addBox(TEMPLE.x, TEMPLE.z - 4, 5, 7.5); addBox(TEMPLE.x, TEMPLE.z + 4.5, 8, 1.5);
+  // Mezbah dengan api kecil
+  scene.add(solid(boxGeo(4, 1.6, 4, 1.5), surf('tembok'), 0, 1.1, -33.6));
+  scene.add(mesh(new THREE.ConeGeometry(0.6, 1.2, 8), C.accent, 0, 2.5, -33.6, { emissive: C.accent, emissiveIntensity: 0.9 }));
+  addBox(0, -33.6, 2, 2);
+  const sign = label(['RUMAH DOA', 'Bait Allah'], { width: 560 });
+  sign.position.set(0, 20, TEMPLE.z + 4.5); sign.scale.multiplyScalar(1.2);
+  scene.add(sign);
+})();
+
+// ---------- Tembok kota, menara jaga, dan gerbang ----------
+(function walls() {
+  const segs = 72, segLen = (2 * Math.PI * WALL_R) / segs;
+  const stone = surf('tembok');
+  const wallSpots = [], merlons = [], towers = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const nearGate = GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < GATE_HALF + (segLen / 2) / WALL_R);
+    if (nearGate) continue;
+    wallSpots.push(a);
+    if (i % 6 === 3 && !GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.25)) towers.push(a);
+  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const wall = new THREE.InstancedMesh(boxGeo(segLen + 0.35, 7, 2.6, 3), stone, wallSpots.length);
+  const merlon = new THREE.InstancedMesh(boxGeo(1, 0.9, 0.6, 1), stone, wallSpots.length * 3);
+  wallSpots.forEach((a, i) => {
+    q.setFromAxisAngle(up, -a + Math.PI / 2);
+    wall.setMatrixAt(i, m.compose(new THREE.Vector3(Math.cos(a) * WALL_R, 3.5, Math.sin(a) * WALL_R), q, one));
+    for (let k = -1; k <= 1; k++) {
+      const off = k * (segLen / 3), ta = a + off / WALL_R;
+      merlon.setMatrixAt(i * 3 + k + 1, m.compose(new THREE.Vector3(Math.cos(ta) * (WALL_R + 1), 7.45, Math.sin(ta) * (WALL_R + 1)), q, one));
+    }
+  });
+  [wall, merlon].forEach((im) => { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); });
+  solids.push(wall);
+  const towerAt = (a, size, height) => {
+    const t = solid(boxGeo(size, height, size, 3), stone, Math.cos(a) * WALL_R, height / 2, Math.sin(a) * WALL_R);
+    t.rotation.y = -a + Math.PI / 2; scene.add(t); solids.push(t);
+    colliders.push({ x: Math.cos(a) * WALL_R, z: Math.sin(a) * WALL_R, r: size * 0.55 });
+  };
+  towers.forEach((a) => towerAt(a, 5, 10));
+  GATES.forEach((g) => {
+    [-1, 1].forEach((side) => towerAt(g.a + side * (GATE_HALF + 3.4 / WALL_R), 6, 11.5));
+    // Ambang gerbang di atas jalan masuk dan dua daun pintu kayu yang terbuka
+    const gx = Math.cos(g.a) * WALL_R, gz = Math.sin(g.a) * WALL_R;
+    const lintel = solid(boxGeo(GATE_HALF * WALL_R * 2 + 1.5, 2.6, 3, 2), stone, gx, 7.7, gz);
+    lintel.rotation.y = -g.a + Math.PI / 2; scene.add(lintel);
+    [-1, 1].forEach((side) => {
+      const leaf = solid(boxGeo(2.9, 5.8, 0.25, 1.5), surf('kayu', 0xC8B8A0), 0, 0, 0);
+      const pa = g.a + side * (GATE_HALF - 0.3 / WALL_R);
+      leaf.position.set(Math.cos(pa) * (WALL_R - 2.2), 2.9, Math.sin(pa) * (WALL_R - 2.2));
+      leaf.rotation.y = -g.a + side * 0.2; scene.add(leaf);
+    });
+    const sign = label([g.sub.toUpperCase(), g.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
+    sign.position.set(Math.cos(g.a) * (WALL_R - 3.5), 10.5, Math.sin(g.a) * (WALL_R - 3.5)); sign.scale.multiplyScalar(0.8); scene.add(sign);
+  });
+})();
+
+// ---------- Rumah-rumah penduduk (hiasan, tidak bisa dimasuki) ----------
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-for (let i = 0; i < 70; i++) {
-  const a = rand() * Math.PI * 2, dist = 16 + rand() * 50;
+function nearRoad(x, z, margin) {
+  return ROADS.some((r) => {
+    const dx = r.x2 - r.x1, dz = r.z2 - r.z1, len2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - r.x1) * dx + (z - r.z1) * dz) / len2));
+    return Math.hypot(x - (r.x1 + dx * t), z - (r.z1 + dz * t)) < r.w / 2 + margin;
+  });
+}
+function freeSpot(x, z, rad) {
+  const r = Math.hypot(x, z);
+  if (r < 17 || r > WALL_R - 4 - rad) return false;
+  if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
+  if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
+  if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 17 + rad)) return false;
+  if (nearRoad(x, z, rad + 0.5)) return false;
+  if (doors.some((d) => Math.hypot(d.x - x, d.z - z) < rad + 3)) return false;
+  if (colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + rad + 1.5)) return false;
+  if (boxes.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(b.hw, b.hd) + rad + 1.5)) return false;
+  return true;
+}
+(function town() {
+  const want = lightMode ? 28 : 48;
+  let placed = 0;
+  for (let tries = 0; tries < 900 && placed < want; tries++) {
+    const a = rand() * Math.PI * 2, dist = 18 + rand() * (WALL_R - 22);
+    const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+    const w = 4 + rand() * 3, d = 4 + rand() * 3, h = 3 + rand() * 3.2;
+    const rad = Math.hypot(w, d) / 2;
+    if (!freeSpot(x, z, rad)) continue;
+    const g = new THREE.Group();
+    const look = rand();
+    houseShell(g, w, h, d, look < 0.4 ? surf('plester', LIME) : look < 0.8 ? surf('plester2', LIME2) : surf('batu-bait', [1.1, 1.05, 0.98]), { windows: rand() < 0.5 ? [0] : [-w / 4, w / 4] });
+    g.add(solid(new THREE.BoxGeometry(1.2, 2, 0.1), mat(0x3A2C20), w / 4, 1, d / 2 + 0.03));
+    if (rand() < 0.25) g.add(solid(worldUV(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 2), surf('plester2', LIME2), 0, h + 0.18, 0));
+    g.position.set(x, 0, z);
+    g.rotation.y = Math.atan2(-x, -z) + (rand() < 0.5 ? 0 : Math.PI / 2);
+    scene.add(g); solids.push(g);
+    addBox(x, z, w / 2 + 0.2, d / 2 + 0.2, g.rotation.y);
+    placed++;
+  }
+})();
+
+// ---------- Pohon zaitun, pohon kurma, dan batu ----------
+const olives = [], palms = [];
+for (let i = 0; i < 160; i++) {
+  const a = rand() * Math.PI * 2, dist = 18 + rand() * 42;
   const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
-  const blocked = colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 3) ||
-    REGIONS.some((r) => Math.abs(Math.atan2(r.x, r.z) - Math.atan2(x, z)) < 0.08); // jangan di jalan
-  if (blocked) continue;
-  if (rand() < 0.75) {
+  if (olives.length < (lightMode ? 14 : 26) && freeSpot(x, z, 1.4)) { olives.push({ x, z, s: 0.8 + rand() * 0.4, r: rand() * 6 }); colliders.push({ x, z, r: 0.6 }); }
+}
+// Taman Getsemani dan lereng Bukit Zaitun di luar Gerbang Timur
+for (let i = 0; i < (lightMode ? 40 : 90); i++) {
+  const a = (rand() - 0.5) * 1.6, dist = 70 + rand() * 80;
+  const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+  if (Math.abs(z) < 4) continue;
+  olives.push({ x, z, y: dist > 128 ? hillHeight(dist, a) : 0, s: 0.8 + rand() * 0.5, r: rand() * 6 });
+  if (dist < WORLD + 2) colliders.push({ x, z, r: 0.6 });
+}
+for (let i = 0; i < (lightMode ? 25 : 60); i++) {
+  const a = rand() * Math.PI * 2, dist = 72 + rand() * 70;
+  if (Math.cos(a) > 0.6) continue;
+  const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+  if (GATES.some((g) => Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) < 0.08)) continue;
+  olives.push({ x, z, y: dist > 128 ? hillHeight(dist, a) : 0, s: 0.7 + rand() * 0.4, r: rand() * 6 });
+  if (dist < WORLD + 2) colliders.push({ x, z, r: 0.6 });
+}
+// Pohon kurma di sekitar kolam dan taman Kota Atas
+[[-38, -24], [-29, -35], [39, 37], [29, 27], [-30, 28], [-38, 36], [-34, 39], [-6, 14], [6, 14]].forEach(([x, z]) => {
+  palms.push({ x, z, s: 0.85 + rand() * 0.3, r: rand() * 6 }); colliders.push({ x, z, r: 0.5 });
+});
+const oliveTint = (m) => { m.color = new THREE.Color(/Leaves/.test(m.name) ? 0xC2CDA0 : 0xA8977E); m.alphaTest = 0.4; m.transparent = false; return m; };
+if (!scatter('zaitun', 4.6, olives, oliveTint)) {
+  // Model gagal dimuat: pohon sederhana
+  olives.forEach((p) => {
     const t = new THREE.Group();
     t.add(mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 7), C.trunk, 0, 0.9, 0));
-    t.add(mesh(new THREE.IcosahedronGeometry(1.4 + rand() * 0.6, 0), C.olive, 0, 2.4, 0));
-    t.position.set(x, 0, z); scene.add(t);
-    colliders.push({ x, z, r: 0.8 });
-  } else {
-    const rock = mesh(new THREE.DodecahedronGeometry(0.6 + rand() * 0.6, 0), C.stone, x, 0.3, z);
-    rock.rotation.set(rand(), rand(), rand()); scene.add(rock);
-  }
+    t.add(mesh(new THREE.IcosahedronGeometry(1.6, 0), 0x8E9A6A, 0, 2.5, 0));
+    t.position.set(p.x, p.y || 0, p.z); scene.add(t);
+  });
 }
-// Awan
+scatter('kurma', 7, palms);
+// Batu-batu di padang luar kota
+for (let i = 0; i < 40; i++) {
+  const a = rand() * Math.PI * 2, dist = 68 + rand() * 26;
+  const rock = solid(worldUV(new THREE.DodecahedronGeometry(0.5 + rand() * 0.9, 0), 1.5), surf('tembok', 0xD8CDB5), Math.cos(a) * dist, 0.2, Math.sin(a) * dist);
+  rock.rotation.set(rand(), rand(), rand()); scene.add(rock);
+}
+// Awan tipis
 const clouds = [];
-for (let i = 0; i < 9; i++) {
+for (let i = 0; i < 8; i++) {
   const c = new THREE.Group();
-  for (let k = 0; k < 3; k++) c.add(mesh(new THREE.SphereGeometry(2 + rand() * 1.5, 10, 8), C.white, k * 2.4 - 2.4, rand(), 0));
+  for (let k = 0; k < 3; k++) c.add(mesh(new THREE.SphereGeometry(3 + rand() * 2, 10, 8), C.white, k * 3.6 - 3.6, rand(), 0, { transparent: true, opacity: 0.85 }));
   c.children.forEach((m) => { m.castShadow = false; });
-  c.position.set(rand() * 160 - 80, 26 + rand() * 8, rand() * 160 - 80);
+  c.position.set(rand() * 260 - 130, 48 + rand() * 12, rand() * 260 - 130);
   scene.add(c); clouds.push(c);
 }
 
-// ---------- Pemain ----------
-// Tokoh dibuat oleh satu fungsi, dipakai untuk pemain sendiri dan pemain lain
-function makeAvatar(bodyColor, scarfColor, name, tagBg) {
-  const g = new THREE.Group();
-  const b = mesh(new THREE.CapsuleGeometry(0.55, 0.9, 4, 10), bodyColor, 0, 1.05, 0);
-  const h = mesh(new THREE.SphereGeometry(0.48, 16, 12), C.skin, 0, 2.2, 0);
-  const sc = mesh(new THREE.TorusGeometry(0.42, 0.12, 6, 14), scarfColor, 0, 1.75, 0);
-  sc.rotation.x = Math.PI / 2;
-  const eyeL = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, -0.17, 2.28, 0.42);
-  const eyeR = mesh(new THREE.SphereGeometry(0.07, 6, 6), C.primaryDark, 0.17, 2.28, 0.42);
-  g.add(b, h, sc, eyeL, eyeR);
-  const tag = label(['', name], { bg: tagBg, width: 360 });
-  tag.scale.set(1.7, 0.75, 1); tag.position.y = 2.9;
-  g.add(tag);
-  signs.splice(signs.indexOf(tag), 1); // nama tokoh selalu tampil
-  return { group: g, body: b, head: h, tag };
+// ---------- Tokoh berpakaian zaman Alkitab ----------
+// Model tokoh beranimasi (Quaternius, CC0) diberi warna kain, jubah panjang, ikat pinggang, kain penutup kepala, dan janggut.
+const ANIMS = { idle: /(^|_|\|)Idle$/, walk: /_Walk$|\|Walk$/, run: /_Run$|\|Run$/, jump: /_Jump$|\|Jump$/ };
+function makePerson({ model = 'pria', tunic = C.linen, sash = C.brown, headCloth = C.linen, skin = SKINS[0], beard = model === 'pria', name = null, tagBg = 'rgba(18,24,88,0.75)', height = 1.75 }) {
+  const info = fitModel(model, height);
+  if (!info) return makeSimpleAvatar(tunic, sash, name, tagBg);
+  const body = SkeletonUtils.clone(info.g.scene);
+  body.position.set(-info.center.x * info.scale, -info.minY * info.scale, -info.center.z * info.scale);
+  body.scale.setScalar(info.scale);
+  const group = new THREE.Group();
+  group.add(body);
+  // Warna kain: baju dan celana menjadi tunik, sepatu menjadi sandal kulit
+  const recolor = (m) => {
+    const c = m.clone(), n = m.name || '';
+    if (/Shirt|Dress|Pants/.test(n)) c.color.setHex(/Pants/.test(n) ? new THREE.Color(tunic).multiplyScalar(0.85).getHex() : tunic);
+    else if (/Socks|Shoes/.test(n)) c.color.setHex(C.sandal);
+    else if (/Hair/.test(n)) c.color.setHex(C.hair);
+    else if (/Skin/.test(n)) c.color.setHex(skin);
+    return c;
+  };
+  body.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(recolor) : recolor(o.material);
+    o.castShadow = true; o.frustumCulled = false;
+  });
+  group.updateMatrixWorld(true);
+  const hips = body.getObjectByName('Hips'), headBone = body.getObjectByName('Head'), neck = body.getObjectByName('Neck');
+  const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+  const top = height;
+  const hipY = hips ? wp(hips).y : height * 0.52;
+  const headY = headBone ? wp(headBone).y : height * 0.86;
+  const fabric = (color) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+  const attach = (bone, obj) => { group.add(obj); obj.updateMatrixWorld(true); if (bone) bone.attach(obj); };
+  // Jubah panjang dari pinggang sampai mata kaki
+  const robeLen = hipY + 0.12 - 0.06;
+  const pts = [new THREE.Vector2(0.17, 0), new THREE.Vector2(0.2, -robeLen * 0.25), new THREE.Vector2(0.25, -robeLen * 0.7), new THREE.Vector2(0.3, -robeLen)];
+  const robe = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), fabric(tunic));
+  robe.position.set(0, hipY + 0.12, 0); robe.castShadow = true;
+  attach(hips, robe);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), new THREE.MeshLambertMaterial({ color: sash }));
+  belt.rotation.x = Math.PI / 2; belt.position.set(0, hipY + 0.08, 0);
+  attach(hips, belt);
+  // Kain selempang menutupi bahu dan punggung, berwarna penanda (diri sendiri: Accent)
+  const torso = body.getObjectByName('Torso') || neck;
+  const shoulderY = headY - 0.05, mantleLen = Math.max(0.3, shoulderY - hipY - 0.05);
+  const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.23, mantleLen, 16, 1, true, Math.PI * 0.42, Math.PI * 1.16), fabric(sash));
+  mantle.position.set(0, shoulderY - mantleLen / 2, -0.02); mantle.castShadow = true;
+  attach(torso, mantle);
+  // Kain penutup kepala (laki-laki: sampai bahu + tali kepala; perempuan: kerudung panjang)
+  const headR = Math.max(0.1, (top - headY) * 0.55);
+  const cy = headY + (top - headY) * 0.48;
+  const cloth = new THREE.Group();
+  cloth.add(new THREE.Mesh(new THREE.SphereGeometry(headR * 1.18, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), fabric(headCloth)));
+  const drapeLen = model === 'wanita' ? 0.55 : 0.32;
+  const drape = new THREE.Mesh(new THREE.CylinderGeometry(headR * 1.16, headR * 1.55, drapeLen, 14, 1, true, Math.PI * 0.55, Math.PI * 0.9), fabric(headCloth));
+  drape.position.y = -drapeLen / 2;
+  cloth.add(drape);
+  if (model === 'pria') {
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(headR * 1.12, 0.022, 6, 16), new THREE.MeshLambertMaterial({ color: 0x2A2420 }));
+    cord.rotation.x = Math.PI / 2; cord.position.y = headR * 0.35; cloth.add(cord);
+  }
+  cloth.position.set(0, cy, 0);
+  cloth.traverse((o) => { o.castShadow = true; });
+  attach(headBone, cloth);
+  if (beard) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.62, 10, 8), new THREE.MeshLambertMaterial({ color: C.hair }));
+    b.scale.set(1, 1.05, 0.7); b.position.set(0, cy - headR * 0.72, headR * 0.62);
+    attach(headBone, b);
+  }
+  // Animasi: diam, jalan, lari, lompat
+  const mixer = new THREE.AnimationMixer(body);
+  const actions = {};
+  Object.entries(ANIMS).forEach(([key, re]) => {
+    const clip = info.g.animations.find((a) => re.test(a.name) && !/Running|Gun|Sword/.test(a.name));
+    if (clip) actions[key] = mixer.clipAction(clip);
+  });
+  if (actions.jump) { actions.jump.setLoop(THREE.LoopOnce); actions.jump.clampWhenFinished = true; }
+  let current = null;
+  const person = {
+    group, mixer, height,
+    play(kind, timeScale = 1) {
+      const next = actions[kind] || actions.idle;
+      if (!next) return;
+      next.timeScale = timeScale;
+      if (current === next) return;
+      next.reset().fadeIn(0.18).play();
+      if (current) current.fadeOut(0.18);
+      current = next;
+    },
+    update(dt) { mixer.update(dt); }
+  };
+  person.play('idle');
+  if (name !== null) {
+    const tag = label(['', name], { bg: tagBg, width: 360 });
+    tag.scale.set(1.5, 0.66, 1); tag.position.y = height + 0.45;
+    group.add(tag);
+    signs.splice(signs.indexOf(tag), 1); // nama tokoh selalu tampil
+    person.tag = tag;
+  }
+  return person;
 }
-const me = makeAvatar(C.accent, C.highlight, data.playerName, 'rgba(18,24,88,0.75)');
-const player = me.group, body = me.body, head = me.head;
+// Cadangan jika model tokoh gagal dimuat: tokoh kapsul sederhana
+function makeSimpleAvatar(bodyColor, scarfColor, name, tagBg) {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.CapsuleGeometry(0.4, 0.8, 4, 10), bodyColor, 0, 0.85, 0);
+  const h = mesh(new THREE.SphereGeometry(0.33, 16, 12), C.skin, 0, 1.6, 0);
+  const sc = mesh(new THREE.TorusGeometry(0.3, 0.09, 6, 14), scarfColor, 0, 1.3, 0);
+  sc.rotation.x = Math.PI / 2;
+  g.add(b, h, sc);
+  const person = { group: g, height: 1.75, play() {}, update() {} };
+  if (name !== null) {
+    const tag = label(['', name], { bg: tagBg, width: 360 });
+    tag.scale.set(1.5, 0.66, 1); tag.position.y = 2.2; g.add(tag);
+    signs.splice(signs.indexOf(tag), 1);
+    person.tag = tag;
+  }
+  return person;
+}
+// Gerak tokoh dari kecepatan (meter/detik): diam, jalan, atau lari
+function animatePerson(p, speed, inAir) {
+  if (inAir) p.play('jump');
+  else if (speed < 0.15) p.play('idle');
+  else if (speed < 3) p.play('walk', Math.max(0.6, speed / 1.5));
+  else p.play('run', Math.min(1.6, speed / 6));
+}
+
+const me = makePerson({ model: 'pria', tunic: C.linen, sash: C.accent, headCloth: C.white, skin: SKINS[0], name: data.playerName });
+const player = me.group;
 scene.add(player);
+
+// ---------- Penduduk kota dan hewan (hiasan) ----------
+// Warga berjalan bolak-balik di jalan, pedagang dan imam berdiri, gembala menjaga domba di luar tembok.
+const npcs = [];
+function addWalker(person, path, speed = 1.3, follower = null) {
+  person.group.position.set(path[0][0], 0, path[0][1]);
+  scene.add(person.group);
+  const lens = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0));
+  const total = lens.reduce((a, b) => a + b, 0);
+  npcs.push({ person, path, lens, total, dist: rand() * total, dir: 1, speed, pause: 0, follower });
+}
+function pointAt(n, dist) {
+  let d = dist;
+  for (let i = 1; i < n.path.length; i++) {
+    if (d <= n.lens[i] || i === n.path.length - 1) {
+      const t = Math.min(1, d / n.lens[i]), a = n.path[i - 1], b = n.path[i];
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])];
+    }
+    d -= n.lens[i];
+  }
+  return [n.path[0][0], n.path[0][1], 0];
+}
+function addStander(person, x, z, heading) {
+  person.group.position.set(x, 0, z); person.group.rotation.y = heading;
+  scene.add(person.group); npcs.push({ person, still: true });
+}
+const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
+if (models.pria || models.wanita) {
+  const walkers = [
+    [[0, 0], [-34, -30]], [[0, 0], [34, -30]], [[0, 0], [34, 32]], [[0, 0], [-34, 32]],
+    [[0, 0], [WALL_R + 12, 0]], [[0, 0], [-(WALL_R + 12), 0]], [[0, 0], [0, WALL_R + 12]], [[0, -2], [0, -31]],
+    [[-34, 32], [0, 0], [34, -30]], [[34, 32], [0, 0], [0, -30]]
+  ].slice(0, lightMode ? 5 : 10);
+  walkers.forEach((path, i) => {
+    const model = i % 3 === 1 ? 'wanita' : 'pria';
+    const pts = path.map(([x, z]) => [x + (i % 2 ? 1.1 : -1.1), z + (i % 2 ? -1.1 : 1.1)]); // berjalan di sisi jalan
+    const person = makePerson(npcLook(i, model));
+    // Perempuan membawa kendi di atas kepala
+    if (model === 'wanita') { const jar = prop('kendi', 0.42, 0, 0, 0); if (jar) { scene.remove(jar); jar.position.y = person.height + 0.08; person.group.add(jar); } }
+    // Satu warga menuntun keledai dari Gerbang Lembah
+    let follower = null;
+    if (i === 5 && models.keledai) {
+      const info = fitModel('keledai', 1.35);
+      const donkey = SkeletonUtils.clone(info.g.scene);
+      donkey.scale.setScalar(info.scale); donkey.position.set(-info.center.x * info.scale, -info.minY * info.scale, -info.center.z * info.scale);
+      donkey.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const holder = new THREE.Group(); holder.add(donkey); scene.add(holder);
+      const mixer = new THREE.AnimationMixer(donkey);
+      const clip = info.g.animations.find((a) => /\|Walk$/.test(a.name)) || info.g.animations.find((a) => /Walk/.test(a.name));
+      if (clip) mixer.clipAction(clip).play();
+      follower = { holder, mixer };
+    }
+    addWalker(person, pts, 1.1 + (i % 3) * 0.2, follower);
+  });
+  // Pedagang di lapak pasar
+  [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].slice(0, lightMode ? 2 : 4).forEach(([x, z, r], i) => {
+    addStander(makePerson(npcLook(i + 3, i % 2 ? 'wanita' : 'pria')), x - Math.sin(r) * 1.2, z - Math.cos(r) * 1.2, r);
+  });
+  // Imam berjubah putih di pelataran Bait Allah
+  [[-4, -35], [4, -35]].slice(0, lightMode ? 1 : 2).forEach(([x, z]) => {
+    addStander(makePerson({ model: 'pria', tunic: C.white, sash: C.indigo, headCloth: C.white, skin: SKINS[1] }), x, z, 0);
+  });
+  // Gembala di padang luar Gerbang Air
+  addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), -14, 80, 2.4);
+}
+// Domba merumput di padang dan di kandang Pasar Domba
+const sheepSpots = [[-11, 78], [-16, 76], [-13, 83], [-9, 82], [-18, 81], [-7, 76], [33, -31], [35.5, -29], [32.5, -28.5]].slice(0, lightMode ? 6 : 9);
+sheepSpots.forEach(([x, z], i) => {
+  const s = prop('domba', 0.8, x, z, rand() * 6);
+  if (s) { s.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; }); if (i < 6) colliders.push({ x, z, r: 0.5 }); }
+});
+function updateNpcs(dt) {
+  npcs.forEach((n) => {
+    if (n.still) { n.person.update(dt); return; }
+    if (n.pause > 0) {
+      n.pause -= dt; n.person.play('idle'); n.person.update(dt);
+      if (n.follower) n.follower.mixer.update(0);
+      return;
+    }
+    n.dist += n.dir * n.speed * dt;
+    if (n.dist >= n.total || n.dist <= 0) { n.dist = Math.max(0, Math.min(n.total, n.dist)); n.dir *= -1; n.pause = 2 + rand() * 3; }
+    const [x, z, h] = pointAt(n, n.dist);
+    n.person.group.position.set(x, 0, z);
+    let diff = (n.dir > 0 ? h : h + Math.PI) - n.person.group.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    n.person.group.rotation.y += diff * Math.min(1, dt * 6);
+    n.person.play('walk', n.speed / 1.3); n.person.update(dt);
+    if (n.follower) {
+      const [fx, fz, fh] = pointAt(n, Math.max(0, Math.min(n.total, n.dist - n.dir * 2.2)));
+      n.follower.holder.position.set(fx + 0.6, 0, fz + 0.6);
+      n.follower.holder.rotation.y = n.dir > 0 ? fh : fh + Math.PI;
+      n.follower.mixer.update(dt);
+    }
+  });
+}
 
 const state = { x: 0, z: 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null };
 // Kembali ke posisi terakhir setelah keluar dari gedung
@@ -529,12 +1102,12 @@ function update(dt, t) {
   let fz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + input.jz;
   const len = Math.hypot(fx, fz);
   const running = k.ShiftLeft || k.ShiftRight || Math.hypot(input.jx, input.jz) > 0.92;
-  let moving = false;
+  let moving = false, speed = 0;
   if (len > 0.08) {
     fx /= Math.max(1, len); fz /= Math.max(1, len);
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const wx = fx * cos + fz * sin, wz = -fx * sin + fz * cos;
-    const speed = (running ? 11 : 6.5) * Math.min(1, len);
+    speed = (running ? 9 : 5) * Math.min(1, len);
     state.x += wx * speed * dt; state.z += wz * speed * dt;
     state.heading = Math.atan2(wx, wz);
     moving = true;
@@ -545,11 +1118,24 @@ function update(dt, t) {
       state.yaw += turn * Math.min(1, dt * 0.9) * Math.min(1, Math.abs(input.jx));
     }
   }
-  // Tabrakan sederhana dengan gedung, pohon, tembok, danau
+  // Tabrakan sederhana: lingkaran (pohon, sumur, menara), kotak berputar (rumah, Bait Allah), tembok kota
   colliders.forEach((c) => {
-    const dx = state.x - c.x, dz = state.z - c.z, dist = Math.hypot(dx, dz), min = c.r + 0.6;
+    const dx = state.x - c.x, dz = state.z - c.z, dist = Math.hypot(dx, dz), min = c.r + 0.45;
     if (dist < min && dist > 0.0001) { state.x = c.x + dx / dist * min; state.z = c.z + dz / dist * min; }
   });
+  boxes.forEach((b) => {
+    const wx = state.x - b.x, wz = state.z - b.z;
+    let lx = wx * b.c - wz * b.s, lz = wx * b.s + wz * b.c;
+    const ex = b.hw + 0.45, ez = b.hd + 0.45;
+    if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) return;
+    if (ex - Math.abs(lx) < ez - Math.abs(lz)) lx = Math.sign(lx || 1) * ex; else lz = Math.sign(lz || 1) * ez;
+    state.x = b.x + lx * b.c + lz * b.s; state.z = b.z - lx * b.s + lz * b.c;
+  });
+  const ringR = Math.hypot(state.x, state.z);
+  if (Math.abs(ringR - WALL_R) < 1.75 && !inGate(Math.atan2(state.z, state.x))) {
+    const to = ringR < WALL_R ? WALL_R - 1.75 : WALL_R + 1.75;
+    state.x *= to / ringR; state.z *= to / ringR;
+  }
   const fromCenter = Math.hypot(state.x, state.z);
   if (fromCenter > WORLD) { state.x *= WORLD / fromCenter; state.z *= WORLD / fromCenter; }
   // Lompat
@@ -562,11 +1148,13 @@ function update(dt, t) {
   let diff = state.heading - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.rotation.y += diff * Math.min(1, dt * 12);
-  const bob = moving && state.y === 0 ? Math.sin(t * (running ? 18 : 12)) * 0.08 : 0;
-  body.position.y = 1.05 + bob; head.position.y = 2.2 + bob * 1.2;
+  animatePerson(me, moving ? speed : 0, state.y > 0.25);
+  if (me.tag) me.tag.visible = camera.position.distanceTo(player.position) > 3.2; // papan nama sendiri tidak menutupi layar saat kamera dekat
+  me.update(dt);
+  updateNpcs(dt);
 
   // Kamera orang ketiga
-  const aim = new THREE.Vector3(state.x, state.y + 1.8, state.z);
+  const aim = new THREE.Vector3(state.x, state.y + 1.5, state.z);
   const back = new THREE.Vector3(Math.sin(state.yaw) * Math.cos(state.pitch), Math.sin(state.pitch), Math.cos(state.yaw) * Math.cos(state.pitch));
   // Jika ada bangunan di antara pemain dan kamera, dekatkan kamera supaya tidak masuk ke dalam dinding
   ray.set(aim, back); ray.far = state.dist;
@@ -574,16 +1162,16 @@ function update(dt, t) {
   const camDist = hit ? Math.max(1.5, hit.distance - 0.4) : state.dist;
   const target = aim.clone().addScaledVector(back, camDist);
   camera.position.lerp(target, hit ? 1 : Math.min(1, dt * 8));
-  camera.lookAt(state.x, state.y + 1.8, state.z);
+  camera.lookAt(state.x, state.y + 1.5, state.z);
+  sky.position.copy(camera.position);
   sun.position.set(state.x + 30, 50, state.z + 20); sun.target.position.set(state.x, 0, state.z);
 
   // Wilayah sekarang
-  const here = Math.hypot(state.x, state.z) < 17 ? 'Alun-alun Kota' : (REGIONS.find((r) => Math.hypot(r.x - state.x, r.z - state.z) < 22) || {}).name || 'Padang';
-  if (here !== state.region) {
-    state.region = here;
-    ui.region.textContent = here;
-    const reg = REGIONS.find((r) => r.name === here);
-    toast(reg ? 'Selamat datang di ' + reg.name + ' · ' + reg.verse : here);
+  const here = placeName(state.x, state.z);
+  if (here.name !== state.region) {
+    state.region = here.name;
+    ui.region.textContent = here.name;
+    toast(here.verse ? here.name + ' · ' + here.verse : here.name);
   }
   // Pintu terdekat
   let near = null, best = 3.2;
@@ -601,12 +1189,22 @@ function update(dt, t) {
     } else ui.enter.classList.add('hidden');
   }
   signs.forEach((sp) => { sp.visible = camera.position.distanceTo(sp.position) > 7; });
-  // Awan dan perahu bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
+  // Awan dan bintang bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
   if (reduceMotion) return;
   stars.forEach((st) => { st.rotation.y = t * 1.5; st.position.y += Math.sin(t * 2) * 0.004; });
-  clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 90) c.position.x = -90; });
-  boat.position.set(52 + Math.cos(t * 0.2) * 6, Math.sin(t * 1.5) * 0.08, 52 + Math.sin(t * 0.2) * 6);
-  boat.rotation.y = -t * 0.2;
+  clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 130) c.position.x = -130; });
+}
+// Nama tempat untuk papan di atas layar dan pesan selamat datang
+function placeName(x, z) {
+  const r = Math.hypot(x, z);
+  if (r < 15) return { name: 'Pasar Kota', verse: 'Pusat keramaian Yerusalem' };
+  if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 2 && z < TEMPLE.z + TEMPLE.d / 2 + 2 && z > TEMPLE.z - TEMPLE.d / 2 - 2) return { name: 'Bait Allah', verse: 'Rumah-Ku akan disebut rumah doa (Matius 21:13)' };
+  if (r > WALL_R + 1.5) {
+    if (x > 0 && Math.abs(Math.atan2(z, x)) < 0.9) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
+    return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
+  }
+  const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 21);
+  return reg ? { name: reg.name, verse: reg.verse } : { name: 'Jalan Kota', verse: '' };
 }
 
 // Uji otomatis membaca keadaan lewat objek ini (posisi, wilayah, pintu terdekat); tidak berisi data rahasia
@@ -653,8 +1251,10 @@ function applySnapshot(m) {
     ids.add(p.i);
     let o = others.get(p.i);
     if (!o) {
-      const [bodyColor, scarfColor] = colorFor(p.i);
-      const avatar = makeAvatar(bodyColor, scarfColor, String(p.n || 'Pemain'), 'rgba(15,23,42,0.6)');
+      // Pemain lain: tunik warna alami, selempang dan kain kepala dari pasangan warna palet
+      const [sash, headCloth] = colorFor(p.i);
+      let n = 0; for (const ch of p.i) n = (n * 7 + ch.charCodeAt(0)) >>> 0;
+      const avatar = makePerson({ model: 'pria', tunic: TUNICS[n % TUNICS.length], sash, headCloth, skin: SKINS[n % SKINS.length], name: String(p.n || 'Pemain'), tagBg: 'rgba(15,23,42,0.6)' });
       avatar.group.position.set(p.x, p.y, p.z);
       scene.add(avatar.group);
       o = { avatar, from: new THREE.Vector3(p.x, p.y, p.z), to: new THREE.Vector3(p.x, p.y, p.z), h: p.h, at: now };
@@ -676,9 +1276,11 @@ function updateLive(dt, t) {
     g.position.lerpVectors(o.from, o.to, k);
     let diff = o.h - g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     g.rotation.y += diff * Math.min(1, dt * 10);
-    const walking = Math.hypot(g.position.x - wasX, g.position.z - wasZ) > 0.002 && g.position.y < 0.01;
-    const bob = walking ? Math.sin(t * 12) * 0.08 : 0;
-    o.avatar.body.position.y = 1.05 + bob; o.avatar.head.position.y = 2.2 + bob * 1.2;
+    // Kecepatan dihaluskan supaya animasi jalan/lari tidak berkedip di antara kiriman server
+    const step = Math.hypot(g.position.x - wasX, g.position.z - wasZ) / Math.max(dt, 0.001);
+    o.speed = (o.speed || 0) * 0.85 + step * 0.15;
+    animatePerson(o.avatar, o.speed, g.position.y > 0.25);
+    o.avatar.update(dt);
   });
   // Balon kata hilang setelah beberapa detik
   bubbles.forEach((b, avatar) => { if (now > b.until) removeBubble(avatar); });
@@ -772,7 +1374,7 @@ function showBubble(avatar, text) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-  sprite.scale.set(3.4, 1, 1); sprite.position.y = 3.75;
+  sprite.scale.set(3.4, 1, 1); sprite.position.y = (avatar.height || 1.75) + 1.3;
   avatar.group.add(sprite);
   bubbles.set(avatar, { sprite, until: performance.now() + 4000 + text.length * 60 });
 }
@@ -811,7 +1413,7 @@ if (chatUi.form) {
 
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }) };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }) };
 
 applyQuality();
 const clock = new THREE.Clock();

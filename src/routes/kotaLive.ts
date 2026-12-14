@@ -9,7 +9,7 @@ import { cleanChat, chatAllowed, CHAT_HISTORY } from "../utils/chat";
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
 
-const WORLD = 70;            // sama dengan batas dunia di public/js/kota-logos.js
+const WORLD = 95;            // sama dengan batas dunia di public/js/kota-logos.js
 const SNAPSHOT_MS = 150;     // kirim posisi semua pemain ~7 kali per detik
 const MIN_MESSAGE_MS = 60;   // pesan posisi lebih rapat dari ini diabaikan
 const MAX_CONNECTIONS = 300; // batas sambungan sekaligus supaya server tidak kewalahan
