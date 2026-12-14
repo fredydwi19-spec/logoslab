@@ -381,7 +381,7 @@ export const chatMutes = mysqlTable("chat_mutes", {
 }));
 
 // Misi harian Kota Logos: satu baris = satu misi seorang pemain pada satu hari (WITA, "YYYY-MM-DD").
-// mission_key: BICARA / KUNJUNGI / KEGIATAN, atau BONUS bila ketiganya selesai. seen = nama warga yang sudah diajak bicara (JSON).
+// mission_key: BICARA / KUNJUNGI / KEGIATAN, BONUS bila ketiganya selesai, atau PENGINGAT (notifikasi pengingat sudah dikirim, xp 0). seen = nama warga yang sudah diajak bicara (JSON).
 // Kunci unik (user, hari, misi) menjamin XP misi hanya diberikan sekali.
 export const dailyMissions = mysqlTable("daily_missions", {
   id: serial("id").primaryKey(),

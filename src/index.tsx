@@ -17,6 +17,7 @@ import { userDashboardRoutes } from "./routes/userDashboard";
 import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
 import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
+import { sendMissionReminders } from "./services/dailyMissionService";
 import { kotaLiveRoutes } from "./routes/kotaLive";
 import { tanggaLiveRoutes, tanggaRoomTitle } from "./routes/tanggaLive";
 import { isRoomCode } from "./utils/tangga";
@@ -1094,3 +1095,10 @@ const runAttemptCleanup = () => cleanupStaleAttempts()
   .catch(err => console.error("Gagal membersihkan sesi main:", err));
 runAttemptCleanup();
 setInterval(runAttemptCleanup, 60 * 60 * 1000);
+
+// Pengingat misi harian Kota Logos: dicek setiap 15 menit, terkirim mulai pukul 16.00 WITA (sekali sehari per pemain)
+const runMissionReminders = () => sendMissionReminders()
+  .then(count => { if (count > 0) console.log(`🔔 ${count} pengingat misi harian dikirim`); })
+  .catch(err => console.error("Gagal mengirim pengingat misi:", err));
+setTimeout(runMissionReminders, 60 * 1000);
+setInterval(runMissionReminders, 15 * 60 * 1000);

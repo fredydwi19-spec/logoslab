@@ -66,3 +66,14 @@ export function addTalk(seen: string[], name: unknown): string[] | null {
   if (typeof name !== "string" || !TALKABLE_NAMES.has(name) || seen.includes(name)) return null;
   return [...seen, name];
 }
+
+// Pengingat misi: dikirim mulai jam ini (zona aplikasi), sekali sehari untuk pemain yang belum menyelesaikan semua misi
+export const REMINDER_HOUR = 16;
+export const REMINDER_KEY = "PENGINGAT"; // penanda "sudah diingatkan" di daily_missions (xp 0)
+
+// Isi notifikasi pengingat; null bila tidak ada misi tersisa
+export function reminderText(remaining: number): string | null {
+  if (remaining <= 0) return null;
+  const xp = remaining * MISSION_XP + MISSION_BONUS_XP;
+  return `Masih ada ${remaining} misi hari ini di Kota Logos (+${xp} XP termasuk bonus). Selesaikan sebelum pukul 00.00 WITA, misinya berganti besok!`;
+}

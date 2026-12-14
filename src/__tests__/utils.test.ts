@@ -9,8 +9,8 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
-import { weekStart } from "../utils/timezone";
-import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES } from "../utils/dailyMissions";
+import { weekStart, appHour } from "../utils/timezone";
+import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
 import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
@@ -468,5 +468,18 @@ describe("awal minggu (leaderboard mingguan)", () => {
     expect(weekStart(new Date(Date.UTC(2026, 11, 20, 16, 0))).toISOString()).toBe("2026-12-20T16:00:00.000Z");
     // Minggu dini hari UTC tapi sudah Senin di WITA
     expect(weekStart(new Date(Date.UTC(2026, 11, 13, 17))).toISOString()).toBe("2026-12-13T16:00:00.000Z");
+  });
+});
+
+describe("pengingat misi harian", () => {
+  it("teks pengingat menghitung XP tersisa termasuk bonus", () => {
+    expect(reminderText(0)).toBeNull();
+    expect(reminderText(1)).toContain("Masih ada 1 misi hari ini");
+    expect(reminderText(1)).toContain("+90 XP");
+    expect(reminderText(3)).toContain("+150 XP");
+  });
+  it("jam memakai zona aplikasi (WITA)", () => {
+    expect(appHour(new Date(Date.UTC(2026, 11, 14, 8, 0)))).toBe(16);
+    expect(appHour(new Date(Date.UTC(2026, 11, 14, 16, 30)))).toBe(0);
   });
 });

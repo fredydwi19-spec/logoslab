@@ -1,15 +1,15 @@
 // Misi harian Kota Logos: membaca dan mencatat kemajuan pemain, lalu memberi XP.
 // Semua pengecekan dilakukan di server: nama warga dicek dari daftar warga, kunjungan dari posisi pemain
 // yang diterima server, dan kegiatan belajar dari tabel level_attempts / materi_read_progress / user_journals.
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { dailyMissions, levelAttempts, materiReadProgress, projects, userJournals } from "../db/schema";
-import { appUtcOffset } from "../utils/timezone";
+import { dailyMissions, levelAttempts, materiReadProgress, notifications, projects, userJournals, users, xpLogs } from "../db/schema";
+import { appHour, appUtcOffset } from "../utils/timezone";
 import { addXp } from "./xpService";
 import { JOURNAL_XP_MIN_LENGTH } from "../routes/journals";
 import {
-  BONUS_KEY, MISSION_BONUS_XP, MISSION_KEYS, MISSION_XP,
-  addTalk, missionDay, missionsForDay, type Mission, type MissionKey,
+  BONUS_KEY, MISSION_BONUS_XP, MISSION_KEYS, MISSION_XP, REMINDER_HOUR, REMINDER_KEY,
+  addTalk, reminderText, missionDay, missionsForDay, type Mission, type MissionKey,
 } from "../utils/dailyMissions";
 
 export type MissionView = { key: MissionKey; title: string; hint: string; progress: number; target: number; done: boolean; place?: string };
@@ -152,4 +152,39 @@ export async function getMissions(userId: number): Promise<MissionUpdate> {
     if (update) return update;
   }
   return { state: buildState(day, missions, rows), finished: [] };
+}
+
+// Pengingat misi harian (dijalankan berkala dari src/index.tsx). Mulai REMINDER_HOUR WITA, pemain aktif
+// (mendapat XP dalam 7 hari terakhir) yang belum menyelesaikan semua misi hari ini mendapat satu notifikasi.
+// Baris PENGINGAT di daily_missions (kunci unik pemain + hari) menjamin paling banyak sekali sehari,
+// juga bila server dijalankan ulang. Mengembalikan jumlah notifikasi yang dikirim.
+export async function sendMissionReminders(now = new Date()): Promise<number> {
+  if (appHour(now) < REMINDER_HOUR) return 0;
+  const day = missionDay(now);
+  const weekAgo = new Date(now.getTime() - 7 * 86400000);
+  const active = await db.selectDistinct({ id: users.id }).from(xpLogs)
+    .innerJoin(users, eq(users.id, xpLogs.userId))
+    .where(and(eq(users.role, "USER"), gte(xpLogs.createdAt, weekAgo), ne(xpLogs.source, "AWAL")));
+  if (!active.length) return 0;
+  // Lewati yang sudah diingatkan atau sudah menyelesaikan semua misi (ada baris BONUS) hari ini
+  const skip = new Set((await db.select({ userId: dailyMissions.userId }).from(dailyMissions)
+    .where(and(eq(dailyMissions.day, day), inArray(dailyMissions.missionKey, [REMINDER_KEY, BONUS_KEY]),
+      inArray(dailyMissions.userId, active.map((a) => a.id))))).map((r) => r.userId));
+  let sent = 0;
+  for (const { id: userId } of active) {
+    if (skip.has(userId)) continue;
+    const { state } = await getMissions(userId); // juga mencatat kegiatan belajar yang sudah dilakukan
+    if (state.day !== day) continue;
+    const message = reminderText(state.missions.filter((m) => !m.done).length);
+    if (!message) continue;
+    const delivered = await db.transaction(async (tx) => {
+      const [res] = await tx.insert(dailyMissions).ignore()
+        .values({ userId, day, missionKey: REMINDER_KEY, progress: 1, target: 1, completedAt: new Date() });
+      if (res.affectedRows !== 1) return false; // sudah diingatkan (misalnya oleh proses lain)
+      await tx.insert(notifications).values({ userId, message });
+      return true;
+    });
+    if (delivered) sent++;
+  }
+  return sent;
 }

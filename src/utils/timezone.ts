@@ -22,3 +22,8 @@ export function weekStart(at = new Date()): Date {
   const monday = new Date(noon.getTime() - daysSinceMonday * 86400000).toISOString().slice(0, 10);
   return new Date(`${monday}T00:00:00${appUtcOffset(at)}`);
 }
+
+// Jam saat ini (0-23) di zona aplikasi
+export function appHour(at = new Date()): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", hourCycle: "h23" }).format(at));
+}
