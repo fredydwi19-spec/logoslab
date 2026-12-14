@@ -5,6 +5,7 @@ import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { buildCatalogInfo } from "./levels";
 import { currentStreak } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
+import { weekStart } from "../utils/timezone";
 import { jwt } from "@elysiajs/jwt";
 
 const XP_PAGE = 10; // jumlah baris riwayat XP per halaman
@@ -101,7 +102,8 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     .limit(4);
 
     // 6. leaderboard (hanya pemain, bukan akun tim)
-    const leaderboard = await db.select({
+    const leaderboardRows = await db.select({
+      id: users.id,
       name: users.name,
       avatarUrl: users.avatarUrl,
       totalXp: users.totalXp
@@ -110,6 +112,33 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     .where(eq(users.role, "USER"))
     .orderBy(desc(users.totalXp))
     .limit(5);
+    const leaderboard = leaderboardRows.map(({ id, ...r }) => ({ ...r, me: id === userId }));
+
+    // 6b. leaderboard minggu ini: XP dari riwayat sejak Senin 00.00 WITA (baris AWAL tidak dihitung)
+    const since = weekStart();
+    const weekXp = sql<number>`SUM(${xpLogs.amount})`;
+    const weeklyRows = await db.select({ userId: users.id, name: users.name, avatarUrl: users.avatarUrl, totalXp: weekXp })
+      .from(xpLogs)
+      .innerJoin(users, eq(xpLogs.userId, users.id))
+      .where(and(eq(users.role, "USER"), sql`${xpLogs.createdAt} >= ${since}`, sql`${xpLogs.source} <> 'AWAL'`))
+      .groupBy(users.id, users.name, users.avatarUrl)
+      .orderBy(desc(weekXp), users.id)
+      .limit(5);
+    const weeklyLeaderboard = weeklyRows.map((r) => ({ name: r.name, avatarUrl: r.avatarUrl, totalXp: Number(r.totalXp), me: r.userId === userId }));
+    // Posisi pemain sendiri minggu ini (juga bila di luar 5 besar)
+    const [mine] = await db.select({ xp: weekXp }).from(xpLogs)
+      .where(and(eq(xpLogs.userId, userId), sql`${xpLogs.createdAt} >= ${since}`, sql`${xpLogs.source} <> 'AWAL'`));
+    const myWeekXp = Number(mine?.xp ?? 0);
+    let myWeekRank: number | null = null;
+    if (myWeekXp > 0) {
+      const [ahead]: any = await db.execute(sql`
+        SELECT COUNT(*) AS n FROM (
+          SELECT x.user_id FROM xp_logs x INNER JOIN users u ON u.id = x.user_id
+          WHERE u.role = 'USER' AND x.created_at >= ${since} AND x.source <> 'AWAL'
+          GROUP BY x.user_id HAVING SUM(x.amount) > ${myWeekXp}
+        ) t`);
+      myWeekRank = Number(ahead?.[0]?.n ?? 0) + 1;
+    }
 
     // 7. unlockedBadges
     const unlockedBadges = await db.select({
@@ -140,6 +169,9 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       resumeProject: resumeData || null,
       recommendedProjects,
       leaderboard,
+      weeklyLeaderboard,
+      // sinceLabel dibuat di server supaya mengikuti zona aplikasi (WITA), bukan zona perangkat pemain
+      myWeek: { xp: myWeekXp, rank: myWeekRank, sinceLabel: since.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" }) },
       unlockedBadges
     };
   })

@@ -13,3 +13,12 @@ export function appUtcOffset(at = new Date()): string {
   const match = /GMT([+-]\d{2}):?(\d{2})?/.exec(part);
   return match ? `${match[1]}:${match[2] ?? "00"}` : "+00:00";
 }
+
+// Awal minggu ini (Senin pukul 00.00 di zona aplikasi) sebagai waktu UTC, untuk leaderboard mingguan
+export function weekStart(at = new Date()): Date {
+  const today = at.toLocaleDateString("en-CA", { timeZone: APP_TIME_ZONE }); // "YYYY-MM-DD"
+  const noon = new Date(`${today}T12:00:00Z`);
+  const daysSinceMonday = (noon.getUTCDay() + 6) % 7;
+  const monday = new Date(noon.getTime() - daysSinceMonday * 86400000).toISOString().slice(0, 10);
+  return new Date(`${monday}T00:00:00${appUtcOffset(at)}`);
+}

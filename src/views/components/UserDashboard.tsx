@@ -12,6 +12,9 @@ export const UserDashboard = ({ username }: { username: string }) => {
             resumeProject: null,
             recommendedProjects: [],
             leaderboard: [],
+            weeklyLeaderboard: [],
+            myWeek: { xp: 0, rank: null, sinceLabel: '' },
+            lbTab: 'week',
             unlockedBadges: [],
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
@@ -27,6 +30,8 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.resumeProject = data.resumeProject;
                 this.recommendedProjects = data.recommendedProjects;
                 this.leaderboard = data.leaderboard;
+                this.weeklyLeaderboard = data.weeklyLeaderboard || [];
+                if (data.myWeek) this.myWeek = data.myWeek;
                 this.unlockedBadges = data.unlockedBadges;
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
@@ -35,6 +40,11 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.error = err.message;
                 this.loading = false;
               }
+            },
+
+            // Leaderboard yang sedang dipilih: minggu ini atau total
+            lbRows: function() {
+              return this.lbTab === 'week' ? this.weeklyLeaderboard : this.leaderboard;
             },
 
             // Misi harian: jumlah misi yang sudah selesai
@@ -335,14 +345,28 @@ export const UserDashboard = ({ username }: { username: string }) => {
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Left: Leaderboard -->
             <div class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100">
-              <h3 class="text-sm font-black text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
-                <div class="w-1.5 h-4 bg-accent rounded-full"></div> Top 5 Leaderboard
-              </h3>
-              
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <h3 class="text-sm font-black text-primary uppercase tracking-widest flex items-center gap-2">
+                  <div class="w-1.5 h-4 bg-accent rounded-full"></div> Top 5 Leaderboard
+                </h3>
+                <!-- Pilihan peringkat: minggu ini (mulai Senin) atau total sepanjang waktu -->
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-black" role="tablist" aria-label="Jenis peringkat">
+                  <button type="button" role="tab" :aria-selected="lbTab === 'week'" @click="lbTab = 'week'" class="px-3 py-1.5 rounded-lg transition-colors" :class="lbTab === 'week' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-primary'">Minggu ini</button>
+                  <button type="button" role="tab" :aria-selected="lbTab === 'total'" @click="lbTab = 'total'" class="px-3 py-1.5 rounded-lg transition-colors" :class="lbTab === 'total' ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-primary'">Total</button>
+                </div>
+              </div>
+
               <div class="space-y-3">
-                <template x-for="(user, index) in leaderboard" :key="index">
+                <template x-if="lbRows().length === 0">
+                  <div class="py-8 text-center">
+                    <div class="text-4xl text-slate-300 mb-2"><i class="bi bi-trophy"></i></div>
+                    <p class="text-sm font-bold text-slate-500" x-text="lbTab === 'week' ? 'Belum ada yang mendapat XP minggu ini.' : 'Belum ada pemain di peringkat.'"></p>
+                    <p class="text-xs text-slate-400" x-show="lbTab === 'week'">Selesaikan misi harian dan jadilah yang pertama!</p>
+                  </div>
+                </template>
+                <template x-for="(user, index) in lbRows()" :key="lbTab + index">
                   <div class="flex items-center gap-4 p-3 rounded-xl border border-slate-50 relative overflow-hidden group hover:shadow-md transition-all"
-                       :class="index === 0 ? 'bg-amber-50 border-amber-100' : index === 1 ? 'bg-slate-50' : index === 2 ? 'bg-orange-50/50' : ''">
+                       :class="[index === 0 ? 'bg-amber-50 border-amber-100' : index === 1 ? 'bg-slate-50' : index === 2 ? 'bg-orange-50/50' : '', user.me ? 'ring-2 ring-accent/40' : '']">
                     <div class="w-8 font-black text-center" 
                          :class="index === 0 ? 'text-highlight text-xl' : index === 1 ? 'text-slate-400 text-xl' : index === 2 ? 'text-accent text-xl' : 'text-slate-300'">
                       <!-- Peringkat 1-3: piala emas/perak/perunggu (Highlight/abu-abu/Accent); selanjutnya nomor -->
@@ -357,12 +381,18 @@ export const UserDashboard = ({ username }: { username: string }) => {
                         <div class="w-full h-full flex justify-center items-center bg-slate-300 text-slate-500 font-bold" x-text="user.name.charAt(0)"></div>
                       </template>
                     </div>
-                    <div class="flex-1">
-                      <h4 class="font-bold text-sm text-slate-800" x-text="user.name"></h4>
+                    <div class="flex-1 min-w-0">
+                      <h4 class="font-bold text-sm text-slate-800 truncate" x-text="user.name"></h4>
+                      <p x-show="user.me" class="text-[10px] font-black text-accent uppercase tracking-wider">Kamu</p>
                     </div>
-                    <div class="font-black text-primary text-sm" x-text="user.totalXp + ' XP'"></div>
+                    <div class="font-black text-primary text-sm whitespace-nowrap" x-text="(lbTab === 'week' ? '+' : '') + user.totalXp + ' XP'"></div>
                   </div>
                 </template>
+              </div>
+              <!-- Posisi pemain sendiri minggu ini -->
+              <div x-show="lbTab === 'week'" class="mt-4 rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-xs text-slate-600">
+                <p class="font-bold text-primary" x-text="myWeek.rank ? 'Peringkatmu minggu ini: #' + myWeek.rank + ' · +' + myWeek.xp + ' XP' : 'Kamu belum mendapat XP minggu ini.'"></p>
+                <p class="mt-0.5 text-slate-400" x-text="'Dihitung sejak ' + myWeek.sinceLabel + ', pukul 00.00 WITA. Peringkat mingguan mulai dari nol setiap Senin.'"></p>
               </div>
             </div>
 

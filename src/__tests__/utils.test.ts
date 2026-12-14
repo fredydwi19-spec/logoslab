@@ -9,6 +9,7 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
+import { weekStart } from "../utils/timezone";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES } from "../utils/dailyMissions";
 import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
@@ -454,5 +455,18 @@ describe("misi harian Kota Logos", () => {
     expect(placeName(0, -45).name).toBe("Bait Allah");
     expect(placeName(80, 0).name).toBe("Bukit Zaitun");
     expect(placeName(0, 80).name).toBe("Padang Gembala");
+  });
+});
+
+describe("awal minggu (leaderboard mingguan)", () => {
+  it("Senin pukul 00.00 WITA", () => {
+    // Senin 14 Des 2026 pukul 11.00 WITA -> Senin 14 Des 00.00 WITA = 13 Des 16.00 UTC
+    expect(weekStart(new Date(Date.UTC(2026, 11, 14, 3))).toISOString()).toBe("2026-12-13T16:00:00.000Z");
+    // Minggu 20 Des 23.59 WITA masih minggu yang sama
+    expect(weekStart(new Date(Date.UTC(2026, 11, 20, 15, 59))).toISOString()).toBe("2026-12-13T16:00:00.000Z");
+    // Senin 21 Des 00.00 WITA = minggu baru
+    expect(weekStart(new Date(Date.UTC(2026, 11, 20, 16, 0))).toISOString()).toBe("2026-12-20T16:00:00.000Z");
+    // Minggu dini hari UTC tapi sudah Senin di WITA
+    expect(weekStart(new Date(Date.UTC(2026, 11, 13, 17))).toISOString()).toBe("2026-12-13T16:00:00.000Z");
   });
 });
