@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -55,6 +56,7 @@ const GATE_HALF = 3.4 / WALL_R; // setengah lebar celah gerbang (radian)
 const ui = {
   loading: $('kota-loading'), error: $('kota-error'), region: $('kota-region'), toast: $('kota-toast'),
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
+  enterIcon: $('kota-enter-icon'), enterLabel: $('kota-enter-label'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
   jump: $('kota-jump'), tangga: $('kota-tangga'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
 };
@@ -831,13 +833,14 @@ scene.add(player);
 
 // ---------- Penduduk kota dan hewan (hiasan) ----------
 // Warga berjalan bolak-balik di jalan, pedagang dan imam berdiri, gembala menjaga domba di luar tembok.
+// Warga yang punya `talk` bisa diajak bicara (teks di public/js/kota-warga.js).
 const npcs = [];
-function addWalker(person, path, speed = 1.3, follower = null) {
+function addWalker(person, path, speed = 1.3, follower = null, talk = null) {
   person.group.position.set(path[0][0], 0, path[0][1]);
   scene.add(person.group);
   const lens = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0));
   const total = lens.reduce((a, b) => a + b, 0);
-  npcs.push({ person, path, lens, total, dist: rand() * total, dir: 1, speed, pause: 0, follower });
+  npcs.push({ person, path, lens, total, dist: rand() * total, dir: 1, speed, pause: 0, follower, talk, talking: false });
 }
 function pointAt(n, dist) {
   let d = dist;
@@ -850,9 +853,9 @@ function pointAt(n, dist) {
   }
   return [n.path[0][0], n.path[0][1], 0];
 }
-function addStander(person, x, z, heading) {
+function addStander(person, x, z, heading, talk = null) {
   person.group.position.set(x, 0, z); person.group.rotation.y = heading;
-  scene.add(person.group); npcs.push({ person, still: true });
+  scene.add(person.group); npcs.push({ person, still: true, heading, talk, talking: false });
 }
 const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
 if (models.pria || models.wanita) {
@@ -880,18 +883,18 @@ if (models.pria || models.wanita) {
       if (clip) mixer.clipAction(clip).play();
       follower = { holder, mixer };
     }
-    addWalker(person, pts, 1.1 + (i % 3) * 0.2, follower);
+    addWalker(person, pts, 1.1 + (i % 3) * 0.2, follower, WALKERS[i] || null);
   });
   // Pedagang di lapak pasar
   [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].slice(0, lightMode ? 2 : 4).forEach(([x, z, r], i) => {
-    addStander(makePerson(npcLook(i + 3, i % 2 ? 'wanita' : 'pria')), x - Math.sin(r) * 1.2, z - Math.cos(r) * 1.2, r);
+    addStander(makePerson(npcLook(i + 3, i % 2 ? 'wanita' : 'pria')), x - Math.sin(r) * 1.2, z - Math.cos(r) * 1.2, r, MERCHANTS[i] || null);
   });
   // Imam berjubah putih di pelataran Bait Allah
-  [[-4, -35], [4, -35]].slice(0, lightMode ? 1 : 2).forEach(([x, z]) => {
-    addStander(makePerson({ model: 'pria', tunic: C.white, sash: C.indigo, headCloth: C.white, skin: SKINS[1] }), x, z, 0);
+  [[-4, -35], [4, -35]].slice(0, lightMode ? 1 : 2).forEach(([x, z], i) => {
+    addStander(makePerson({ model: 'pria', tunic: C.white, sash: C.indigo, headCloth: C.white, skin: SKINS[1] }), x, z, 0, PRIESTS[i] || null);
   });
   // Gembala di padang luar Gerbang Air
-  addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), -14, 80, 2.4);
+  addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), -14, 80, 2.4, SHEPHERD);
 }
 // Domba merumput di padang dan di kandang Pasar Domba
 const sheepSpots = [[-11, 78], [-16, 76], [-13, 83], [-9, 82], [-18, 81], [-7, 76], [33, -31], [35.5, -29], [32.5, -28.5]].slice(0, lightMode ? 6 : 9);
@@ -899,9 +902,21 @@ sheepSpots.forEach(([x, z], i) => {
   const s = prop('domba', 0.8, x, z, rand() * 6);
   if (s) { s.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; }); if (i < 6) colliders.push({ x, z, r: 0.5 }); }
 });
+function turnTo(group, target, dt) {
+  let diff = target - group.rotation.y;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  group.rotation.y += diff * Math.min(1, dt * 6);
+}
 function updateNpcs(dt) {
   npcs.forEach((n) => {
-    if (n.still) { n.person.update(dt); return; }
+    const g = n.person.group;
+    if (n.talking) {
+      turnTo(g, Math.atan2(state.x - g.position.x, state.z - g.position.z), dt);
+      n.person.play('idle'); n.person.update(dt);
+      if (n.follower) n.follower.mixer.update(0);
+      return;
+    }
+    if (n.still) { turnTo(g, n.heading, dt); n.person.update(dt); return; }
     if (n.pause > 0) {
       n.pause -= dt; n.person.play('idle'); n.person.update(dt);
       if (n.follower) n.follower.mixer.update(0);
@@ -924,7 +939,7 @@ function updateNpcs(dt) {
   });
 }
 
-const state = { x: 0, z: 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null };
+const state = { x: 0, z: 15, y: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null, npc: null };
 // Kembali ke posisi terakhir setelah keluar dari gedung
 try {
   const saved = JSON.parse(sessionStorage.getItem('kota-posisi') || 'null');
@@ -936,6 +951,12 @@ const keys = {};
 const input = { jx: 0, jz: 0, jump: false };
 window.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  // Saat bicara dengan warga: E / Enter / Spasi = kalimat berikutnya, Esc = tutup
+  if (talk.open) {
+    if (e.target.closest && e.target.closest('#kota-talk button, #kota-talk a') && (e.code === 'Enter' || e.code === 'Space')) return; // tombol yang sedang dipilih menangani sendiri
+    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); nextTalk(); return; }
+    if (e.code === 'Escape') { closeTalk(); return; }
+  }
   keys[e.code] = true;
   if (e.code === 'Space') { input.jump = true; e.preventDefault(); }
   if (e.code === 'KeyE' || e.code === 'Enter') enterDoor();
@@ -1019,6 +1040,7 @@ function placeUrl(place) {
   return '/play/' + place.id;
 }
 function enterDoor() {
+  if (state.npc) { startTalk(state.npc); return; }
   const door = state.door;
   if (!door) return;
   savePosition();
@@ -1059,6 +1081,74 @@ $('kota-tangga-join').addEventListener('submit', (e) => {
 // Saat mengetik kode, tombol huruf (W A S D, E) tidak menggerakkan tokoh
 $('kota-tangga-code').addEventListener('keydown', (e) => e.stopPropagation());
 
+function goToDoor(d) { state.x = d.x; state.z = d.z; state.yaw = d.yaw; state.heading = d.yaw + Math.PI; }
+
+// ---------- Bicara dengan warga ----------
+// Warga bercerita singkat tentang kisah Alkitab di tempat itu (beberapa kalimat, lalu ayat rujukan),
+// kemudian menyarankan satu gedung terdekat yang belum selesai.
+const talk = { open: false, npc: null, page: 0, door: null };
+const talkUi = {
+  panel: $('kota-talk'), name: $('kota-talk-name'), role: $('kota-talk-role'), text: $('kota-talk-text'), ref: $('kota-talk-ref'),
+  refText: $('kota-talk-ref-text'), page: $('kota-talk-page'), next: $('kota-talk-next'), close: $('kota-talk-close'),
+  suggest: $('kota-talk-suggest'), suggestTitle: $('kota-talk-suggest-title'), suggestKind: $('kota-talk-suggest-kind'),
+  go: $('kota-talk-go'), enter: $('kota-talk-enter')
+};
+function suggestDoor(n) {
+  const items = doors.filter((d) => d.place.kind !== 'TANGGA');
+  if (!items.length) return null;
+  const open = items.filter((d) => !isDone(d.place));
+  const pool = open.length ? open : items;
+  const p = n.person.group.position;
+  return pool.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
+}
+function startTalk(n) {
+  if (!n || !n.talk) return;
+  const at = n.person.group.position;
+  if (Math.hypot(at.x - state.x, at.z - state.z) > 3.5) return; // warga sudah berjalan menjauh
+  if (talk.npc) talk.npc.talking = false;
+  talk.open = true; talk.npc = n; talk.page = 0; talk.door = suggestDoor(n);
+  n.talking = true;
+  const g = n.person.group.position;
+  state.heading = Math.atan2(g.x - state.x, g.z - state.z); // pemain menghadap warga
+  talkUi.name.textContent = n.talk.name;
+  talkUi.role.textContent = n.talk.role;
+  talkUi.refText.textContent = n.talk.ref;
+  if (talk.door) {
+    talkUi.suggestTitle.textContent = talk.door.place.title;
+    const extra = progressText(talk.door.place);
+    talkUi.suggestKind.textContent = (KIND[talk.door.place.kind] || KIND.SOON).label + (talk.door.region ? ' · ' + talk.door.region : '') + (extra ? ' · ' + extra : '');
+    talkUi.enter.href = placeUrl(talk.door.place);
+  }
+  showTalkLine();
+  talkUi.panel.classList.remove('hidden');
+  talkUi.panel.focus({ preventScroll: true });
+}
+function showTalkLine() {
+  const lines = talk.npc.talk.lines;
+  const last = talk.page >= lines.length - 1;
+  talkUi.text.textContent = lines[talk.page];
+  talkUi.page.textContent = (talk.page + 1) + '/' + lines.length;
+  talkUi.ref.classList.toggle('hidden', !last);
+  talkUi.suggest.classList.toggle('hidden', !last || !talk.door);
+  talkUi.next.classList.toggle('hidden', last && !!talk.door);
+  talkUi.next.querySelector('span').textContent = last ? 'Selesai' : 'Lanjut';
+}
+function nextTalk() {
+  if (!talk.open) return;
+  if (talk.page < talk.npc.talk.lines.length - 1) { talk.page++; showTalkLine(); } else closeTalk();
+}
+function closeTalk() {
+  if (!talk.open) return;
+  talk.open = false;
+  if (talk.npc) talk.npc.talking = false;
+  talk.npc = null;
+  talkUi.panel.classList.add('hidden');
+}
+talkUi.next.addEventListener('click', nextTalk);
+talkUi.close.addEventListener('click', closeTalk);
+talkUi.go.addEventListener('click', () => { if (talk.door) goToDoor(talk.door); closeTalk(); });
+talkUi.enter.addEventListener('click', () => { closeTalk(); savePosition(); });
+
 // Daftar gedung (cara lain tanpa berjalan, juga untuk pembaca layar)
 function buildList() {
   ui.listBody.textContent = '';
@@ -1087,7 +1177,7 @@ function buildList() {
     const go = document.createElement('button');
     go.type = 'button'; go.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-white/10 hover:bg-white/20 rounded-lg px-3 py-2';
     go.textContent = 'Antar';
-    go.addEventListener('click', () => { state.x = d.x; state.z = d.z; state.yaw = d.yaw; state.heading = d.yaw + Math.PI; ui.list.classList.add('hidden'); });
+    go.addEventListener('click', () => { goToDoor(d); ui.list.classList.add('hidden'); });
     const open = document.createElement('a');
     open.href = placeUrl(d.place); open.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-accent hover:bg-accent-hover rounded-lg px-3 py-2';
     open.textContent = 'Masuk';
@@ -1123,8 +1213,8 @@ function toast(text) {
 const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
-  // Saat Daftar Gedung / Menara terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
+  // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
+  const paused = talk.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
@@ -1206,9 +1296,28 @@ function update(dt, t) {
   // Pintu terdekat
   let near = null, best = 3.2;
   doors.forEach((d) => { const dd = Math.hypot(d.x - state.x, d.z - state.z); if (dd < best) { best = dd; near = d; } });
-  if (near !== state.door) {
+  // Warga terdekat yang bisa diajak bicara (yang lebih dekat menang dari pintu)
+  let nearNpc = null, bestNpc = 2.6;
+  npcs.forEach((n) => { if (!n.talk) return; const p = n.person.group.position; const dd = Math.hypot(p.x - state.x, p.z - state.z); if (dd < bestNpc) { bestNpc = dd; nearNpc = n; } });
+  if (nearNpc && near) { if (best <= bestNpc) nearNpc = null; else near = null; }
+  if (talk.open) { near = null; nearNpc = null; } // kartu disembunyikan selama bercakap
+  if (nearNpc !== state.npc) {
+    state.npc = nearNpc;
+    if (nearNpc) {
+      state.door = null;
+      ui.enterTitle.textContent = nearNpc.talk.name;
+      ui.enterKind.textContent = nearNpc.talk.role;
+      ui.enterProgress.classList.add('hidden');
+      ui.enterIcon.className = 'bi bi-chat-quote-fill';
+      ui.enterLabel.textContent = 'Bicara';
+      ui.enter.classList.remove('hidden');
+    } else if (!near) ui.enter.classList.add('hidden');
+  }
+  if (!nearNpc && near !== state.door) {
     state.door = near;
     if (near) {
+      ui.enterIcon.className = 'bi bi-door-open-fill';
+      ui.enterLabel.textContent = 'Masuk';
       ui.enterTitle.textContent = near.place.title;
       ui.enterKind.textContent = (KIND[near.place.kind] || KIND.SOON).label;
       const extra = near.place.kind === 'TANGGA' ? '' : progressText(near.place);
@@ -1443,7 +1552,7 @@ if (chatUi.form) {
 
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }) };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();

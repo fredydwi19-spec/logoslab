@@ -118,15 +118,44 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <div id="kota-enter-progress" class="hidden text-[11px] font-bold text-white/70"></div>
       </div>
       <button type="button" id="kota-enter-btn" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-black">
-        <i class="bi bi-door-open-fill"></i> Masuk <span class="kota-keys text-[10px] font-bold opacity-80">(E)</span>
+        <i id="kota-enter-icon" class="bi bi-door-open-fill"></i> <span id="kota-enter-label">Masuk</span> <span class="kota-keys text-[10px] font-bold opacity-80">(E)</span>
       </button>
     </div>
   </div>
 
+  <!-- Percakapan dengan warga kota (teks dari public/js/kota-warga.js, diisi lewat textContent) -->
+  <section id="kota-talk" tabindex="-1" role="dialog" aria-labelledby="kota-talk-name" class="hidden fixed z-20 left-1/2 -translate-x-1/2 bottom-3 sm:bottom-8 w-[94vw] max-w-md outline-none" style="padding-bottom: env(safe-area-inset-bottom)">
+    <div class="rounded-2xl bg-primary-dark/95 backdrop-blur border border-white/10 shadow-2xl p-4">
+      <div class="flex items-start gap-3">
+        <div class="shrink-0 w-10 h-10 rounded-full bg-highlight/20 text-highlight flex items-center justify-center"><i class="bi bi-person-fill text-xl"></i></div>
+        <div class="flex-1 min-w-0">
+          <div id="kota-talk-role" class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight"></div>
+          <h2 id="kota-talk-name" class="font-heading font-extrabold leading-tight"></h2>
+        </div>
+        <span id="kota-talk-page" class="text-[11px] font-bold text-white/50 pt-1"></span>
+        <button type="button" id="kota-talk-close" class="shrink-0 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup percakapan"><i class="bi bi-x-lg text-sm"></i></button>
+      </div>
+      <p id="kota-talk-text" aria-live="polite" class="mt-3 text-sm leading-relaxed text-white/90 select-text"></p>
+      <p id="kota-talk-ref" class="hidden mt-2 text-xs font-bold text-highlight"><i class="bi bi-book-half"></i> <span id="kota-talk-ref-text"></span></p>
+      <div id="kota-talk-suggest" class="hidden mt-3 rounded-xl bg-white/10 p-3">
+        <div class="text-[11px] text-white/70">Mau belajar lebih banyak? Coba rumah ini:</div>
+        <div id="kota-talk-suggest-title" class="font-bold truncate"></div>
+        <div id="kota-talk-suggest-kind" class="text-[10px] font-bold uppercase tracking-widest text-highlight"></div>
+        <div class="mt-2 flex gap-2">
+          <button type="button" id="kota-talk-go" class="flex-1 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-black uppercase tracking-widest"><i class="bi bi-signpost-2-fill"></i> Antar</button>
+          <a id="kota-talk-enter" href="#" class="flex-1 text-center rounded-lg bg-accent hover:bg-accent-hover px-3 py-2 text-xs font-black uppercase tracking-widest"><i class="bi bi-door-open-fill"></i> Masuk</a>
+        </div>
+      </div>
+      <div class="mt-3 flex justify-end">
+        <button type="button" id="kota-talk-next" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-4 py-2 text-sm font-black"><span>Lanjut</span> <i class="bi bi-chevron-right"></i> <span class="kota-keys text-[10px] font-bold opacity-80">(E)</span></button>
+      </div>
+    </div>
+  </section>
+
   <!-- Petunjuk keyboard (layar besar) -->
   <div class="kota-keys fixed bottom-3 left-3 rounded-xl bg-primary-dark/70 px-3 py-2 text-[11px] text-white/80 leading-relaxed">
     <b class="text-white">W A S D</b> / panah: jalan · <b class="text-white">Shift</b>: lari · <b class="text-white">Spasi</b>: lompat<br>
-    Klik + geser / 2 jari: putar kamera · Roda / cubit: zoom · <b class="text-white">E</b>: masuk gedung · <b class="text-white">T</b>: obrolan
+    Klik + geser / 2 jari: putar kamera · Roda / cubit: zoom · <b class="text-white">E</b>: masuk / bicara · <b class="text-white">T</b>: obrolan
   </div>
 
   <!-- Kontrol sentuh (HP) -->
@@ -201,7 +230,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=12"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=13"></script>
 </body>
 </html>`;
 }
