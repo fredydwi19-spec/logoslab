@@ -1367,12 +1367,13 @@ function connectLive() {
   ws.onopen = () => { live.retry = 1000; live.lastSent = ''; };
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; }
+    if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; live.u = m.u || null; }
     else if (m.t === 'moved-away') { live.stopped = true; toast('Kota Logos dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
     else if (m.t === 'full') { live.stopped = true; toast('Kota sedang ramai. Kamu bermain sendiri dulu.'); }
     else if (m.t === 'snap') applySnapshot(m);
     else if (m.t === 'chat') onChat(m, true);
-    else if (m.t === 'chat-hist') { chat.log.length = 0; clearChatLog(); (m.items || []).forEach((c) => onChat(c, false)); }
+    else if (m.t === 'chat-hist') { clearChatLog(); (m.items || []).forEach((c) => onChat(c, false)); }
+    else if (m.t === 'report-result') chatNote(String(m.text || ''));
     else if (m.t === 'chat-slow') chatNote('Tunggu sebentar sebelum mengirim pesan lagi.');
   };
   ws.onclose = () => {
@@ -1432,17 +1433,18 @@ function updateLive(dt, t) {
 
 // ---------- Obrolan kota ----------
 // Pesan dari server selalu dipasang sebagai teks (textContent) atau digambar di kanvas, tidak pernah sebagai HTML.
-const chat = { log: [], unread: 0, open: false };
+const chat = { log: [], unread: 0, open: false, menu: null };
 const chatUi = {
   panel: $('kota-chat'), log: $('kota-chat-log'), empty: $('kota-chat-empty'), badge: $('kota-chat-badge'), openBtn: $('kota-chat-open'),
-  form: $('kota-chat-form'), input: $('kota-chat-input'), quick: $('kota-chat-quick'), note: $('kota-chat-note')
+  form: $('kota-chat-form'), input: $('kota-chat-input'), quick: $('kota-chat-quick'), note: $('kota-chat-note'),
+  hidden: $('kota-chat-hidden'), hiddenText: $('kota-chat-hidden-text'), unhide: $('kota-chat-unhide')
 };
 const bubbles = new Map(); // tokoh -> { sprite, until }
 let noteTimer = 0;
 function chatNote(text) {
   if (!chatUi.note) return;
   chatUi.note.textContent = text; chatUi.note.classList.remove('hidden');
-  clearTimeout(noteTimer); noteTimer = setTimeout(() => chatUi.note.classList.add('hidden'), 2500);
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => chatUi.note.classList.add('hidden'), 3500);
 }
 function setBadge() {
   chatUi.badge.textContent = chat.unread > 9 ? '9+' : String(chat.unread);
@@ -1461,31 +1463,103 @@ function closeChat() {
   chatUi.openBtn.setAttribute('aria-expanded', 'false');
   if (chatUi.input) chatUi.input.blur();
 }
-function clearChatLog() { chatUi.log.querySelectorAll('[data-chat]').forEach((el) => el.remove()); chatUi.empty.classList.remove('hidden'); }
-function addChatLine(m, mine) {
-  const row = document.createElement('p');
-  row.dataset.chat = '1';
-  row.className = 'leading-snug break-words';
-  const who = document.createElement('b');
-  who.className = mine ? 'text-highlight' : 'text-white';
-  who.textContent = (mine ? 'Kamu' : String(m.n || 'Pemain')) + ': ';
-  const text = document.createElement('span');
-  text.className = 'text-white/90';
-  text.textContent = String(m.text || '');
-  row.append(who, text);
-  chatUi.log.appendChild(row);
-  chatUi.empty.classList.add('hidden');
-  while (chatUi.log.querySelectorAll('[data-chat]').length > 40) chatUi.log.querySelector('[data-chat]').remove();
-  chatUi.log.scrollTop = chatUi.log.scrollHeight;
+// Semua pesan disimpan di chat.log (maks. 40) lalu digambar ulang; pesan dari pemain yang disembunyikan dilewati.
+function renderChatLog() {
+  chatUi.log.querySelectorAll('[data-chat]').forEach((el) => el.remove());
+  const shown = chat.log.filter((m) => !isHidden(m.u));
+  shown.forEach((m) => {
+    const row = document.createElement('div');
+    row.dataset.chat = '1';
+    row.className = 'group';
+    const line = document.createElement('p');
+    line.className = 'leading-snug break-words';
+    const who = document.createElement('b');
+    who.className = m.mine ? 'text-highlight' : 'text-white';
+    who.textContent = (m.mine ? 'Kamu' : String(m.name || 'Pemain')) + ': ';
+    const text = document.createElement('span');
+    text.className = 'text-white/90';
+    text.textContent = String(m.text || '');
+    line.append(who, text);
+    if (!m.mine && m.u) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'ml-1 px-1 rounded text-white/40 hover:text-white hover:bg-white/10 align-middle';
+      more.setAttribute('aria-label', 'Pilihan untuk pesan dari ' + String(m.name || 'Pemain'));
+      more.innerHTML = '<i class="bi bi-three-dots"></i>';
+      more.addEventListener('click', () => { chat.menu = chat.menu && chat.menu.m === m.m ? null : { m: m.m, step: 'main' }; renderChatLog(); });
+      line.append(more);
+    }
+    row.append(line);
+    if (chat.menu && chat.menu.m === m.m) { const box = chatMenu(m); row.append(box); requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' })); }
+    chatUi.log.appendChild(row);
+  });
+  chatUi.empty.classList.toggle('hidden', shown.length > 0);
+  const hidden = hiddenList();
+  if (chatUi.hidden) {
+    chatUi.hidden.classList.toggle('hidden', hidden.length === 0);
+    chatUi.hiddenText.textContent = hidden.length + ' pemain disembunyikan';
+  }
+  if (!chat.menu) chatUi.log.scrollTop = chatUi.log.scrollHeight;
 }
+// Baris pilihan di bawah pesan: Laporkan (pilih alasan) atau Sembunyikan pemain
+function chatMenu(m) {
+  const box = document.createElement('div');
+  box.className = 'mt-1 mb-1.5 flex flex-wrap gap-1.5';
+  const btn = (label, icon, cls, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ' + cls;
+    const i = document.createElement('i'); i.className = 'bi ' + icon;
+    const t = document.createElement('span'); t.textContent = label;
+    b.append(i, t);
+    b.addEventListener('click', onClick);
+    box.appendChild(b);
+  };
+  const close = () => { chat.menu = null; renderChatLog(); };
+  if (chat.menu.step === 'reason') {
+    const label = document.createElement('span'); label.className = 'w-full text-[11px] text-white/70'; label.textContent = 'Alasan melaporkan:';
+    box.appendChild(label);
+    Object.entries(REPORT_REASONS).forEach(([code, text]) => btn(text, 'bi-flag-fill', 'bg-accent/90 hover:bg-accent', () => { sendReport(m, code); close(); }));
+    btn('Batal', 'bi-x', 'bg-white/10 hover:bg-white/20', close);
+    return box;
+  }
+  if (data.loggedIn) btn('Laporkan', 'bi-flag', 'bg-white/10 hover:bg-white/20', () => { chat.menu = { m: m.m, step: 'reason' }; renderChatLog(); });
+  btn('Sembunyikan ' + String(m.name || 'pemain'), 'bi-eye-slash', 'bg-white/10 hover:bg-white/20', () => {
+    hidePlayer(m.u, m.name);
+    chat.menu = null;
+    bubbles.forEach((b, avatar) => { if (b.u === m.u) removeBubble(avatar); });
+    renderChatLog();
+    chatNote('Pesan dari ' + String(m.name || 'pemain ini') + ' tidak akan tampil lagi di perangkat ini.');
+  });
+  btn('Batal', 'bi-x', 'bg-white/10 hover:bg-white/20', close);
+  return box;
+}
+const REPORT_REASONS = data.reportReasons || { LAINNYA: 'Laporkan' }; // alasan dari server (src/utils/chat.ts)
+function sendReport(m, reason) {
+  if (!live.ws || live.ws.readyState !== 1 || !live.shown) { chatNote('Belum tersambung. Coba lagi sebentar.'); return; }
+  live.ws.send(JSON.stringify({ t: 'report', m: m.m, reason }));
+}
+// Daftar pemain yang disembunyikan disimpan di perangkat ini (dipakai bersama ruang Tangga Yakub)
+const HIDE_KEY = 'logos-sembunyi';
+function hiddenList() {
+  try { const v = JSON.parse(localStorage.getItem(HIDE_KEY) || '[]'); return Array.isArray(v) ? v.filter((h) => h && typeof h.u === 'string') : []; } catch (e) { return []; }
+}
+function isHidden(u) { return !!u && hiddenList().some((h) => h.u === u); }
+function hidePlayer(u, name) {
+  const list = hiddenList().filter((h) => h.u !== u);
+  list.push({ u, n: String(name || 'Pemain').slice(0, 60) });
+  try { localStorage.setItem(HIDE_KEY, JSON.stringify(list.slice(-50))); } catch (e) { /* penyimpanan penuh: abaikan */ }
+}
+function clearChatLog() { chat.log.length = 0; chat.menu = null; renderChatLog(); }
 function onChat(m, isNew) {
-  const mine = m.i === live.you;
-  chat.log.push({ name: m.n, text: m.text, mine });
+  const mine = m.i === live.you || (!!live.u && m.u === live.u); // juga pesan sendiri dari sambungan sebelumnya
+  chat.log.push({ m: m.m, u: m.u, name: m.n, text: m.text, mine });
   if (chat.log.length > 40) chat.log.shift();
-  addChatLine(m, mine);
+  if (isHidden(m.u) && !mine) return;
+  renderChatLog();
   if (!isNew) return;
   const avatar = mine ? me : (others.get(m.i) || {}).avatar;
-  if (avatar) showBubble(avatar, String(m.text || ''));
+  if (avatar) { showBubble(avatar, String(m.text || '')); const b = bubbles.get(avatar); if (b) b.u = m.u; }
   if (!chat.open && !mine) { chat.unread++; setBadge(); }
 }
 // Balon kata di atas kepala tokoh (maks. 2 baris)
@@ -1533,6 +1607,7 @@ function sendChat(text) {
 }
 chatUi.openBtn.addEventListener('click', () => (chat.open ? closeChat() : openChat(!coarse)));
 $('kota-chat-close').addEventListener('click', closeChat);
+if (chatUi.unhide) chatUi.unhide.addEventListener('click', () => { try { localStorage.removeItem(HIDE_KEY); } catch (e) { /* abaikan */ } renderChatLog(); chatNote('Semua pemain ditampilkan lagi.'); });
 if (chatUi.form) {
   chatUi.form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1552,7 +1627,7 @@ if (chatUi.form) {
 
 connectLive();
 
-window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.slice(), unread: chat.unread, bubbles: bubbles.size }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();

@@ -1,5 +1,6 @@
 // Aturan obrolan singkat di Kota Logos dan ruang Tangga Yakub (dipakai server; daftar pesan cepat juga dikirim ke halaman).
 // Pesan hanya disimpan di memori server dan selalu ditampilkan sebagai teks (textContent / x-text / kanvas), bukan HTML.
+import { createHmac, randomBytes } from "node:crypto";
 
 export const CHAT_MAX_LENGTH = 120;      // huruf per pesan
 export const CHAT_MIN_GAP_MS = 1200;     // jeda minimal antar pesan dari satu pemain
@@ -54,6 +55,34 @@ export function chatAllowed(times: number[], now: number) {
   const last = times[times.length - 1];
   if (last !== undefined && now - last < CHAT_MIN_GAP_MS) return false;
   if (times.length >= CHAT_WINDOW_MAX) return false;
+  times.push(now);
+  return true;
+}
+
+// ---------- Laporkan & sembunyikan pemain ----------
+export const REPORT_REASONS = { KASAR: "Kata kasar / tidak sopan", SPAM: "Mengganggu / spam", LAINNYA: "Lainnya" } as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+export const REPORT_WINDOW_MS = 10 * 60 * 1000; // dalam 10 menit ...
+export const REPORT_WINDOW_MAX = 5;              // ... satu pemain paling banyak mengirim 5 laporan
+
+export function cleanReason(value: unknown): ReportReason {
+  return value === "KASAR" || value === "SPAM" ? value : "LAINNYA";
+}
+
+// Kode tetap untuk satu akun di obrolan (dipakai halaman untuk menyembunyikan pemain).
+// Tidak membuka id akun asli karena dibuat dengan HMAC dari kunci rahasia server.
+export function chatUserKey(userId: number, secret = process.env.JWT_SECRET || "") {
+  return createHmac("sha256", secret).update("chat-user:" + userId).digest("base64url").slice(0, 12);
+}
+
+// Id acak untuk setiap pesan, supaya laporan menunjuk pesan yang disimpan server (bukan isi kiriman pelapor)
+export function newMessageId() {
+  return randomBytes(6).toString("base64url");
+}
+
+export function reportAllowed(times: number[], now: number) {
+  while (times.length && now - times[0]! > REPORT_WINDOW_MS) times.shift();
+  if (times.length >= REPORT_WINDOW_MAX) return false;
   times.push(now);
   return true;
 }

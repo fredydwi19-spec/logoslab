@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
-import { cleanChat, chatAllowed, CHAT_HISTORY } from "../utils/chat";
+import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
+import { canReport, saveChatReport } from "../utils/chatReport";
 
 // Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
@@ -27,8 +28,10 @@ type Visitor = {
 
 const visitors = new Map<string, Visitor>();
 // Obrolan kota: pesan terakhir disimpan di memori supaya pengunjung yang baru datang ikut membaca
-type ChatItem = { i: string; n: string; text: string; at: number };
+// m = id pesan, u = kode pemain untuk fitur sembunyikan; userId dan reportedBy hanya disimpan di server
+type ChatItem = { m: string; i: string; n: string; u: string; text: string; at: number; userId: number; reportedBy: number[] };
 const recentChat: ChatItem[] = [];
+const publicChat = (c: ChatItem) => ({ m: c.m, i: c.i, n: c.n, u: c.u, text: c.text, at: c.at });
 const CHAT_KEEP_MS = 30 * 60 * 1000;
 let snapshotTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -102,13 +105,13 @@ export const kotaLiveRoutes = new Elysia()
         });
       }
       visitors.set(ws.id, { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [] });
-      ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null }));
+      ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null }));
       const fresh = recentChat.filter((c) => Date.now() - c.at < CHAT_KEEP_MS);
-      if (fresh.length) ws.send(JSON.stringify({ t: "chat-hist", items: fresh }));
+      if (fresh.length) ws.send(JSON.stringify({ t: "chat-hist", items: fresh.map(publicChat) }));
       markAllMoved();
       if (!snapshotTimer) snapshotTimer = setInterval(broadcastSnapshot, SNAPSHOT_MS);
     },
-    message(ws, message: any) {
+    async message(ws, message: any) {
       const visitor = visitors.get(ws.id);
       if (!visitor || visitor.userId === null) return; // tamu hanya melihat
       const now = Date.now();
@@ -116,12 +119,35 @@ export const kotaLiveRoutes = new Elysia()
         const text = cleanChat(message.text);
         if (!text) return;
         if (!chatAllowed(visitor.chatTimes, now)) return ws.send(JSON.stringify({ t: "chat-slow" }));
-        const item: ChatItem = { i: ws.id, n: visitor.name, text, at: now };
+        const item: ChatItem = { m: newMessageId(), i: ws.id, n: visitor.name, u: chatUserKey(visitor.userId), text, at: now, userId: visitor.userId, reportedBy: [] };
         recentChat.push(item);
         if (recentChat.length > CHAT_HISTORY) recentChat.shift();
-        const out = JSON.stringify({ t: "chat", ...item });
+        const out = JSON.stringify({ t: "chat", ...publicChat(item) });
         visitors.forEach((v) => v.socket.send(out));
         return;
+      }
+      if (message?.t === "report") {
+        // Laporan pesan: isi dan pengirim diambil dari memori server
+        const userId = visitor.userId;
+        const reply = (ok: boolean, text: string) => ws.send(JSON.stringify({ t: "report-result", ok, text }));
+        const item = recentChat.find((c) => c.m === message.m);
+        if (!item || now - item.at > CHAT_KEEP_MS) return reply(false, "Pesan ini sudah tidak tersimpan. Laporkan pesan yang masih baru.");
+        if (item.userId === userId) return reply(false, "Kamu tidak bisa melaporkan pesanmu sendiri.");
+        if (item.reportedBy.includes(userId)) return reply(true, "Pesan ini sudah kamu laporkan.");
+        if (!canReport(userId, now)) return reply(false, "Terlalu banyak laporan. Coba lagi nanti.");
+        item.reportedBy.push(userId);
+        const at = recentChat.indexOf(item);
+        try {
+          await saveChatReport({
+            reporterId: userId, reporterName: visitor.name, reportedUserId: item.userId, reportedName: item.n,
+            place: "Kota Logos", message: item.text, reason: cleanReason(message.reason),
+            context: recentChat.slice(Math.max(0, at - 5), at).map((c) => ({ name: c.n, text: c.text })),
+          });
+          return reply(true, "Terima kasih. Laporanmu dikirim ke Ketua Tim.");
+        } catch {
+          item.reportedBy = item.reportedBy.filter((id) => id !== userId);
+          return reply(false, "Laporan gagal dikirim. Coba lagi.");
+        }
       }
       if (now - visitor.lastMessageAt < MIN_MESSAGE_MS) return;
       visitor.lastMessageAt = now;

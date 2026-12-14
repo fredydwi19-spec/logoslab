@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { users, projects, questionBank } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
-import { cleanChat, chatAllowed, CHAT_HISTORY } from "../utils/chat";
+import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
+import { canReport, saveChatReport } from "../utils/chatReport";
 import { shuffled, randomOptionOrder, arrangeOptions, publicQuizQuestion, toShownLetter } from "../utils/level";
 import {
   BOT_NAMES, planBots, derange, roomCode, isRoomCode, scoreRound, gameOver, tileIndexAt,
@@ -35,6 +36,8 @@ type Seat = {
   chatTimes?: number[];
 };
 type RoomQuestion = { id: number; publicQuestion: Record<string, unknown>; correct: string; explanation: string };
+type RoomChat = { m: string; id: string; name: string; u: string; text: string; userId: number; reportedBy: number[] };
+const publicChat = (c: RoomChat) => ({ m: c.m, id: c.id, name: c.name, u: c.u, text: c.text });
 type Room = {
   code: string; projectId: number; title: string; level: number; hostUserId: number;
   state: "lobby" | "playing";
@@ -44,7 +47,8 @@ type Room = {
   labels: string[]; roundOpen: boolean; roundEndsAt: number;
   timers: ReturnType<typeof setTimeout>[]; posTimer: ReturnType<typeof setInterval> | null;
   createdAt: number;
-  chat: { id: string; name: string; text: string }[]; // obrolan ruang (pesan terakhir)
+  // obrolan ruang (pesan terakhir); m = id pesan, u = kode pemain untuk fitur sembunyikan; userId & reportedBy hanya di server
+  chat: RoomChat[];
 };
 
 const rooms = new Map<string, Room>();
@@ -217,7 +221,7 @@ function joinRoom(room: Room, socket: Socket, userId: number, name: string) {
   }
   socketRoom.set(socket.id, { room, seat });
   sendRoom(room);
-  if (room.chat.length) send(seat, { t: "chat-hist", items: room.chat });
+  if (room.chat.length) send(seat, { t: "chat-hist", items: room.chat.map(publicChat) });
   if (room.state === "playing") {
     // Sambung ulang di tengah permainan: kirim keadaan sekarang
     send(seat, { t: "start", tower: room.tower, players: playersMessage(room), resume: true });
@@ -310,11 +314,33 @@ export const tanggaLiveRoutes = new Elysia()
         if (!text) return;
         seat.chatTimes ??= [];
         if (!chatAllowed(seat.chatTimes, Date.now())) return send(seat, { t: "chat-slow" });
-        const item = { id: seat.id, name: seat.name, text };
+        const item: RoomChat = { m: newMessageId(), id: seat.id, name: seat.name, u: chatUserKey(player.userId), text, userId: player.userId, reportedBy: [] };
         room.chat.push(item);
         if (room.chat.length > CHAT_HISTORY) room.chat.shift();
-        broadcast(room, { t: "chat", ...item });
+        broadcast(room, { t: "chat", ...publicChat(item) });
         return;
+      }
+      if (message.t === "report") {
+        // Laporan pesan: isi dan pengirim diambil dari memori server
+        const reply = (ok: boolean, text: string) => send(seat, { t: "report-result", ok, text });
+        const item = room.chat.find((c) => c.m === message.m);
+        if (!item) return reply(false, "Pesan ini sudah tidak tersimpan. Laporkan pesan yang masih baru.");
+        if (item.userId === player.userId) return reply(false, "Kamu tidak bisa melaporkan pesanmu sendiri.");
+        if (item.reportedBy.includes(player.userId)) return reply(true, "Pesan ini sudah kamu laporkan.");
+        if (!canReport(player.userId)) return reply(false, "Terlalu banyak laporan. Coba lagi nanti.");
+        item.reportedBy.push(player.userId);
+        const at = room.chat.indexOf(item);
+        try {
+          await saveChatReport({
+            reporterId: player.userId, reporterName: player.name, reportedUserId: item.userId, reportedName: item.name,
+            place: "Tangga Yakub · ruang " + room.code, message: item.text, reason: cleanReason(message.reason),
+            context: room.chat.slice(Math.max(0, at - 5), at).map((c) => ({ name: c.name, text: c.text })),
+          });
+          return reply(true, "Terima kasih. Laporanmu dikirim ke Ketua Tim.");
+        } catch {
+          item.reportedBy = item.reportedBy.filter((id) => id !== player.userId);
+          return reply(false, "Laporan gagal dikirim. Coba lagi.");
+        }
       }
       if (message.t === "start") {
         if (room.state !== "lobby" || seat.userId !== room.hostUserId) return;

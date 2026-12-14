@@ -5,6 +5,7 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
 
   if (role === "KETUA_TIM") {
     menuItems.push({ label: "Semua Proyek", icon: "<i class='bi bi-bar-chart'></i>", link: "/dashboard/projects" });
+    menuItems.push({ label: "Laporan Obrolan", icon: "<i class='bi bi-flag'></i>", link: "/dashboard/laporan-obrolan" });
   } else if (role === "PEMBUAT_GAME") {
     menuItems.push({ label: "Proyek Dikerjakan", icon: "<i class='bi bi-controller'></i>", link: "/dashboard/pembuat?tab=projects" });
     menuItems.push({ label: "Proyek Terbit", icon: "<i class='bi bi-patch-check'></i>", link: "/dashboard/pembuat?tab=projects&view=all" });

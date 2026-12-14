@@ -9,7 +9,7 @@ import {
 import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
-import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS } from "../utils/chat";
+import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
 
@@ -362,5 +362,32 @@ describe("obrolan (cleanChat, chatAllowed)", () => {
     for (let i = 1; i < CHAT_WINDOW_MAX; i++) { t += CHAT_MIN_GAP_MS; expect(chatAllowed(times, t)).toBe(true); }
     expect(chatAllowed(times, t + CHAT_MIN_GAP_MS)).toBe(false);
     expect(chatAllowed(times, 20_000)).toBe(true);
+  });
+});
+
+describe("laporkan & sembunyikan pemain obrolan", () => {
+  it("kode pemain tetap untuk akun yang sama, berbeda antar akun, dan tidak memuat id asli", () => {
+    const a = chatUserKey(17, "rahasia"), b = chatUserKey(17, "rahasia"), c = chatUserKey(72, "rahasia");
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    expect(a).toHaveLength(12);
+    expect(chatUserKey(17, "kunci-lain")).not.toBe(a);
+  });
+  it("alasan laporan yang tidak dikenal menjadi LAINNYA", () => {
+    expect(cleanReason("KASAR")).toBe("KASAR");
+    expect(cleanReason("SPAM")).toBe("SPAM");
+    expect(cleanReason("<script>")).toBe("LAINNYA");
+    expect(cleanReason(undefined)).toBe("LAINNYA");
+  });
+  it("id pesan acak dan pendek", () => {
+    const ids = new Set(Array.from({ length: 200 }, () => newMessageId()));
+    expect(ids.size).toBe(200);
+    expect([...ids][0]).toMatch(/^[A-Za-z0-9_-]{8}$/);
+  });
+  it("batas laporan per 10 menit", () => {
+    const times: number[] = [];
+    for (let i = 0; i < REPORT_WINDOW_MAX; i++) expect(reportAllowed(times, 1000 + i)).toBe(true);
+    expect(reportAllowed(times, 2000)).toBe(false);
+    expect(reportAllowed(times, 1000 + REPORT_WINDOW_MS + 10)).toBe(true);
   });
 });

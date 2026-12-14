@@ -1,5 +1,5 @@
 import { FAVICON_TAGS } from "../../utils/html";
-import { CHAT_QUICK, CHAT_MAX_LENGTH } from "../../utils/chat";
+import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
@@ -10,7 +10,7 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
 export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPlace[]; playerName: string; loggedIn: boolean }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn, chatQuick: CHAT_QUICK }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -93,10 +93,11 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       <input id="kota-chat-input" maxlength="${CHAT_MAX_LENGTH}" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…"
              class="flex-1 min-w-0 rounded-xl bg-white text-primary px-3 py-2 text-sm font-semibold placeholder:text-slate-400">
       <button type="submit" class="shrink-0 w-10 rounded-xl bg-accent hover:bg-accent-hover" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
-    </form>
-    <p id="kota-chat-note" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-highlight"></p>` : `
+    </form>` : `
     <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-3 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun untuk ikut mengobrol</a>`}
-    <p class="px-3 pb-2.5 text-[10px] text-white/50">Jaga sopan santun. Tautan dan kata kasar disaring otomatis.</p>
+    <p id="kota-chat-note" role="status" class="hidden px-3 pb-2 -mt-1 text-[11px] font-bold text-highlight"></p>
+    <p id="kota-chat-hidden" class="hidden px-3 pb-1.5 text-[11px] text-white/60"><i class="bi bi-eye-slash"></i> <span id="kota-chat-hidden-text"></span> · <button type="button" id="kota-chat-unhide" class="font-bold text-highlight hover:underline">Tampilkan lagi</button></p>
+    <p class="px-3 pb-2.5 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>
   </section>
 
   <!-- Pesan singkat saat masuk wilayah baru -->
@@ -230,7 +231,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=13"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=16"></script>
 </body>
 </html>`;
 }

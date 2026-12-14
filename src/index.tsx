@@ -49,6 +49,7 @@ import { UserJournalPage } from "./views/pages/UserJournalPage";
 import { eq, inArray, and, desc, sql, ne } from "drizzle-orm";
 import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
+import { chatReportRoutes } from "./routes/chatReports";
 import { authCookieOptions } from "./utils/authCookie";
 
 // Header keamanan untuk semua balasan (halaman, API, file statis):
@@ -206,6 +207,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(tanggaLiveRoutes)
   .use(adventureRoutes)
   .use(seoRoutes)
+  .use(chatReportRoutes)
   .group("/dashboard", (app) =>
     app
       .onBeforeHandle(async ({ jwt, cookie, set }) => {
