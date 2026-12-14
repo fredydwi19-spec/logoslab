@@ -18,6 +18,7 @@ import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
 import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
 import { sendMissionReminders } from "./services/dailyMissionService";
+import { awardWeeklyChampions } from "./services/weeklyChampionService";
 import { kotaLiveRoutes } from "./routes/kotaLive";
 import { tanggaLiveRoutes, tanggaRoomTitle } from "./routes/tanggaLive";
 import { isRoomCode } from "./utils/tangga";
@@ -1102,3 +1103,10 @@ const runMissionReminders = () => sendMissionReminders()
   .catch(err => console.error("Gagal mengirim pengingat misi:", err));
 setTimeout(runMissionReminders, 60 * 1000);
 setInterval(runMissionReminders, 15 * 60 * 1000);
+
+// Juara mingguan: setiap Senin 3 besar XP minggu lalu dicatat dan diberi notifikasi (aman dicek berulang)
+const runWeeklyChampions = () => awardWeeklyChampions()
+  .then(count => { if (count > 0) console.log(`🏆 ${count} juara mingguan ditetapkan`); })
+  .catch(err => console.error("Gagal menetapkan juara mingguan:", err));
+setTimeout(runWeeklyChampions, 90 * 1000);
+setInterval(runWeeklyChampions, 15 * 60 * 1000);

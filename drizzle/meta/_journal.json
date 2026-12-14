@@ -71,6 +71,13 @@
       "when": 1797230523970,
       "tag": "0009_riwayat_xp",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797231682791,
+      "tag": "0010_juara_mingguan",
+      "breakpoints": true
     }
   ]
 }

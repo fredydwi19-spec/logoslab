@@ -10,6 +10,7 @@ import { toAdventureScene, validateAdventure, publicAdventureScene } from "../ut
 import { planBots, BOT_ACCURACY, BOT_NAMES, tileIndexAt, tileWidth, derange, roomCode, isRoomCode, scoreRound, gameOver } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
 import { weekStart, appHour } from "../utils/timezone";
+import { lastWeek, weekLabel, weekLabelFromKey, championText } from "../utils/weeklyChampions";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
 import { placeName, VISIT_PLACES, REGIONS } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
@@ -481,5 +482,23 @@ describe("pengingat misi harian", () => {
   it("jam memakai zona aplikasi (WITA)", () => {
     expect(appHour(new Date(Date.UTC(2026, 11, 14, 8, 0)))).toBe(16);
     expect(appHour(new Date(Date.UTC(2026, 11, 14, 16, 30)))).toBe(0);
+  });
+});
+
+describe("juara mingguan", () => {
+  it("minggu lalu dilihat dari Senin pagi WITA", () => {
+    const w = lastWeek(new Date(Date.UTC(2026, 11, 21, 1))); // Senin 21 Des 09.00 WITA
+    expect(w.key).toBe("2026-12-14");
+    expect(w.start.toISOString()).toBe("2026-12-13T16:00:00.000Z");
+    expect(w.end.toISOString()).toBe("2026-12-20T16:00:00.000Z");
+    expect(w.label).toBe("14–20 Des 2026");
+  });
+  it("nama minggu lintas bulan dan tahun", () => {
+    expect(weekLabelFromKey("2026-11-30")).toBe("30 Nov – 6 Des 2026");
+    expect(weekLabelFromKey("2026-12-28")).toBe("28 Des 2026 – 3 Jan 2027");
+    expect(weekLabel(lastWeek(new Date(Date.UTC(2026, 11, 21, 1))).start)).toBe(weekLabelFromKey("2026-12-14"));
+  });
+  it("teks ucapan juara", () => {
+    expect(championText(1, "14–20 Des 2026", 700)).toContain("Juara 1 minggu lalu (14–20 Des 2026) dengan +700 XP");
   });
 });

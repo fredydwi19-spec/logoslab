@@ -411,3 +411,18 @@ export const xpLogs = mysqlTable("xp_logs", {
 }, (table) => ({
   userIdx: index("xp_logs_user_idx").on(table.userId, table.createdAt),
 }));
+
+// Juara mingguan: 3 pemain dengan XP terbanyak dalam satu minggu (Senin-Minggu WITA, dari xp_logs).
+// week_start = tanggal Senin minggu itu ("YYYY-MM-DD"). Ditetapkan otomatis setiap Senin; kunci unik mencegah dobel.
+export const weeklyChampions = mysqlTable("weekly_champions", {
+  id: serial("id").primaryKey(),
+  weekStart: varchar("week_start", { length: 10 }).notNull(),
+  rank: int("rank").notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  xp: int("xp").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  weekRank: unique("weekly_champions_week_rank").on(table.weekStart, table.rank),
+  weekUser: unique("weekly_champions_week_user").on(table.weekStart, table.userId),
+  userIdx: index("weekly_champions_user_idx").on(table.userId),
+}));

@@ -16,6 +16,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             myWeek: { xp: 0, rank: null, sinceLabel: '' },
             lbTab: 'week',
             unlockedBadges: [],
+            championBadges: [],
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
             xpLoadingMore: false,
@@ -33,6 +34,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.weeklyLeaderboard = data.weeklyLeaderboard || [];
                 if (data.myWeek) this.myWeek = data.myWeek;
                 this.unlockedBadges = data.unlockedBadges;
+                this.championBadges = data.championBadges || [];
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
                 this.loading = false;
@@ -403,6 +405,18 @@ export const UserDashboard = ({ username }: { username: string }) => {
               </h3>
               
               <div class="grid grid-cols-4 gap-4">
+                <!-- Lencana Juara Minggu (3 besar XP mingguan): emas / perak / perunggu -->
+                <template x-for="champ in championBadges" :key="champ.weekLabel">
+                  <div class="flex flex-col items-center group cursor-help" :title="'Juara ' + champ.rank + ' minggu ' + champ.weekLabel + ' · +' + champ.xp + ' XP'">
+                    <div class="relative w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2 border-2"
+                         :class="champ.rank === 1 ? 'bg-highlight/30 border-highlight text-primary' : champ.rank === 2 ? 'bg-slate-100 border-slate-300 text-slate-500' : 'bg-accent/10 border-accent/40 text-accent'">
+                      <i class="bi bi-trophy-fill"></i>
+                      <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white" x-text="champ.rank"></span>
+                    </div>
+                    <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="'Juara ' + champ.rank + ' Minggu'"></p>
+                    <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="champ.weekLabel"></p>
+                  </div>
+                </template>
                 <template x-for="badge in unlockedBadges" :key="badge.claimedAt">
                   <div class="flex flex-col items-center group cursor-help">
                     <div class="w-14 h-14 bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-300 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2">
@@ -411,7 +425,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-500 text-center line-clamp-2" x-text="badge.achievementType.replace(/_/g, ' ')"></p>
                   </div>
                 </template>
-                <template x-if="unlockedBadges.length === 0">
+                <template x-if="unlockedBadges.length === 0 && championBadges.length === 0">
                   <div class="col-span-4 py-8 text-center">
                     <div class="text-4xl text-slate-300 mb-2"><i class="bi bi-award"></i></div>
                     <p class="text-sm text-slate-400 font-medium">Belum ada lencana. Terus bermain dan belajar!</p>

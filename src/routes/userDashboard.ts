@@ -6,6 +6,7 @@ import { buildCatalogInfo } from "./levels";
 import { currentStreak } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
+import { championBadges } from "../services/weeklyChampionService";
 import { jwt } from "@elysiajs/jwt";
 
 const XP_PAGE = 10; // jumlah baris riwayat XP per halaman
@@ -172,7 +173,8 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       weeklyLeaderboard,
       // sinceLabel dibuat di server supaya mengikuti zona aplikasi (WITA), bukan zona perangkat pemain
       myWeek: { xp: myWeekXp, rank: myWeekRank, sinceLabel: since.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" }) },
-      unlockedBadges
+      unlockedBadges,
+      championBadges: await championBadges(userId)
     };
   })
   // Halaman berikutnya riwayat XP (tombol "Tampilkan lebih banyak"); hanya riwayat milik pemain yang login
