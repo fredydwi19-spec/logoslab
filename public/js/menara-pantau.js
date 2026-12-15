@@ -2,7 +2,9 @@
 // Tokoh sama dengan Kota Logos (public/js/kota-tokoh.js, model Quaternius CC0); tekstur batu/kayu dari Poly Haven (CC0).
 // Aturan main dan waktu tetap diatur halaman (Alpine, MenaraPantauPage.tsx). Modul ini hanya MENGGAMBAR keadaan
 // yang ditaruh halaman di objek G (stage._menara): daftar tokoh, pintu pilihan, waktu pintu dibuka, dan jawaban benar.
-// Ketukan pada pintu dikirim balik ke halaman lewat event "menara-door".
+// Tokoh pemain sendiri bisa digerakkan (WASD/panah atau joystick, Shift = lari, Spasi = lompat). Berdiri di pijakan
+// depan pintu sebentar (atau mengetuk pintu, yang membuat tokoh berjalan ke sana) mengirim pilihan ke halaman lewat
+// event "menara-door". Halaman yang mengunci pilihan; pemain lain tetap di barisan supaya pilihannya tidak terlihat.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePerson, TUNICS, SKINS, CLOTH } from './kota-tokoh.js?v=1';
@@ -13,6 +15,11 @@ const DOOR_X = [-3.75, -1.25, 1.25, 3.75];
 const DOOR_R = 0.7, DOOR_RECT = 2.0, DOOR_TOP = DOOR_RECT + DOOR_R; // lebar pintu 1,4 m, tinggi 2,7 m
 const WALL_T = 0.6, WALL_H = 9, ROOM_W = 12;
 const FEMALE = ['Rut', 'Ester', 'Debora', 'Miriam'];
+// Pijakan di depan tiap pintu: berdiri di atasnya selama HOLD detik = memilih pintu itu
+const PAD_Z = 1.15, PAD_W = 1.5, PAD_D = 1.0, HOLD = 0.8;
+// Batas ruangan untuk tokoh pemain (dinding samping, dinding pintu, tepi depan lantai)
+const BOUND = { x: ROOM_W / 2 - 0.45, zMin: 0.45, zMax: 4.7 };
+const WALK_SPEED = 2.3, RUN_SPEED = 4.6, JUMP_SPEED = 5.2, GRAVITY = 16;
 const lightMode = localStorage.getItem('kota-grafik') ? localStorage.getItem('kota-grafik') === 'ringan' : window.matchMedia('(pointer: coarse)').matches;
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -149,6 +156,37 @@ function drawFloorSign(floor, tower) {
   floorSign.tex.needsUpdate = true;
 }
 
+// Pijakan batu bertanda huruf di lantai depan tiap pintu. Lingkaran di sekeliling huruf terisi saat pemain berdiri di atasnya.
+const pads = DOOR_X.map((cx) => {
+  const p = canvasPlane(PAD_W, PAD_D, 256);
+  p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.set(cx, 0.012, PAD_Z); p.mesh.renderOrder = 1;
+  p.mesh.material.depthWrite = false; scene.add(p.mesh);
+  return p;
+});
+// state: 'off' (belum bisa memilih) | 'open' | 'here' (sedang diinjak) | 'mine' | 'locked' (pintu lain setelah memilih) | 'good' | 'bad'
+function drawPad(p, letter, state, progress) {
+  const step = Math.round(progress * 16);
+  if (p.key === letter + state + step) return;
+  p.key = letter + state + step;
+  const g = p.g, w = p.cv.width, h = p.cv.height;
+  g.clearRect(0, 0, w, h);
+  const fill = { off: 'rgba(26,35,126,0.25)', open: 'rgba(255,193,7,0.4)', here: 'rgba(255,193,7,0.65)', mine: 'rgba(255,193,7,0.75)',
+    locked: 'rgba(26,35,126,0.18)', good: 'rgba(22,163,74,0.7)', bad: 'rgba(71,85,105,0.45)' }[state];
+  const line = state === 'good' ? '#16A34A' : state === 'mine' || state === 'here' ? '#FFFFFF' : state === 'open' ? '#FFC107' : 'rgba(255,255,255,0.35)';
+  g.fillStyle = fill; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 26); g.fill();
+  g.lineWidth = 6; g.strokeStyle = line; g.setLineDash(state === 'open' ? [18, 12] : []); g.stroke(); g.setLineDash([]);
+  const cx = w / 2, cy = h / 2, r = h * 0.3;
+  if (state === 'here' && progress > 0) {
+    g.lineWidth = 10; g.strokeStyle = '#FF5722'; g.lineCap = 'round';
+    g.beginPath(); g.arc(cx, cy, r + 6, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); g.stroke();
+  }
+  g.fillStyle = state === 'good' || state === 'mine' ? '#FFFFFF' : state === 'off' || state === 'locked' || state === 'bad' ? 'rgba(255,255,255,0.55)' : '#1A237E';
+  g.font = '900 64px Poppins, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(state === 'mine' ? '\u2713 ' + letter : letter, cx, cy + 3);
+  p.tex.needsUpdate = true;
+}
+const padAt = (x, z) => { if (Math.abs(z - PAD_Z) > PAD_D / 2) return ''; const i = DOOR_X.findIndex((cx) => Math.abs(x - cx) < PAD_W / 2); return i < 0 ? '' : LETTERS[i]; };
+
 // Daun pintu kayu (dua bilah) yang berayun ke dalam; bentuk atasnya mengikuti lengkung pintu
 // side = 1: bilah kiri (engsel di tepi kiri, x 0..R); side = -1: bilah kanan (x -R..0)
 function leafGeometry(side) {
@@ -277,6 +315,25 @@ function bubbleSprite(text) {
   return sp;
 }
 
+// Lingkaran di atas kepala tokoh sendiri saat berdiri di pijakan: terisi penuh = pintu dipilih
+const holdCv = document.createElement('canvas'); holdCv.width = holdCv.height = 128;
+const holdTex = new THREE.CanvasTexture(holdCv); holdTex.colorSpace = THREE.SRGBColorSpace;
+const holdSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: holdTex, depthTest: false }));
+holdSprite.scale.set(0.55, 0.55, 1); holdSprite.renderOrder = 13; holdSprite.visible = false;
+let holdKey = '';
+function drawHold(letter, progress) {
+  const key = letter + Math.round(progress * 24);
+  if (key === holdKey) return;
+  holdKey = key;
+  const g = holdCv.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(18,24,88,0.85)'; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#FFC107'; g.lineCap = 'round'; g.beginPath(); g.arc(64, 64, 52, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); g.stroke();
+  g.fillStyle = '#FFFFFF'; g.font = '900 56px Poppins, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, 64, 68);
+  holdTex.needsUpdate = true;
+}
+
 // Satu tokoh per pemain (disimpan ulang antar-ronde supaya tidak dibuat berulang)
 const people = new Map();
 let lookIndex = 0;
@@ -334,11 +391,46 @@ function doorAt(e) {
   const hit = ray.intersectObjects(doorHits)[0];
   return hit ? hit.object.userData.letter : null;
 }
+const sendDoor = (l) => stage.dispatchEvent(new CustomEvent('menara-door', { detail: l }));
+// Ketuk pintu: tokoh berjalan sendiri ke pijakan pintu itu, lalu pilihan dikirim saat sampai
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (!G || !G.canPick) return;
   const l = doorAt(e);
-  if (l) stage.dispatchEvent(new CustomEvent('menara-door', { detail: l }));
+  if (!l) return;
+  const mine = G.me && people.get(G.me.id);
+  if (mine && G.canMove) mine.auto = l; else sendDoor(l);
 });
+
+// ---------- Kendali tokoh sendiri: keyboard, joystick, tombol lompat ----------
+const keys = {};
+const input = { jx: 0, jz: 0, jump: false };
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+const typing = (e) => e.target && e.target.closest && e.target.closest('input,textarea,select');
+window.addEventListener('keydown', (e) => {
+  if (typing(e) || !G || !G.canMove) return;
+  if (MOVE_KEYS.has(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'Space') input.jump = true;
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('blur', () => { Object.keys(keys).forEach((k) => { keys[k] = false; }); });
+const joy = stage.querySelector('[data-menara-joy]'), knob = stage.querySelector('[data-menara-knob]'), jumpBtn = stage.querySelector('[data-menara-jump]');
+let joyId = null;
+function moveJoy(e) {
+  const r = joy.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const max = r.width / 2, len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  input.jx = dx / max; input.jz = dy / max;
+  knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+}
+const endJoy = () => { joyId = null; input.jx = input.jz = 0; if (knob) knob.style.transform = 'translate(-50%, -50%)'; };
+if (joy && knob) {
+  joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); moveJoy(e); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) moveJoy(e); });
+  joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+}
+if (jumpBtn) jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.jump = true; });
 renderer.domElement.addEventListener('pointermove', (e) => { renderer.domElement.style.cursor = G && G.canPick && doorAt(e) ? 'pointer' : ''; });
 
 // ---------- Gerak tokoh ----------
@@ -351,6 +443,7 @@ function layout() {
     const p = personFor(a), s = waitSpot(i, list.length);
     p.home = s; p.x = s.x; p.z = s.z; p.yaw = 0; p.group.visible = true;
     p.group.position.set(s.x, 0, s.z); p.group.rotation.set(0, 0, 0); p.fallStarted = false;
+    p.y = 0; p.vy = 0; p.auto = null; p.hold = 0; p.holdPad = '';
   });
 }
 
@@ -366,14 +459,68 @@ function walkTo(p, tx, tz, speed, dt) {
 }
 const turnTo = (p, yaw, dt) => { let d = yaw - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 8); };
 
-function updatePerson(a, p, t, dt) {
+// Tokoh sendiri sebelum pintu dibuka: digerakkan pemain. Setelah pilihan terkunci, tokoh berjalan ke tengah
+// pijakan pintunya dan hanya bisa melompat di tempat.
+let myPad = { letter: '', progress: 0 };
+function controlMe(a, p, dt, now) {
+  let moved = false;
+  if (a.chosen) {
+    p.auto = null;
+    if (!walkTo(p, doorX(a.chosen), PAD_Z, 2.4, dt)) moved = true; else turnTo(p, Math.PI, dt);
+  } else if (G.canMove) {
+    const fx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + input.jx;
+    const fz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + input.jz;
+    const len = Math.hypot(fx, fz);
+    if (len > 0.08) {
+      p.auto = null;
+      const running = keys.ShiftLeft || keys.ShiftRight || Math.hypot(input.jx, input.jz) > 0.92;
+      const speed = (running ? RUN_SPEED : WALK_SPEED) * Math.min(1, len);
+      p.x += fx / Math.max(1, len) * speed * dt; p.z += fz / Math.max(1, len) * speed * dt;
+      turnTo(p, Math.atan2(fx, fz), dt * 1.6);
+      p.body.play(running ? 'run' : 'walk', running ? 1.2 : 1);
+      moved = true;
+    } else if (p.auto) {
+      // Ketuk pintu: berlari ke pijakannya, pilihan dikirim saat sampai
+      if (walkTo(p, doorX(p.auto), PAD_Z, RUN_SPEED * 0.85, dt)) { sendDoor(p.auto); p.auto = null; } else moved = true;
+    }
+  }
+  // Tidak menembus dinding dan pemain lain
+  p.x = Math.max(-BOUND.x, Math.min(BOUND.x, p.x)); p.z = Math.max(BOUND.zMin, Math.min(BOUND.zMax, p.z));
+  people.forEach((o) => {
+    if (o === p || !o.group.visible) return;
+    const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+    if (d < 0.55 && d > 0.0001) { p.x = o.x + dx / d * 0.55; p.z = o.z + dz / d * 0.55; }
+  });
+  // Lompat (di HP lewat tombol Lompat)
+  if (input.jump && p.y <= 0.001 && G.canMove) p.vy = JUMP_SPEED;
+  input.jump = false;
+  p.vy -= GRAVITY * dt; p.y = Math.max(0, p.y + p.vy * dt);
+  if (p.y === 0) p.vy = 0;
+  if (p.y > 0) p.body.play('jump', 1.3);
+  else if (!moved) p.body.play('idle');
+  // Pijakan: diam di atasnya sebentar = memilih pintu. Menjelang waktu habis, pijakan yang sedang diinjak langsung dipilih.
+  const pad = !a.chosen && G.canPick && p.y === 0 ? padAt(p.x, p.z) : '';
+  if (pad !== p.holdPad) { p.holdPad = pad; p.hold = 0; }
+  if (pad) {
+    p.hold += dt;
+    if (p.hold >= HOLD || (G.timerEnd && G.timerEnd - now < 400)) { sendDoor(pad); p.hold = HOLD; }
+  }
+  myPad = { letter: pad, progress: pad ? Math.min(1, p.hold / HOLD) : 0 };
+  if (holdSprite.parent !== p.group) p.group.add(holdSprite);
+  holdSprite.position.y = smallScreen ? 2.75 : 2.55; holdSprite.visible = !!pad;
+  if (pad) drawHold(pad, myPad.progress);
+  p.group.position.set(p.x, p.y, p.z); p.group.rotation.y = p.yaw;
+}
+
+function updatePerson(a, p, t, dt, now) {
   const T = G.timing;
   p.group.position.y = 0; p.group.rotation.x = 0; p.group.rotation.z = 0;
+  if (!G.revealAt && a.isMe) return controlMe(a, p, dt, now);
+  if (a.isMe) holdSprite.visible = false;
+  p.y = 0; p.vy = 0;
   if (!G.revealAt || !a.door) {
-    // Sebelum pintu dibuka: pemain sendiri berjalan ke depan pintu pilihannya, yang lain menunggu menghadap kamera
-    if (!G.revealAt && a.isMe && a.chosen) {
-      if (walkTo(p, doorX(a.chosen), 1.25, 2.2, dt)) { p.body.play('idle'); turnTo(p, Math.PI, dt); }
-    } else if (G.revealAt && !a.door && p.home) {
+    // Pemain lain menunggu di barisan menghadap kamera (pilihannya baru terlihat saat pintu dibuka)
+    if (G.revealAt && !a.door && p.home) {
       p.body.play('idle'); turnTo(p, 0, dt);
     } else if (p.home && !walkTo(p, p.home.x, p.home.z, 2.2, dt)) { /* kembali ke barisan */ } else { p.body.play('idle'); turnTo(p, 0, dt); }
     p.group.position.set(p.x, 0, p.z); p.group.rotation.y = p.yaw;
@@ -441,13 +588,19 @@ function frame() {
     doors.forEach((d) => { d.left.rotation.y = open * 1.75; d.right.rotation.y = -open * 1.75; });
     stairs.forEach((s, i) => { s.visible = !!G.correct && LETTERS[i] === G.correct; });
     if (G.correct) { doorGlow.position.set(doorX(G.correct), 1.6, -1.1); doorGlow.intensity = 7 * open; } else doorGlow.intensity = 0;
-    LETTERS.forEach((l, i) => drawPlaque(plaques[i], l, G.correct ? (l === G.correct ? 'good' : 'bad') : (G.myChoice === l ? 'mine' : '')));
+    if (!G.canPick || G.revealAt) myPad = { letter: '', progress: 0 };
+    LETTERS.forEach((l, i) => {
+      drawPlaque(plaques[i], l, G.correct ? (l === G.correct ? 'good' : 'bad') : (G.myChoice === l ? 'mine' : ''));
+      const padState = G.correct ? (l === G.correct ? 'good' : 'bad') : G.myChoice ? (G.myChoice === l ? 'mine' : 'locked')
+        : !G.canPick ? 'off' : myPad.letter === l ? 'here' : 'open';
+      drawPad(pads[i], l, padState, myPad.letter === l ? myPad.progress : 0);
+    });
     drawFloorSign(G.floor || 0, G.tower || 10);
     G.avatars.forEach((a) => {
       const p = people.get(a.id);
       if (!p) return;
       if (!G.revealAt) p.from = null;
-      updatePerson(a, p, t, dt);
+      updatePerson(a, p, t, dt, now);
       p.body.update(dt);
       // Nama: bot disembunyikan di layar kecil dan saat berjalan ke pintu supaya tidak bertumpuk
       p.tag.visible = p.group.visible && (a.isMe || (!smallScreen && !G.revealAt));
@@ -476,6 +629,8 @@ function frame() {
 renderer.setAnimationLoop(frame);
 // Untuk uji otomatis: titik layar (px, relatif ke halaman) tengah pintu tertentu
 stage._menaraView = {
+  // Titik layar sebuah pijakan (untuk uji gerak) dan posisi tokoh sendiri
+  myPos() { const p = G && G.me && people.get(G.me.id); return p ? { x: p.x, y: p.y, z: p.z } : null; },
   doorPoint(letter) {
     const v = new THREE.Vector3(doorX(letter), 1.3, 0).project(camera), r = renderer.domElement.getBoundingClientRect();
     return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];

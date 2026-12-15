@@ -126,16 +126,25 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         <div x-show="sceneError" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80"><p><i class="bi bi-door-closed-fill text-highlight text-3xl block mb-2"></i><span x-text="sceneError"></span></p></div>
 
         <!-- Pesan di tengah arena -->
-        <div x-show="banner" x-transition.opacity class="absolute inset-x-0 bottom-4 z-10 flex justify-center pointer-events-none px-3">
+        <div x-show="banner" x-transition.opacity class="absolute inset-x-0 top-3 z-10 flex justify-center pointer-events-none px-3">
           <div class="px-5 py-2 rounded-full font-black uppercase tracking-widest text-xs md:text-sm shadow-xl text-center"
                :class="bannerTone === 'good' ? 'bg-green-500 text-white' : (bannerTone === 'bad' ? 'bg-red-600 text-white' : 'bg-highlight text-primary')" x-text="banner"></div>
         </div>
-        <div x-show="phase === 'countdown'" class="absolute inset-0 flex items-center justify-center bg-primary-dark/60">
+        <!-- Kontrol sentuh (HP): joystick untuk berjalan/berlari, tombol Lompat. Digerakkan oleh public/js/menara-pantau.js -->
+        <div data-menara-joy x-show="sceneReady && (phase === 'play' || phase === 'countdown') && me.lives > 0 && !myChoice"
+             class="menara-touch absolute left-3 bottom-3 z-10 w-24 h-24 rounded-full bg-white/15 border-2 border-white/30 touch-none" aria-label="Joystick untuk berjalan">
+          <div data-menara-knob class="absolute left-1/2 top-1/2 w-10 h-10 rounded-full bg-white/80 shadow-lg" style="transform: translate(-50%, -50%)"></div>
+        </div>
+        <button type="button" data-menara-jump x-show="sceneReady && (phase === 'play' || phase === 'countdown') && me.lives > 0"
+                class="menara-touch absolute right-3 bottom-3 z-10 w-16 h-16 rounded-full bg-accent/90 items-center justify-center text-[11px] font-black shadow-lg touch-none">
+          <span class="flex flex-col items-center"><i class="bi bi-arrow-up-circle-fill text-xl"></i>Lompat</span>
+        </button>
+        <div x-show="phase === 'countdown'" class="absolute inset-0 flex items-center justify-center bg-primary-dark/60 pointer-events-none">
           <span class="text-7xl md:text-8xl font-black text-highlight" x-text="countdown"></span>
         </div>
 
         <!-- Obrolan saat bermain (ruang bersama): pesan baru tampil sebentar; tombol obrolan membuka kolom tulis -->
-        <div x-show="mode === 'room' && !chatOpen && inGame()" class="absolute left-2 bottom-16 z-10 max-w-[80%] space-y-1 pointer-events-none" aria-hidden="true">
+        <div x-show="mode === 'room' && !chatOpen && inGame()" class="absolute left-2 top-14 z-10 max-w-[80%] space-y-1 pointer-events-none" aria-hidden="true">
           <template x-for="c in visibleChat().filter(function (c) { return c.fresh; }).slice(-3)" :key="c.key">
             <p class="w-fit max-w-full rounded-xl bg-primary-dark/80 px-2.5 py-1 text-xs leading-snug break-words"><b :class="c.mine ? 'text-highlight' : ''" x-text="c.name + ': '"></b><span x-text="c.text"></span></p>
           </template>
@@ -182,6 +191,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         <p class="mt-1 text-xs text-white/60 italic">"…Ia menggali lobang tempat memeras anggur dan mendirikan menara jaga di dalam kebun itu." (Matius 21:33)</p>
         <ul class="mt-5 text-left text-sm space-y-2 bg-white/10 rounded-2xl p-4">
           <li class="flex gap-2"><i class="bi bi-door-closed-fill text-highlight"></i><span>Di setiap lantai ada <b>4 pintu: A, B, C, D</b>. Hanya pintu jawaban benar yang menuju tangga ke lantai atas. Tiga pintu lain menuju jurang.</span></li>
+          <li class="flex gap-2"><i class="bi bi-person-walking text-highlight"></i><span><b>Jalankan tokohmu</b> ke pijakan berhuruf di depan pintu dan berdiri sebentar di sana sampai lingkarannya penuh. Laptop: <b>WASD/panah</b> berjalan, <b>Shift</b> berlari, <b>Spasi</b> melompat. HP: <b>joystick</b> (dorong penuh untuk berlari) dan tombol <b>Lompat</b>. Bisa juga ketuk pintunya atau tombol A–D.</span></li>
           <li class="flex gap-2"><i class="bi bi-stopwatch text-highlight"></i><span>Kamu punya <b>15 detik</b> untuk memilih. Pilihan pertama <b>dikunci</b> dan tidak bisa diubah.</span></li>
           <li class="flex gap-2"><i class="bi bi-arrow-up-circle text-highlight"></i><span>Saat waktu habis semua pintu terbuka. Benar: naik ke lantai berikutnya. Salah atau tidak memilih: jatuh ke jurang, nyawa berkurang, tetap di lantai yang sama.</span></li>
           <li class="flex gap-2"><i class="bi bi-heart-fill text-accent"></i><span><b>3 nyawa.</b> Yang pertama sampai puncak menara menang.</span></li>
@@ -319,15 +329,18 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
     .font-heading { font-family: 'Poppins', sans-serif; }
     @keyframes mpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
     .mp-pulse { animation: mpPulse 0.8s ease-in-out infinite; }
+    .menara-touch { display: none !important; }
+    @media (pointer: coarse) { .menara-touch:not([style*="display: none"]) { display: flex !important; } }
     @media (prefers-reduced-motion: reduce) { .mp-pulse { animation: none; } }
   </style>
 
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-  <script type="module" src="/public/js/menara-pantau.js?v=5"></script>
+  <script type="module" src="/public/js/menara-pantau.js?v=7"></script>
   <script>
   (function () {
     var CONFIG = ${config};
     var LETTERS = ['A', 'B', 'C', 'D'];
+    var TOUCH = window.matchMedia('(pointer: coarse)').matches;
     var QUESTION_SECONDS = CONFIG.questionSeconds, MAX_TOWER = CONFIG.maxTower;
     // Urutan animasi setelah waktu habis (detik sejak pintu mulai terbuka); dipakai juga gambar 3D (G.timing):
     // pintu terbuka -> semua berjalan ke antrean pintunya -> masuk satu per satu -> naik tangga atau jatuh ke jurang
@@ -344,7 +357,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
       // Keadaan yang dibaca gambar 3D (public/js/menara-pantau.js) disimpan di luar Alpine supaya ringan
       var G = {
         raf: 0, avatars: [], me: null, round: null, timerEnd: 0, timing: TIMING,
-        revealAt: 0, correct: null, fadeAt: 0, floor: 0, tower: MAX_TOWER, myChoice: '', canPick: false,
+        revealAt: 0, correct: null, fadeAt: 0, floor: 0, tower: MAX_TOWER, myChoice: '', canPick: false, canMove: false,
         says: {} // balon kata obrolan: id pemain -> { text, until }
       };
 
@@ -386,12 +399,12 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           G.raf = requestAnimationFrame(loop);
         },
 
-        // Tombol keyboard A–D atau 1–4 memilih pintu
+        // Tombol keyboard 1–4 memilih pintu (huruf A dan D dipakai untuk berjalan)
         onKey: function (e) {
           if (this.phase !== 'play') return;
           if (e.target && e.target.closest && e.target.closest('input,textarea')) return; // sedang mengetik obrolan
-          var k = String(e.key || '').toUpperCase(), i = LETTERS.indexOf(k);
-          if (i === -1) i = ['1', '2', '3', '4'].indexOf(k);
+          var k = String(e.key || '');
+          var i = ['1', '2', '3', '4'].indexOf(k);
           if (i === -1) return;
           e.preventDefault();
           this.choose(LETTERS[i]);
@@ -401,7 +414,8 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           if (this.phase === 'countdown') return 'Bersiap… Pilih satu pintu saat soal muncul.';
           if (this.phase === 'reveal') return this.myChoice ? 'Pilihanmu: Pintu ' + this.myChoice : 'Kamu tidak memilih pintu.';
           if (this.myChoice) return 'Pintu ' + this.myChoice + ' terkunci. Pintu dibuka saat waktu habis.';
-          return 'Ketuk pintu atau tombol A–D. Pilihan pertama tidak bisa diubah.';
+          return TOUCH ? 'Gerakkan joystick ke pijakan di depan pintu dan diam sebentar, atau ketuk pintunya.'
+            : 'Jalan ke pijakan di depan pintu (WASD/panah, Shift lari, Spasi lompat) dan diam sebentar, atau klik pintunya.';
         },
 
         // Pilih pintu: hanya sekali per soal. Tokoh berjalan ke depan pintu itu.
@@ -787,6 +801,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           }
           G.floor = this.me.floor; G.tower = this.tower; G.myChoice = this.myChoice;
           G.canPick = this.phase === 'play' && !this.myChoice && this.me.lives > 0;
+          G.canMove = (this.phase === 'play' || this.phase === 'countdown') && this.me.lives > 0 && !!G.me;
         }
       };
     };
