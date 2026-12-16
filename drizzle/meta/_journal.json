@@ -134,6 +134,13 @@
       "when": 1797407196831,
       "tag": "0018_penjaga_gerbang",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "5",
+      "when": 1797432906520,
+      "tag": "0019_paket_soal",
+      "breakpoints": true
     }
   ]
 }

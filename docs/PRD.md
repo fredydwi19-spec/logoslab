@@ -107,6 +107,21 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 
 ## 05a Fitur Berikutnya (sedang dikembangkan)
 
+**Paket Soal (disepakati 16 Des 2026).** Tim menyusun **Paket Soal** dan Materi; jenis permainan disediakan developer di gedung-gedung Kota Logos, dan gedung hanya memakai soal dari paket yang sudah terbit. Satu paket = satu tema, **satu bentuk soal** (Quiz, FTB, TTS, atau Word Search), tanpa level (tingkat Mudah/Sedang/Sulit per soal). Alur review tetap Pembuat Soal → Pakar → Ketua; saat terbit soal disalin ke Bank Soal beserta paket asal, penyusun, dan peninjau; paket yang ditarik soalnya ikut keluar dari Bank. Keputusan pemilik:
+- Soal Bank lama (400 Quiz, 200 FTB, 200 TTS, 21 tema Word Search) tetap dimainkan sementara, lalu dikelompokkan menjadi paket awal untuk ditinjau Pakar.
+- Halaman main sendiri (`/play/...`) dan rumah game proyek dihapus; semua diarahkan ke Kota. Katalog Jelajah Game diganti daftar gedung, lencana Tamat Game dan XP per level dihentikan; Menara Pantau, Duel Quiz, dan contoh soal halaman depan dipindah ke paket Quiz; jurnal refleksi tetap untuk materi.
+- 3 proyek game uji coba dihapus: 2 yang sedang direview pada tahap 2, proyek "Tes" pada tahap 6 (setelah Menara Pantau dan Duel Quiz pindah).
+
+Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru tahap 5–8):
+- [x] 1. Dasar data: kolom `paket_id` dan `reviewed_by` di keempat tabel Bank Soal (migrasi `0019_paket_soal`, hanya menambah kolom). Soal dengan `paket_id` kosong = soal lama yang belum ditinjau.
+- [ ] 2. Membuat dan mengisi paket (editor tanpa level, impor Excel dan ambil-dari-Bank di dalam paket).
+- [ ] 3. Pedoman dan pengecekan soal per bentuk soal di editor.
+- [ ] 4. Terbit → soal masuk Bank (dengan penyusun dan peninjau); tarik → soal keluar; halaman Bank Soal menjadi katalog soal terbit.
+- [ ] 5. Gedung Kota memakai soal terbit, pilihan paket di gedung, tulisan "Disusun oleh … · Ditinjau oleh …".
+- [ ] 6. Hapus halaman main sendiri dan rumah game proyek; pindahkan Menara Pantau, Duel Quiz, contoh soal; hentikan katalog game, lencana Tamat Game, XP per level.
+- [ ] 7. Dashboard dan data penelitian (KPI paket, unduh data kolaborasi CSV); target "10 paket soal dan materi terbit".
+- [ ] 8. Paket awal dari soal Bank lama untuk ditinjau Pakar.
+
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
 **Progres Sistem Level:**

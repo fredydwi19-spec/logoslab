@@ -230,6 +230,9 @@ export const bankSoalQuiz = mysqlTable("bank_soal_quiz", {
   difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT", "BONUS"]).notNull(), // BONUS = soal bonus (30 poin)
   explanation: text("explanation"),
   createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
+  // Paket Soal asal (proyek yang sudah terbit) dan Pakar peninjaunya. Kosong = soal lama sebelum alur Paket Soal (belum ditinjau).
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'set null' }),
+  reviewedBy: bigint("reviewed_by", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
@@ -240,6 +243,9 @@ export const bankSoalFtb = mysqlTable("bank_soal_ftb", {
   answers: text("answers").notNull(), // JSON: Array<{ word: string, explanation: string }>
   difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
   createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
+  // Paket Soal asal (proyek yang sudah terbit) dan Pakar peninjaunya. Kosong = soal lama sebelum alur Paket Soal (belum ditinjau).
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'set null' }),
+  reviewedBy: bigint("reviewed_by", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
@@ -251,6 +257,9 @@ export const bankSoalTts = mysqlTable("bank_soal_tts", {
   difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
   explanation: text("explanation"),
   createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
+  // Paket Soal asal (proyek yang sudah terbit) dan Pakar peninjaunya. Kosong = soal lama sebelum alur Paket Soal (belum ditinjau).
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'set null' }),
+  reviewedBy: bigint("reviewed_by", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
@@ -263,6 +272,9 @@ export const bankSoalWordSearch = mysqlTable("bank_soal_word_search", {
   difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
   words: text("words").notNull(), // JSON string: Array<{ word: string, explanation: string }>
   createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
+  // Paket Soal asal (proyek yang sudah terbit) dan Pakar peninjaunya. Kosong = soal lama sebelum alur Paket Soal (belum ditinjau).
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'set null' }),
+  reviewedBy: bigint("reviewed_by", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
