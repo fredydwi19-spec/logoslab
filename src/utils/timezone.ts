@@ -37,6 +37,12 @@ export function weekStart(at = new Date()): Date {
   return new Date(`${monday}T00:00:00${appUtcOffset(at)}`);
 }
 
+// Awal hari ini (pukul 00.00 di zona aplikasi) sebagai waktu UTC, untuk batas harian
+export function dayStart(at = new Date()): Date {
+  const today = at.toLocaleDateString("en-CA", { timeZone: APP_TIME_ZONE });
+  return new Date(`${today}T00:00:00${appUtcOffset(at)}`);
+}
+
 // Jam saat ini (0-23) di zona aplikasi
 export function appHour(at = new Date()): number {
   return Number(new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", hourCycle: "h23" }).format(at));

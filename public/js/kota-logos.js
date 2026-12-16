@@ -9,9 +9,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, LETTER_FLOOR, BREACH, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=6';
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=4';
-import { createNehemiahWall } from './kota-tembok.js?v=5';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=7';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=5';
+import { createNehemiahWall } from './kota-tembok.js?v=7';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -225,7 +225,7 @@ function splitLine(a, b, gaps) {
   return parts.map(([t1, t2]) => [[a[0] + ux * t1, a[1] + uz * t1], [a[0] + ux * t2, a[1] + uz * t2]]);
 }
 const GATE_GAPS = GATES.map((g) => ({ x: g.x, z: g.z, half: GATE_HALF }));
-const WALL_GAPS = [...GATE_GAPS, BREACH]; // celah tembok: gerbang + bagian runtuh Tembok Nehemia (dibangun di kota-tembok.js)
+const WALL_GAPS = [...GATE_GAPS, ...BREACHES]; // celah tembok: gerbang + 10 bagian runtuh Tembok Nehemia (dibangun di kota-tembok.js)
 
 // ---------- Model 3D (CC0) ----------
 const loadingText = $('kota-loading-text');
@@ -1063,6 +1063,7 @@ function freeSpot(x, z, rad, inside = true) {
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 12 + rad) return false;
   if (Math.hypot(x - PENYALIN.x, z - PENYALIN.z) < PENYALIN.r + rad) return false;
   if (Math.hypot(x - NEHEMIA_YARD.x, z - NEHEMIA_YARD.z) < NEHEMIA_YARD.r + 5 + rad) return false;
+  if (BREACHES.some((b) => Math.hypot(x - b.x, z - b.z) < b.half + 8 + rad)) return false; // tempat kerja Tembok Nehemia
   if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 19 + rad)) return false;
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 8 + rad) return false;
   if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
@@ -2489,6 +2490,17 @@ function paintMap(cv, cx, cz, scale, labels) {
       g.lineTo(ex + Math.cos(a + 2.4) * px * 4, ey + Math.sin(a + 2.4) * px * 4);
       g.lineTo(ex + Math.cos(a - 2.4) * px * 4, ey + Math.sin(a - 2.4) * px * 4);
       g.closePath(); g.fill();
+    }
+  }
+  // Tempat kerja Tembok Nehemia yang sedang dibangun: kotak Highlight bergaris Primary
+  const site = tembok.site();
+  if (site) {
+    g.fillStyle = hex(C.highlight); g.strokeStyle = hex(C.primaryDark); g.lineWidth = px * 0.9;
+    g.fillRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6); g.strokeRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6);
+    if (labels) {
+      g.font = '800 ' + Math.round(px * 4.4) + 'px Inter, sans-serif'; g.textAlign = 'center'; g.lineWidth = px * 1.6; g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.fillStyle = hex(C.primaryDark); const t = 'Tembok Nehemia ' + site.section + '/10';
+      g.strokeText(t, toX(site.x), toY(site.z) - px * 7); g.fillText(t, toX(site.x), toY(site.z) - px * 7);
     }
   }
   // Warga yang bisa diajak bicara

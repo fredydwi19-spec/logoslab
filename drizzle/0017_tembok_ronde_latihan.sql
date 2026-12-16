@@ -1,0 +1,1 @@
+ALTER TABLE `tembok_rounds` ADD `counted` boolean DEFAULT true NOT NULL;

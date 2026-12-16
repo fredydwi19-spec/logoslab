@@ -49,9 +49,17 @@ export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 export const PENYALIN = { x: -46, z: -66, r: 22 };
 export const SCRIBE_HOUSE = { x: -66, z: -66, faceX: -40, faceZ: -66 };
 export const LETTER_FLOOR = { x: -37, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m
-// Tembok Nehemia: bagian tembok barat yang runtuh (celah selebar 2 x half meter di garis WALL, antara sudut (-104, 40)
-// dan (-110, -20)) dan halaman kerja datar di dalam kota tempat pemain membangunnya kembali (permainan Fill the Blank)
-export const BREACH = { x: -107.2, z: 8, half: 8 };
+// Tembok Nehemia (permainan Fill the Blank): 10 bagian tembok kota yang runtuh, dibangun kembali bersama bagian demi
+// bagian (Nehemia 3). Setiap bagian = celah selebar 2 x BREACH_HALF meter di garis WALL: [nomor sisi WALL, posisi 0-1
+// di sisi itu], urut searah jarum jam mulai dari tembok barat dekat Kota Atas. Tempat dipilih yang jauh dari gerbang,
+// menara sudut, dan pelataran Bait Allah, dengan tanah yang landai.
+export const BREACH_HALF = 8;
+const BREACH_SPOTS = [[12, 0.5333], [13, 0.5], [0, 0.28], [0, 0.72], [1, 0.27], [1, 0.73], [7, 0.5], [9, 0.5], [11, 0.28], [11, 0.72]];
+export const BREACHES = BREACH_SPOTS.map(([i, t], n) => {
+  const p = WALL[i], q = WALL[(i + 1) % WALL.length];
+  return { n: n + 1, x: p[0] + (q[0] - p[0]) * t, z: p[1] + (q[1] - p[1]) * t, half: BREACH_HALF };
+});
+// Halaman kerja bagian pertama (diratakan, ada jalan dari Kota Atas)
 export const NEHEMIA_YARD = { x: -97, z: 8, r: 9 };
 
 // Tangga naik ke pelataran Bait Allah: dari (x1, z1) di tepi pelataran turun ke (x2, z2), selebar w
@@ -162,7 +170,8 @@ export function placeName(x, z) {
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
   }
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 13) return { name: 'Rumah Ibadat', verse: 'Yesus membuka gulungan kitab dan membacanya (Lukas 4:16-20)' };
-  if (Math.hypot(x - NEHEMIA_YARD.x, z - NEHEMIA_YARD.z) < NEHEMIA_YARD.r + 3) return { name: 'Tembok Nehemia', verse: 'Seluruh bangsa bekerja dengan segenap hati (Nehemia 4:6)' };
+  if (Math.hypot(x - NEHEMIA_YARD.x, z - NEHEMIA_YARD.z) < NEHEMIA_YARD.r + 3 || BREACHES.some((b) => Math.hypot(x - b.x, z - b.z) < 13))
+    return { name: 'Tembok Nehemia', verse: 'Seluruh bangsa bekerja dengan segenap hati (Nehemia 4:6)' };
   if (Math.hypot(x - PENYALIN.x, z - PENYALIN.z) < PENYALIN.r + 2) return { name: 'Halaman Para Penyalin', verse: 'Setiap ahli Taurat yang menerima pelajaran dari hal Kerajaan Sorga... (Matius 13:52)' };
   const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 22);
   if (reg) return { name: reg.name, verse: reg.verse };

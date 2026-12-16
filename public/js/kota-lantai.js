@@ -3,7 +3,7 @@
 // Pemain yang login menekan papan untuk mulai, berdiri di huruf pertama sebuah kata lalu menekan E (Tandai),
 // berjalan ke huruf terakhir dan menekan E lagi. Server memeriksa kata; letak kata tidak pernah dikirim sebelum selesai.
 // Semua teks dari server dimasukkan dengan textContent (bukan innerHTML).
-import { LETTER_FLOOR } from './kota-tempat.js?v=6';
+import { LETTER_FLOOR } from './kota-tempat.js?v=7';
 
 export const MAX_SIDE = 19.2;            // lebar lantai paling besar (meter); grid besar memakai kotak lebih kecil
 const LEVEL_NAME = { MUDAH: 'Mudah', SEDANG: 'Sedang', SULIT: 'Sulit' };

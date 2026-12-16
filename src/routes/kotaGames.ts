@@ -19,8 +19,8 @@ import {
 import { cleanAnswer } from "../../public/js/puzzle-grid.js";
 import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIME_LIMIT_SEC, type LantaiFloor, type LantaiTheme } from "../utils/lantaiHuruf";
 import { missionDay } from "../utils/dailyMissions";
-import { weekStart } from "../utils/timezone";
-import { pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, wallProgress, XP_ROUNDS_PER_DAY, type FtbQuestion } from "../utils/tembok";
+import { weekStart, dayStart } from "../utils/timezone";
+import { pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
 
 export const KAMUS_XP_PER_WORD = 5;   // XP untuk setiap kata baru di Kamus Kata
 export const COMPLETE_BONUS_XP = 10;  // gulungan pulih sempurna (semua soal + kata rahasia)
@@ -47,7 +47,15 @@ const LATE_GRACE_MS = 3000; // tandai yang terkirim sesaat setelah waktu habis m
 type TembokSession = {
   id: string; userId: number; createdAt: number; level: BankLevel; questions: FtbQuestion[];
   answered: Map<number, boolean>; streak: number; stones: number; finished: boolean;
+  counted: boolean; // false = ronde latihan: jawaban tetap dicek, tetapi tidak memasang batu
 };
+
+// Ronde terhitung milik pemain sejak pukul 00.00 WITA hari ini
+async function roundsToday(userId: number, tx: Pick<typeof db, "select"> = db) {
+  const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(tembokRounds)
+    .where(and(eq(tembokRounds.userId, userId), eq(tembokRounds.counted, true), gte(tembokRounds.createdAt, dayStart())));
+  return Number(row?.n ?? 0);
+}
 const tembokSessions = new Map<string, TembokSession>();
 
 // Keadaan tembok bersama + tukang terbaik minggu ini (nama tampilan, bukan username); disimpan sebentar
@@ -338,9 +346,16 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (questions.length < 3) { set.status = 503; return { error: "Bank Soal FTB belum cukup untuk tingkat ini." }; }
     sweepSessions();
     for (const [id, s] of tembokSessions) if (s.userId === user!.id) tembokSessions.delete(id);
-    const session: TembokSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), level, questions, answered: new Map(), streak: 0, stones: 0, finished: false };
+    const left = roundsLeft(await roundsToday(user!.id));
+    const session: TembokSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), level, questions, answered: new Map(), streak: 0, stones: 0, finished: false, counted: left > 0 };
     tembokSessions.set(session.id, session);
-    return { success: true, sessionId: session.id, level, questions: questions.map(publicQuestion) };
+    return { success: true, sessionId: session.id, level, counted: session.counted, roundsLeft: left, questions: questions.map(publicQuestion) };
+  })
+
+  // Jatah ronde hari ini (untuk layar papan)
+  .get("/tembok/saya", async ({ user }) => {
+    const done = await roundsToday(user!.id);
+    return { success: true, roundsToday: done, roundsLeft: roundsLeft(done), dailyRounds: DAILY_ROUNDS };
   })
 
   // Satu kali jawab per soal; jawaban benar memasang batu (bonus setiap 3 benar berturut-turut)
@@ -354,7 +369,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const { correct, details } = checkBlanks(q, (body as any).answers);
     s.answered.set(index, correct);
     s.streak = correct ? s.streak + 1 : 0;
-    const stones = correct ? stonesFor(s.level, s.streak) : 0;
+    const stones = correct && s.counted ? stonesFor(s.level, s.streak) : 0;
     s.stones += stones;
     const right = [...s.answered.values()].filter(Boolean).length;
     return { success: true, correct, details, stones, streak: s.streak, state: { answered: s.answered.size, total: s.questions.length, correct: right, stones: s.stones } };
@@ -367,20 +382,22 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     tembokSessions.delete(s.id);
     const correct = [...s.answered.values()].filter(Boolean).length;
     const before = (await tembokState(true)).totalStones;
-    const xp = await db.transaction(async (tx) => {
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(tembokRounds)
-        .where(and(eq(tembokRounds.userId, user!.id), gte(tembokRounds.createdAt, since), gt(tembokRounds.xp, 0)));
-      const roundsToday = Number(row?.n ?? 0);
-      const xp = roundXp(correct, s.questions.length, roundsToday);
-      await tx.insert(tembokRounds).values({ userId: user!.id, level: s.level, correct, total: s.questions.length, stones: s.stones, xp });
+    const saved = await db.transaction(async (tx) => {
+      // Dicek lagi saat selesai: jatah bisa habis oleh ronde lain yang selesai lebih dulu
+      const done = await roundsToday(user!.id, tx);
+      const counted = s.counted && done < DAILY_ROUNDS;
+      const stones = counted ? s.stones : 0;
+      const xp = roundXp(correct, s.questions.length, counted);
+      await tx.insert(tembokRounds).values({ userId: user!.id, level: s.level, correct, total: s.questions.length, stones, xp, counted });
       if (xp > 0) await addXp(tx, user!.id, xp, "GAME", `Tembok Nehemia · ${LEVEL_NAME[s.level]}`);
-      return { xp, limited: roundsToday >= XP_ROUNDS_PER_DAY };
+      return { counted, stones, xp, roundsLeft: roundsLeft(done + (counted ? 1 : 0)) };
     });
     await recordActivity(user!.id);
     const wall = await tembokState(true);
+    const sectionOf = (n: number) => Math.floor(n / wall.perSection);
     return {
-      success: true, correct, total: s.questions.length, stones: s.stones, xp: xp.xp, xpLimited: xp.limited,
+      success: true, correct, total: s.questions.length, stones: saved.stones, xp: saved.xp, counted: saved.counted, roundsLeft: saved.roundsLeft,
+      sectionFinishedNow: wall.totalStones > before && sectionOf(wall.totalStones) > sectionOf(before) ? sectionOf(wall.totalStones) : 0,
       wallFinishedNow: before < wall.target && wall.totalStones >= wall.target, wall,
     };
   })

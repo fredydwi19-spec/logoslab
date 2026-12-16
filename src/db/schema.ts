@@ -308,8 +308,9 @@ export const tembokRounds = mysqlTable("tembok_rounds", {
   level: mysqlEnum("level", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
   correct: int("correct").notNull(),
   total: int("total").notNull(),
-  stones: int("stones").notNull(),   // batu yang dipasang ronde ini (termasuk bonus beruntun)
+  stones: int("stones").notNull(),   // batu yang dipasang ronde ini (termasuk bonus beruntun); 0 untuk ronde latihan
   xp: int("xp").default(0).notNull(),
+  counted: boolean("counted").default(true).notNull(), // false = ronde latihan (jatah 3 ronde hari itu sudah habis)
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   userIdx: index("tembok_rounds_user_idx").on(table.userId, table.createdAt),
