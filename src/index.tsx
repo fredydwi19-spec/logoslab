@@ -43,6 +43,9 @@ import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { DuelArenaPage } from "./views/pages/DuelArenaPage";
 import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
+import { GulunganGame } from "./views/pages/GulunganPage";
+import { KamusKataView } from "./views/pages/KamusKataPage";
+import { kotaGameRoutes } from "./routes/kotaGames";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
@@ -70,6 +73,27 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 // Batas WebSocket (Kota Logos bersama, Menara Pantau bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
+// Kerangka halaman permainan Kota Logos yang berdiri sendiri (latar navy, Tailwind + Alpine)
+function kotaGamePage(title: string, body: string) {
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
+  <title>${escapeHtml(title)} - Kota Logos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/public/js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
+  <style>.font-poppins{font-family:Poppins,sans-serif}body{font-family:Inter,system-ui,sans-serif}</style>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
+  <main class="flex-1 min-h-0">${body}</main>
+</body>
+</html>`;
+}
+
 const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
   .onRequest(({ set }) => {
     Object.assign(set.headers, SECURITY_HEADERS);
@@ -203,6 +227,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(quizDuelsRoutes)
   .use(journalsRoutes)
   .use(levelRoutes)
+  .use(kotaGameRoutes)
   .use(kotaLiveRoutes)
   .use(tanggaLiveRoutes)
   .use(seoRoutes)
@@ -922,6 +947,26 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       return { id: p.id, title: p.title, kind, progress: { done: passed, total: levels.length, percent }, levels: levels.length };
     }));
     return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  // Gedung permainan Halaman Para Penyalin (soal dari Bank Soal): Gulungan Rusak (TTS) dan Kamus Kata. Wajib login.
+  .get("/kota/gulungan", async ({ jwt, cookie, set }) => {
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    if (!payload) {
+      set.status = 302;
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent("/kota/gulungan");
+      return "";
+    }
+    const [me] = await db.select({ name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
+    return new Response(kotaGamePage("Gulungan Rusak", GulunganGame({ playerName: me?.name || "Penyalin" })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  .get("/kota/kamus", async ({ jwt, cookie, set }) => {
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    if (!payload) {
+      set.status = 302;
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent("/kota/kamus");
+      return "";
+    }
+    return new Response(kotaGamePage("Kamus Kata", KamusKataView()), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Menara Pantau: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
   .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {

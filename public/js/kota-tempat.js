@@ -44,6 +44,11 @@ export const GETHSEMANE = { x: 135, z: -28 }; // Taman Getsemani di kaki Bukit Z
 export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
 // Rumah Ibadat (sinagoge) di selatan pasar, di tepi jalan ke Kota Daud: tempat gulungan kitab (materi) dibaca (Lukas 4:16-20)
 export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
+// Halaman Para Penyalin: lapangan datar antara Pasar Kota dan Pasar Domba. Rumah Penyalin Gulungan (permainan TTS
+// "Gulungan Rusak") di sisi barat menghadap ke timur, dan Lantai Huruf (Word Search berjalan kaki) di tengah halaman.
+export const PENYALIN = { x: -46, z: -66, r: 22 };
+export const SCRIBE_HOUSE = { x: -66, z: -66, faceX: -40, faceZ: -66 };
+export const LETTER_FLOOR = { x: -37, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m
 
 // Tangga naik ke pelataran Bait Allah: dari (x1, z1) di tepi pelataran turun ke (x2, z2), selebar w
 export const STAIRS = [
@@ -96,6 +101,7 @@ const FLATS = [
   { x: SILOAM.x, z: SILOAM.z, r: 7 },
   { x: PASTURE.x, z: PASTURE.z, r: 10 },
   { x: IBADAT.x, z: IBADAT.z, r: 10 },
+  { x: PENYALIN.x, z: PENYALIN.z, r: PENYALIN.r },
   { x: GETHSEMANE.x, z: GETHSEMANE.z, r: 11, blend: 20, h: 3.5, g: 0.12 } // Taman Getsemani: teras landai (miring ±7° ke timur) di kaki Bukit Zaitun
 ].map((f) => ({ blend: 10, h: naturalHeight(f.x, f.z), ...f }));
 export function groundHeight(x, z) {
@@ -151,6 +157,7 @@ export function placeName(x, z) {
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
   }
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 13) return { name: 'Rumah Ibadat', verse: 'Yesus membuka gulungan kitab dan membacanya (Lukas 4:16-20)' };
+  if (Math.hypot(x - PENYALIN.x, z - PENYALIN.z) < PENYALIN.r + 2) return { name: 'Halaman Para Penyalin', verse: 'Setiap ahli Taurat yang menerima pelajaran dari hal Kerajaan Sorga... (Matius 13:52)' };
   const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 22);
   if (reg) return { name: reg.name, verse: reg.verse };
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 12) return { name: 'Kota Daud', verse: 'Kolam Siloam: "Pergilah, basuhlah dirimu" (Yohanes 9:7)' };

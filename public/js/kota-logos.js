@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=4';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=5';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -37,6 +37,7 @@ const KIND = {
   RAK: { color: C.white, label: 'Lemari Gulungan', icon: '¶', verb: 'Buka', bi: 'bi-book-half' },
   MEJA: { color: C.white, label: 'Pejabat Rumah Ibadat', icon: '?', verb: 'Bicara', bi: 'bi-chat-quote-fill' },
   BATU: { color: C.success, label: 'Taman Getsemani', icon: '·', verb: 'Baca', bi: 'bi-book-half' },
+  GULUNGAN: { color: C.highlight, label: 'Rumah Penyalin', icon: '#', verb: 'Masuk', bi: 'bi-puzzle-fill' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -331,7 +332,8 @@ const PATHS = {
   timur: [[38, -30], [80, -30], [ST_E.x1, ST_E.z1], [ST_E.x2, ST_E.z2], [GETHSEMANE.x, GETHSEMANE.z], [150, -36], [176, -36]],
   air: [[50, 62], [70, 62], [79, 65], [96, 68], [108, 40], [114, -26], [ST_E.x2, ST_E.z2]],
   lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]],
-  ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR]
+  ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR],
+  penyalin: [[-11.3, -66], [PENYALIN.x + PENYALIN.r - 4, -66]]
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
@@ -766,6 +768,55 @@ REGIONS.forEach((r, ri) => {
 });
 tower();
 ibadat();
+scribeYard();
+
+// ---------- Halaman Para Penyalin ----------
+// Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di sisi barat berdiri Rumah Penyalin Gulungan:
+// pintunya membuka permainan "Gulungan Rusak" (TTS dari Bank Soal, halaman /kota/gulungan).
+function scribeYard() {
+  const y = groundHeight(PENYALIN.x, PENYALIN.z);
+  const pave = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(PENYALIN.r - 3, PENYALIN.r - 3, 1, 56), 3), surf('jalan', 0xEFE3C8));
+  pave.position.set(PENYALIN.x, y - 0.45, PENYALIN.z); pave.receiveShadow = true; scene.add(pave);
+
+  const { x, z } = SCRIBE_HOUSE, w = 9, d = 7, h = 5.2;
+  const g = new THREE.Group();
+  houseShell(g, w, h, d, surf('plester', LIME), { windows: [-3, 3] });
+  // Pintu lebar berambang batu, dua tiang, dan kain peneduh emas
+  g.add(solid(boxGeo(1.8, 2.5, 0.14, 1.2), surf('kayu'), 0, 1.25, d / 2 + 0.04));
+  g.add(solid(boxGeo(2.6, 0.4, 0.3, 1.2), surf('tembok'), 0, 2.7, d / 2 + 0.1));
+  const cloth = solid(new THREE.BoxGeometry(4.2, 0.06, 2), mat(C.highlight), 0, 3.15, d / 2 + 1.0);
+  cloth.rotation.x = 0.22; g.add(cloth);
+  [-2, 2].forEach((px) => g.add(solid(boxGeo(0.14, 3, 0.14, 1), surf('kayu'), px, 1.5, d / 2 + 1.9)));
+  // Lambang gulungan besar di atas pintu
+  const parchment = mat(0xEBDDBA), rod = mat(0x5A3E26);
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.05), parchment); sheet.position.set(0, h - 0.9, d / 2 + 0.16); g.add(sheet);
+  [-1.25, 1.25].forEach((ox) => {
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.2, 12), parchment); roll.position.set(ox, h - 0.9, d / 2 + 0.2); g.add(roll);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), rod); knob.position.set(ox, h - 0.9, d / 2 + 0.2); g.add(knob);
+  });
+  [-0.6, -0.2, 0.2, 0.6].forEach((ly) => g.add(mesh(new THREE.BoxGeometry(1.8, 0.05, 0.01), 0x6B4E2E, 0, h - 0.9 + ly * 0.8, d / 2 + 0.19)));
+  // Meja penyalin di serambi dengan gulungan terbuka dan tempat tinta
+  g.add(solid(boxGeo(1.6, 0.8, 0.8, 1), surf('kayu'), -3.2, 0.4, d / 2 + 1.3));
+  const open = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.02, 0.5), parchment); open.position.set(-3.2, 0.82, d / 2 + 1.3); g.add(open);
+  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 10), 0x2B2118, -2.6, 0.88, d / 2 + 1.1));
+  const lamp = solid(new THREE.SphereGeometry(0.16, 10, 8), mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.9 }), 1.3, 2.3, d / 2 + 0.2); g.add(lamp);
+  g.add(solid(boxGeo(w, 4, d, 2.5), surf('plester', LIME), 0, -2, 0)); // fondasi
+  const gy = groundHeight(x, z);
+  g.position.set(x, gy, z);
+  g.rotation.y = Math.atan2(SCRIBE_HOUSE.faceX - x, SCRIBE_HOUSE.faceZ - z);
+  scene.add(g); solids.push(g);
+  addBox(x, z, w / 2 + 0.3, d / 2, g.rotation.y);
+  const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+  // meja serambi dan tiang kain juga menghalangi
+  const side = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+  colliders.push({ x: x + side.x * -3.2 + dir.x * (d / 2 + 1.3), z: z + side.z * -3.2 + dir.z * (d / 2 + 1.3), r: 0.9 });
+  [-2, 2].forEach((px) => colliders.push({ x: x + side.x * px + dir.x * (d / 2 + 1.9), z: z + side.z * px + dir.z * (d / 2 + 1.9), r: 0.25 }));
+  const place = { kind: 'GULUNGAN', title: 'Gulungan Rusak', region: 'Halaman Para Penyalin' };
+  const sign = label(['RUMAH PENYALIN · TTS', 'Gulungan Rusak'], { width: 600 });
+  sign.position.set(x, gy + h + 2.6, z);
+  scene.add(sign);
+  doors.push({ x: x + dir.x * (d / 2 + 1.4), z: z + dir.z * (d / 2 + 1.4), yaw: Math.atan2(dir.x, dir.z), place, region: place.region });
+}
 
 // ---------- Ciri tiap kawasan ----------
 function pool(x, z, w, d, round) {
@@ -997,6 +1048,7 @@ function freeSpot(x, z, rad, inside = true) {
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
   if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 12 + rad) return false;
+  if (Math.hypot(x - PENYALIN.x, z - PENYALIN.z) < PENYALIN.r + rad) return false;
   if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 19 + rad)) return false;
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 8 + rad) return false;
   if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
@@ -1449,6 +1501,7 @@ function enterDoor() {
   if (door.place.kind === 'RAK') { openIbadat(door.place.ib); return; }
   if (door.place.kind === 'MEJA') { openAsk(); return; }
   if (door.place.kind === 'BATU') { ui.batu.classList.remove('hidden'); return; }
+  if (door.place.kind === 'GULUNGAN') { window.location.href = '/kota/gulungan'; return; }
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
@@ -2343,6 +2396,7 @@ function buildBaseMap() {
   Object.values(PATHS).forEach((pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); });
   // Pasar kota
   g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(PLAZA.x, PLAZA.z, PLAZA.r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#EFE3C8'; g.beginPath(); g.arc(PENYALIN.x, PENYALIN.z, PENYALIN.r - 3, 0, Math.PI * 2); g.fill();
   // Pelataran Bait Allah dan tangga
   g.fillStyle = '#EFE6D2'; g.strokeStyle = '#8C7B5A'; g.lineWidth = 1.6;
   g.fillRect(TEMPLE.x - TEMPLE.w / 2, TEMPLE.z - TEMPLE.d / 2, TEMPLE.w, TEMPLE.d);

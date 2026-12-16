@@ -267,6 +267,40 @@ export const bankSoalWordSearch = mysqlTable("bank_soal_word_search", {
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
 
+// Kamus Kata: kata yang sudah ditemukan/dijawab pemain di gedung permainan Kota Logos (satu kata sekali per pemain).
+export const kamusKata = mysqlTable("kamus_kata", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  word: varchar("word", { length: 40 }).notNull(),
+  explanation: text("explanation"),
+  source: mysqlEnum("source", ["TTS", "WORD_SEARCH"]).notNull(),
+  sourceTitle: varchar("source_title", { length: 255 }).notNull(), // petunjuk TTS atau judul tema Word Search
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userWord: unique("kamus_kata_user_word").on(table.userId, table.word),
+}));
+
+// Hasil permainan gedung Kota Logos yang memakai Bank Soal (Gulungan Rusak = TTS, Lantai Huruf = Word Search).
+export const kotaGameResults = mysqlTable("kota_game_results", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  game: mysqlEnum("game", ["GULUNGAN", "LANTAI"]).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  difficulty: varchar("difficulty", { length: 10 }).notNull(),
+  score: int("score").notNull(),
+  maxScore: int("max_score").notNull(),
+  stars: int("stars").notNull(),
+  wordsFound: int("words_found").notNull(),
+  wordsTotal: int("words_total").notNull(),
+  secretWord: varchar("secret_word", { length: 40 }),   // kata rahasia Gulungan Rusak
+  secretSolved: boolean("secret_solved").default(false).notNull(),
+  xp: int("xp").default(0).notNull(),
+  bonusXp: int("bonus_xp").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdx: index("kota_game_results_user_idx").on(table.userId, table.createdAt),
+}));
+
 export const gamePlayLogs = mysqlTable("game_play_logs", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }),
