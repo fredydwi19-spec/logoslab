@@ -1,3 +1,4 @@
+import { PedomanSoalPanel } from "./PedomanSoalPanel";
 // Editor Word Search Paket Soal: satu paket = satu tema (judul paket), 8-12 kata beserta penjelasannya, dan tingkat.
 // Grid disusun otomatis oleh public/js/puzzle-grid.js — pratinjau di sini sama persis dengan yang disimpan server.
 export const WordSearchEditorScript = () => `
@@ -255,10 +256,11 @@ export const WordSearchEditor = ({ projectVar = 'activeProject' }: { projectVar?
               <div class="absolute bottom-4 right-4 bg-highlight text-primary px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest" x-show="grid.length > 0" x-text="gridSize + ' x ' + gridSize"></div>
             </div>
 
+            ${PedomanSoalPanel("'WORD_SEARCH'", 'words')}
+
             <div class="bg-orange-50 p-6 rounded-2xl border-2 border-orange-100">
                <h4 class="text-[10px] font-black text-accent uppercase tracking-widest mb-2 flex items-center gap-2"><i class="bi bi-info-circle"></i> Tips</h4>
                <ul class="text-[10px] font-bold text-orange-800 space-y-1 list-disc pl-4">
-                 <li>Satu paket = satu tema (judul paket), 8-12 kata baru.</li>
                  <li>Setelah paket terbit, temanya masuk Bank Soal dan dimainkan di Gulungan Rusak.</li>
                  <li>Grid disusun ulang otomatis setiap kata atau tingkat berubah; tidak perlu diatur manual.</li>
                </ul>

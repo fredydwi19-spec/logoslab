@@ -1,3 +1,4 @@
+import { PedomanSoalPanel } from "./PedomanSoalPanel";
 // Editor Teka-Teki Silang (TTS) proyek: tim hanya menulis petunjuk, jawaban satu kata, dan penjelasan.
 // Letak kotak, arah, dan nomor disusun otomatis oleh public/js/puzzle-grid.js — pratinjau di sini sama dengan yang disimpan server.
 export const CrosswordEditorScript = () => `
@@ -248,7 +249,7 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
                   <i class="bi bi-plus-lg"></i> Tambah Soal
                 </button>
               </div>
-              <p class="text-[10px] text-slate-400 -mt-3">Jawaban: satu kata, huruf saja (2-15 huruf), otomatis kapital tanpa spasi. Setiap jawaban harus punya huruf yang sama dengan jawaban lain supaya bisa disilangkan.</p>
+              <p class="text-[10px] text-slate-400 -mt-3">Jawaban: satu kata, huruf saja (3-12 huruf), otomatis kapital tanpa spasi. Setiap jawaban harus punya huruf yang sama dengan jawaban lain supaya bisa disilangkan.</p>
 
               <div class="space-y-4 max-h-[640px] overflow-y-auto sm:pr-2 custom-scrollbar">
                 <template x-for="(item, index) in items" :key="index">
@@ -266,10 +267,10 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
                     </div>
                     <input type="text" x-model="item.clue" :disabled="isLocked()" placeholder="Petunjuk, mis. Kota kelahiran Yesus"
                            class="w-full bg-white border-2 border-slate-100 rounded-xl py-2 px-4 font-bold text-sm text-slate-700 placeholder:text-slate-300 outline-none focus:border-highlight transition-all">
-                    <input type="text" x-model="item.answer" :disabled="isLocked()" maxlength="15"
+                    <input type="text" x-model="item.answer" :disabled="isLocked()" maxlength="12"
                            @input="item.answer = $event.target.value.toUpperCase().replace(/[^A-Z]/g, '')" placeholder="JAWABAN"
                            class="w-full bg-white border-2 border-slate-100 rounded-xl py-2 px-4 font-black tracking-widest text-accent placeholder:text-slate-300 outline-none focus:border-highlight transition-all">
-                    <textarea x-model="item.explanation" :disabled="isLocked()" placeholder="Penjelasan yang tampil setelah kata terjawab (opsional)"
+                    <textarea x-model="item.explanation" :disabled="isLocked()" placeholder="Penjelasan + rujukan ayat (tampil setelah kata terjawab)"
                               class="w-full bg-white border-2 border-slate-100 rounded-xl p-3 text-xs font-medium text-slate-600 placeholder:text-slate-300 outline-none focus:border-highlight transition-all h-16 resize-none" rows="2"></textarea>
                   </div>
                 </template>
@@ -305,10 +306,12 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
                <span x-text="'Belum bisa disilangkan: ' + unplaced.join(', ') + '. Ganti jawabannya atau tambah soal yang punya huruf sama.'"></span>
              </div>
 
+             ${PedomanSoalPanel("'CROSSWORD'", 'items')}
+
              <div class="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-xl space-y-3">
                 <h4 class="text-xs font-black text-primary uppercase tracking-widest flex items-center gap-2"><i class="bi bi-info-circle text-accent"></i> Panduan</h4>
                 <ul class="text-[11px] font-bold text-slate-500 space-y-2 list-disc pl-4">
-                  <li>Satu paket berisi 3-20 soal baru. Tidak perlu mengatur baris, kolom, atau arah.</li>
+                  <li>Tidak perlu mengatur baris, kolom, atau arah.</li>
                   <li>Nomor dan arah (Mendatar/Menurun) muncul otomatis di setiap soal.</li>
                   <li>Setelah paket terbit, soalnya masuk Bank Soal dan dimainkan di Lingkaran Ahli Taurat.</li>
                 </ul>

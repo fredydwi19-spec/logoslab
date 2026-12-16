@@ -4,6 +4,7 @@ import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { CrosswordEditor, CrosswordEditorScript } from "./CrosswordEditor";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { PedomanSoalPanel, PedomanSoalScript } from "./PedomanSoalPanel";
 
 export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, analytics }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any }) => {
   const myProjectsJson = JSON.stringify(myProjects).replace(/</g, '\\u003c');
@@ -443,13 +444,25 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             },
 
             async submitForReview() {
-              if (this.activeProject.gameType === 'WORD_SEARCH') {
+              const type = this.activeProject.gameType;
+              if (type === 'WORD_SEARCH') {
                 if (!this.gameData || !this.gameData.words || this.gameData.words.length === 0) { alert("Minimal harus ada 8 kata Word Search yang tersimpan sebelum dikirim."); return; }
-              } else if (this.activeProject.gameType === 'CROSSWORD') {
+              } else if (type === 'CROSSWORD') {
                 if (!this.gameData || !this.gameData.clues || this.gameData.clues.length === 0) { alert("Minimal harus ada 3 soal TTS yang tersimpan sebelum dikirim."); return; }
               } else {
                 if (this.questions.length === 0) { alert('Paket belum berisi soal. Tulis minimal 1 soal sebelum dikirim.'); return; }
               }
+              // Pedoman Soal: yang wajib harus terpenuhi dulu (server memeriksa hal yang sama)
+              try {
+                const pedoman = await import('/public/js/pedoman-soal.js?v=2');
+                const items = type === 'WORD_SEARCH' ? this.gameData.words : type === 'CROSSWORD' ? this.gameData.clues : this.questions;
+                const { errors } = pedoman.checkPaket(type, items);
+                if (errors.length) {
+                  const list = errors.slice(0, 5).map(e => '- ' + pedoman.describeIssue(type, e)).join('\\n');
+                  alert('Paket belum sesuai Pedoman Soal:\\n' + list + (errors.length > 5 ? '\\n...dan ' + (errors.length - 5) + ' lagi.' : '') + '\\n\\nLihat kotak Pedoman Soal di editor.');
+                  return;
+                }
+              } catch (e) { /* pedoman gagal dimuat: server tetap memeriksa */ }
               const target = this.workflowStatus(this.activeProject) === 'REVISI_KETUA' ? 'Ketua Tim' : 'Pakar';
               if (!confirm('Kirim paket ke ' + target + ' untuk di-review?')) return;
               const res = await fetch('/api/projects/' + this.activeProject.id + '/review', {
@@ -891,6 +904,9 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               <span class="bg-primary text-highlight text-[10px] font-black px-2 py-0.5 rounded-full" x-text="questions.length + ' soal'"></span>
               <span class="sm:ml-auto text-[10px] text-slate-400 font-bold">Tulis soal baru. Setiap soal punya tingkat sendiri (Mudah/Sedang/Sulit<span x-show="activeProject?.gameType === 'QUIZ'">/Bonus</span>).</span>
             </div>
+            <template x-if="activeProject?.gameType === 'QUIZ' || activeProject?.gameType === 'FILL_THE_BLANK'">
+              <div>${PedomanSoalPanel('activeProject.gameType', 'questions')}</div>
+            </template>
             <div x-show="questions.length === 0" class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold uppercase">
               Paket belum berisi soal.
             </div>
@@ -1118,5 +1134,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
     ${WordSearchGameScript()}
     ${CrosswordEditorScript()}
     ${CrosswordGameScript()}
+    ${PedomanSoalScript()}
   `;
 };

@@ -4,6 +4,7 @@ import { projects, questionBank, reviewsHistory, notifications, users, userScore
 import { eq, and, desc, inArray, gte } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
+import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
@@ -72,6 +73,25 @@ function parsePassPercentage(value: unknown, fallback: number): number | null {
   if (value === undefined || value === null || value === "") return fallback;
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 && n <= 100 ? n : null;
+}
+
+// Masalah wajib (galat) Pedoman Soal pada isi paket. Paket lama yang sudah terbit hanya diperiksa pada level barunya.
+async function getPedomanErrors(projectId: number, gameType: string, afterLevel = 0) {
+  const parse = (raw: string) => { try { return JSON.parse(raw); } catch { return []; } };
+  if (gameType === "QUIZ" || gameType === "FILL_THE_BLANK") {
+    const rows = gameType === "QUIZ"
+      ? await db.select().from(questionBank).where(eq(questionBank.projectId, projectId)).orderBy(questionBank.level, questionBank.id)
+      : (await db.select().from(gameFillTheBlank).where(eq(gameFillTheBlank.projectId, projectId)).orderBy(gameFillTheBlank.level, gameFillTheBlank.id))
+          .map(r => ({ ...r, answers: parse(r.answers) }));
+    return checkPaket(gameType, rows.filter(r => r.level > afterLevel)).errors;
+  }
+  if (gameType === "WORD_SEARCH" || gameType === "CROSSWORD") {
+    const rows = gameType === "WORD_SEARCH"
+      ? await db.select({ level: gameWordSearch.level, items: gameWordSearch.words }).from(gameWordSearch).where(eq(gameWordSearch.projectId, projectId))
+      : await db.select({ level: gameCrossword.level, items: gameCrossword.clues }).from(gameCrossword).where(eq(gameCrossword.projectId, projectId));
+    return rows.filter(r => r.level > afterLevel).flatMap(r => checkPaket(gameType, parse(r.items)).errors);
+  }
+  return [];
 }
 
 // Level tertinggi yang berisi konten game (minimal 1)
@@ -414,6 +434,15 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
           if (!filledLevels.includes(level)) {
             return new Response(JSON.stringify({ error: `Level ${level} belum berisi ${itemName}.` }), { status: 400 });
           }
+        }
+      }
+
+      // Pedoman Soal: isi paket wajib memenuhi pedoman bentuk soalnya (aturan yang sama dengan editor)
+      if (project.gameType) {
+        const issues = await getPedomanErrors(projectId, project.gameType, isNewLevelReview ? project.publishedLevelCount : 0);
+        if (issues.length) {
+          const list = issues.slice(0, 5).map(e => describeIssue(project.gameType!, e)).join(" ");
+          return new Response(JSON.stringify({ error: `Paket belum sesuai Pedoman Soal. ${list}${issues.length > 5 ? ` Dan ${issues.length - 5} masalah lain.` : ""}` }), { status: 400 });
         }
       }
 
