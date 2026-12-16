@@ -127,6 +127,13 @@
       "when": 1797406466396,
       "tag": "0017_tembok_ronde_latihan",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1797407196831,
+      "tag": "0018_penjaga_gerbang",
+      "breakpoints": true
     }
   ]
 }

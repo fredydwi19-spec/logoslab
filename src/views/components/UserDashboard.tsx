@@ -97,6 +97,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
               return new Date(dateStr).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             },
 
+            kotaBadgeInfo: function(badge) {
+              var info = {
+                SAHABAT_WARGA: { title: 'Sahabat Warga', icon: 'bi-people-fill', detail: 'Bicara dengan semua warga Kota Logos' },
+                PEZIARAH: { title: 'Peziarah', icon: 'bi-geo-alt-fill', detail: 'Mengunjungi semua tempat di Kota Logos' },
+                PEZIARAH_GERBANG: { title: 'Peziarah Gerbang', icon: 'bi-shield-check', detail: 'Mendapat cap di keempat gerbang Kota Logos' }
+              };
+              return info[badge] || { title: badge, icon: 'bi-award-fill', detail: 'Lencana Kota Logos' };
+            },
             formatShortDate: function(dateStr) {
               if (!dateStr) return '';
               return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -455,13 +463,13 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="champ.weekLabel"></p>
                   </div>
                 </template>
-                <!-- Lencana Kota Logos: Sahabat Warga (semua warga) dan Peziarah (semua tempat) -->
+                <!-- Lencana Kota Logos: Sahabat Warga (semua warga), Peziarah (semua tempat), Peziarah Gerbang (cap keempat gerbang) -->
                 <template x-for="kb in kotaBadges" :key="kb.badge">
-                  <div class="flex flex-col items-center group cursor-help" :title="(kb.badge === 'SAHABAT_WARGA' ? 'Bicara dengan semua warga Kota Logos' : 'Mengunjungi semua tempat di Kota Logos') + ' · ' + formatDate(kb.createdAt)">
+                  <div class="flex flex-col items-center group cursor-help" :title="kotaBadgeInfo(kb.badge).detail + ' · ' + formatDate(kb.createdAt)">
                     <div class="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2 border-2 bg-primary/10 border-primary/30 text-primary">
-                      <i class="bi" :class="kb.badge === 'SAHABAT_WARGA' ? 'bi-people-fill' : 'bi-geo-alt-fill'"></i>
+                      <i class="bi" :class="kotaBadgeInfo(kb.badge).icon"></i>
                     </div>
-                    <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="kb.badge === 'SAHABAT_WARGA' ? 'Sahabat Warga' : 'Peziarah'"></p>
+                    <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="kotaBadgeInfo(kb.badge).title"></p>
                     <p class="text-[9px] font-bold text-slate-500 text-center leading-tight">Kota Logos</p>
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(kb.createdAt)"></p>
                   </div>

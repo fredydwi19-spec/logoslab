@@ -317,6 +317,21 @@ export const tembokRounds = mysqlTable("tembok_rounds", {
   timeIdx: index("tembok_rounds_time_idx").on(table.createdAt),
 }));
 
+// Penjaga Gerbang (Quiz di keempat gerbang Kota Logos). Satu baris = satu percobaan; dicatat saat dimulai supaya
+// percobaan yang ditinggalkan tetap terhitung. Cap gerbang = percobaan lulus pertama di gerbang itu.
+export const gerbangAttempts = mysqlTable("gerbang_attempts", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  gate: mysqlEnum("gate", ["DOMBA", "LEMBAH", "AIR", "TIMUR"]).notNull(),
+  correct: int("correct").default(0).notNull(),
+  total: int("total").notNull(),
+  passed: boolean("passed").default(false).notNull(),
+  xp: int("xp").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdx: index("gerbang_attempts_user_idx").on(table.userId, table.gate, table.createdAt),
+}));
+
 export const gamePlayLogs = mysqlTable("game_play_logs", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }),

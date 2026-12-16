@@ -1,8 +1,9 @@
 // Penjelajahan dan lencana Kota Logos. Nama warga/tempat dicek dengan daftar sah di src/utils/kotaBadges.ts;
 // kunci unik di tabel menjamin setiap nama dan setiap lencana hanya tercatat sekali.
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { kotaBadges, kotaDiscoveries, notifications } from "../db/schema";
+import { gerbangAttempts, kotaBadges, kotaDiscoveries, notifications } from "../db/schema";
+import { GATE_KEYS } from "../utils/gerbang";
 import { DISCOVERY_NAMES, badgeEarned, badgeForKind, kotaBadgeText, type DiscoveryKind, type KotaBadge } from "../utils/kotaBadges";
 
 export type KotaProgress = { warga: Set<string>; tempat: Set<string>; badges: Set<KotaBadge> };
@@ -50,7 +51,13 @@ export async function recordDiscovery(userId: number, kind: DiscoveryKind, name:
   }).catch((err) => { seen.delete(name); throw err; });
 }
 
-// Lencana Kota milik seorang pemain (untuk Koleksi Lencana di dashboard)
+// Lencana Kota milik seorang pemain (untuk Koleksi Lencana di dashboard).
+// "Peziarah Gerbang" tidak disimpan sendiri: didapat bila keempat gerbang sudah memberi cap (tanggal = cap terakhir).
 export async function kotaBadgeList(userId: number) {
-  return db.select({ badge: kotaBadges.badge, createdAt: kotaBadges.createdAt }).from(kotaBadges).where(eq(kotaBadges.userId, userId));
+  const list: { badge: KotaBadge | "PEZIARAH_GERBANG"; createdAt: Date | null }[] =
+    await db.select({ badge: kotaBadges.badge, createdAt: kotaBadges.createdAt }).from(kotaBadges).where(eq(kotaBadges.userId, userId));
+  const stamps = await db.select({ gate: gerbangAttempts.gate, at: sql<string>`MIN(${gerbangAttempts.createdAt})` }).from(gerbangAttempts)
+    .where(and(eq(gerbangAttempts.userId, userId), eq(gerbangAttempts.passed, true))).groupBy(gerbangAttempts.gate);
+  if (stamps.length >= GATE_KEYS.length) list.push({ badge: "PEZIARAH_GERBANG", createdAt: new Date(Math.max(...stamps.map((s) => new Date(s.at).getTime()))) });
+  return list;
 }

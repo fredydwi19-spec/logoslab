@@ -2,6 +2,7 @@
 // - Gulungan Rusak (TTS) di Rumah Penyalin Gulungan: /api/kota/gulungan/*
 // - Lantai Huruf (Word Search sambil berjalan) di Halaman Para Penyalin: /api/kota/lantai/*
 // - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*
+// - Penjaga Gerbang (Quiz, cap di surat jalan) di keempat gerbang kota: /api/kota/gerbang/*
 // - Kamus Kata: kata yang sudah dikumpulkan pemain: /api/kota/kamus
 // Sesi permainan disimpan di memori server (hilang jika server dimulai ulang; permainan cukup dimulai lagi).
 // Kunci jawaban dan kata rahasia tidak pernah dikirim ke browser sebelum terjawab atau permainan selesai.
@@ -9,7 +10,7 @@ import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { and, desc, eq, gte, gt, inArray, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { bankSoalFtb, bankSoalTts, bankSoalWordSearch, kamusKata, kotaGameResults, tembokRounds, users } from "../db/schema";
+import { bankSoalFtb, bankSoalQuiz, bankSoalTts, bankSoalWordSearch, gerbangAttempts, kamusKata, kotaGameResults, notifications, tembokRounds, users } from "../db/schema";
 import { addXp } from "../services/xpService";
 import { recordActivity } from "../services/streakService";
 import {
@@ -21,6 +22,11 @@ import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIM
 import { missionDay } from "../utils/dailyMissions";
 import { weekStart, dayStart } from "../utils/timezone";
 import { pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
+import {
+  GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, attemptsLeft, hasPassed, isLate, attemptXp, GERBANG_BADGE_TEXT,
+  QUIZ_SIZE, PASS_MIN, ANSWER_SEC, DAILY_ATTEMPTS, type GateKey, type BankQuiz,
+} from "../utils/gerbang";
+import { arrangeOptions, randomOptionOrder, toShownLetter, toOriginalLetter } from "../utils/level";
 
 export const KAMUS_XP_PER_WORD = 5;   // XP untuk setiap kata baru di Kamus Kata
 export const COMPLETE_BONUS_XP = 10;  // gulungan pulih sempurna (semua soal + kata rahasia)
@@ -58,6 +64,36 @@ async function roundsToday(userId: number, tx: Pick<typeof db, "select"> = db) {
 }
 const tembokSessions = new Map<string, TembokSession>();
 
+// Penjaga Gerbang: soal dikirim satu per satu. askedAt = waktu soal yang sedang berjalan pertama kali dikirim
+// (batas 20 detik dicek di server; meminta soal yang sama lagi tidak memulai ulang waktunya).
+type GerbangSession = {
+  id: string; userId: number; createdAt: number; gate: GateKey; attemptId: number;
+  questions: { q: BankQuiz; order: string }[]; index: number; shown: boolean; askedAt: number; correct: number; finished: boolean;
+};
+const gerbangSessions = new Map<string, GerbangSession>();
+
+function gerbangQuestion(s: GerbangSession) {
+  const { q, order } = s.questions[s.index]!;
+  const shown = arrangeOptions(q, order);
+  if (!s.shown) { s.shown = true; s.askedAt = Date.now(); }
+  const timeLeft = Math.max(0, Math.ceil(ANSWER_SEC - (Date.now() - s.askedAt) / 1000));
+  return { number: s.index + 1, total: s.questions.length, timeLimit: ANSWER_SEC, timeLeft, question: q.question,
+    options: { A: shown.optionA, B: shown.optionB, C: shown.optionC, D: shown.optionD } };
+}
+
+// Surat jalan seorang pemain: cap tiap gerbang (waktu lulus pertama) dan sisa percobaan hari ini
+async function suratJalan(userId: number, tx: Pick<typeof db, "select"> = db) {
+  const stamps = await tx.select({ gate: gerbangAttempts.gate, at: sql<Date>`MIN(${gerbangAttempts.createdAt})` }).from(gerbangAttempts)
+    .where(and(eq(gerbangAttempts.userId, userId), eq(gerbangAttempts.passed, true))).groupBy(gerbangAttempts.gate);
+  const today = await tx.select({ gate: gerbangAttempts.gate, n: sql<number>`COUNT(*)` }).from(gerbangAttempts)
+    .where(and(eq(gerbangAttempts.userId, userId), gte(gerbangAttempts.createdAt, dayStart()))).groupBy(gerbangAttempts.gate);
+  return GATE_KEYS.map((key) => {
+    const st = stamps.find((r) => r.gate === key);
+    const used = Number(today.find((r) => r.gate === key)?.n ?? 0);
+    return { key, ...GATE_INFO[key], stamped: !!st, stampedAt: st ? new Date(st.at) : null, attemptsLeft: attemptsLeft(used) };
+  });
+}
+
 // Keadaan tembok bersama + tukang terbaik minggu ini (nama tampilan, bukan username); disimpan sebentar
 let tembokCache: { at: number; value: Awaited<ReturnType<typeof loadTembok>> } | null = null;
 async function loadTembok() {
@@ -75,7 +111,7 @@ async function tembokState(fresh = false) {
 
 function sweepSessions() {
   const now = Date.now();
-  for (const map of [gulunganSessions, lantaiSessions, tembokSessions] as Map<string, { createdAt: number }>[])
+  for (const map of [gulunganSessions, lantaiSessions, tembokSessions, gerbangSessions] as Map<string, { createdAt: number }>[])
     for (const [id, s] of map) if (now - s.createdAt > SESSION_TTL_MS) map.delete(id);
 }
 
@@ -402,6 +438,81 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     };
   })
 
+  // ---------- Penjaga Gerbang ----------
+  .get("/gerbang/saya", async ({ user }) => {
+    const gates = await suratJalan(user!.id);
+    return { success: true, gates, dailyAttempts: DAILY_ATTEMPTS, quizSize: QUIZ_SIZE, passMin: PASS_MIN, badge: gates.every((g) => g.stamped) };
+  })
+
+  // Percobaan dicatat saat dimulai, jadi percobaan yang ditinggalkan di tengah jalan tetap terhitung
+  .post("/gerbang/mulai", async ({ body, user, set }) => {
+    const gate = String((body as any)?.gerbang ?? "").toUpperCase();
+    if (!isGateKey(gate)) { set.status = 400; return { error: "Gerbang tidak dikenal" }; }
+    const info = GATE_INFO[gate];
+    const bank = await db.select().from(bankSoalQuiz).where(eq(bankSoalQuiz.difficulty, info.level));
+    const picked = pickQuiz(bank as BankQuiz[], info.level);
+    if (picked.length < QUIZ_SIZE) { set.status = 503; return { error: "Bank Soal Quiz belum cukup untuk gerbang ini." }; }
+    sweepSessions();
+    for (const [id, s] of gerbangSessions) if (s.userId === user!.id) gerbangSessions.delete(id);
+    const attemptId = await db.transaction(async (tx) => {
+      const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(gerbangAttempts)
+        .where(and(eq(gerbangAttempts.userId, user!.id), eq(gerbangAttempts.gate, gate), gte(gerbangAttempts.createdAt, dayStart())));
+      if (attemptsLeft(Number(row?.n ?? 0)) <= 0) return 0;
+      const [res] = await tx.insert(gerbangAttempts).values({ userId: user!.id, gate, total: QUIZ_SIZE });
+      return Number(res.insertId);
+    });
+    if (!attemptId) { set.status = 429; return { error: `Kesempatanmu di ${info.name} hari ini sudah habis (${DAILY_ATTEMPTS} kali). Datang lagi besok.` }; }
+    const s: GerbangSession = {
+      id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), gate, attemptId,
+      questions: picked.map((q) => ({ q, order: randomOptionOrder() })), index: 0, shown: false, askedAt: 0, correct: 0, finished: false,
+    };
+    gerbangSessions.set(s.id, s);
+    return { success: true, sessionId: s.id, gate, passMin: PASS_MIN, question: gerbangQuestion(s) };
+  })
+
+  // Soal yang sedang berjalan (dipanggil setelah pemain selesai membaca penjelasan soal sebelumnya)
+  .post("/gerbang/soal", ({ body, user, set }) => {
+    const s = openSession(gerbangSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    return { success: true, question: gerbangQuestion(s) };
+  })
+
+  // Menjawab soal yang sedang berjalan (sekali saja). Jawaban setelah 20 detik dihitung salah.
+  // Soal terakhir langsung menutup percobaan: nilai disimpan, cap dan XP diberikan.
+  .post("/gerbang/jawab", async ({ body, user, set }) => {
+    const s = openSession(gerbangSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    if (!s.shown || Number((body as any).nomor) !== s.index + 1) { set.status = 400; return { error: "Soal ini sudah dijawab." }; }
+    const { q, order } = s.questions[s.index]!;
+    const timeUp = isLate(s.askedAt, Date.now());
+    const picked = String((body as any).jawaban ?? "").toUpperCase();
+    const correct = !timeUp && ["A", "B", "C", "D"].includes(picked) && toOriginalLetter(picked, order) === q.correctAnswer;
+    if (correct) s.correct++;
+    const feedback = { correct, timeUp, answer: toShownLetter(q.correctAnswer, order), explanation: q.explanation ?? "" };
+    s.index++;
+    s.shown = false;
+    if (s.index < s.questions.length) return { success: true, ...feedback, score: s.correct, done: false };
+    s.finished = true;
+    gerbangSessions.delete(s.id);
+    const passed = hasPassed(s.correct);
+    const result = await db.transaction(async (tx) => {
+      const before = await suratJalan(user!.id, tx);
+      const firstStamp = passed && !before.find((g) => g.key === s.gate)!.stamped;
+      const completesAll = firstStamp && before.filter((g) => g.stamped).length === GATE_KEYS.length - 1;
+      const xp = attemptXp(s.correct, firstStamp, completesAll);
+      await tx.update(gerbangAttempts).set({ correct: s.correct, passed, xp }).where(eq(gerbangAttempts.id, s.attemptId));
+      if (xp > 0) await addXp(tx, user!.id, xp, "GAME", `Penjaga Gerbang · ${GATE_INFO[s.gate].name}`);
+      if (completesAll) await tx.insert(notifications).values({ userId: user!.id, message: GERBANG_BADGE_TEXT });
+      return { firstStamp, completesAll, xp };
+    });
+    await recordActivity(user!.id);
+    const gates = await suratJalan(user!.id);
+    return {
+      success: true, ...feedback, score: s.correct, done: true,
+      result: { correct: s.correct, total: s.questions.length, passed, passMin: PASS_MIN, xp: result.xp, firstStamp: result.firstStamp, badgeNow: result.completesAll, gates },
+    };
+  })
+
   // ---------- Kamus Kata ----------
   .get("/kamus", async ({ user }) => {
     const words = await db.select({ word: kamusKata.word, explanation: kamusKata.explanation, source: kamusKata.source, sourceTitle: kamusKata.sourceTitle, createdAt: kamusKata.createdAt })
@@ -434,7 +545,11 @@ function openSession<T extends { userId: number; finished: boolean; createdAt: n
   const s = map.get(String((body as any)?.sessionId ?? ""));
   if (!s || s.userId !== userId || s.finished || Date.now() - s.createdAt > SESSION_TTL_MS) {
     set.status = 404;
-    return { error: map === (gulunganSessions as Map<string, unknown>) ? "Gulungan tidak ditemukan atau sudah berakhir. Mulai gulungan baru." : "Permainan tidak ditemukan atau sudah berakhir. Mulai lagi dari papan Lantai Huruf." } as const;
+    const m = map as Map<string, unknown>;
+    const error = m === gulunganSessions ? "Gulungan tidak ditemukan atau sudah berakhir. Mulai gulungan baru."
+      : m === gerbangSessions ? "Ujian gerbang tidak ditemukan atau sudah berakhir. Bicara lagi dengan penjaga gerbang."
+      : "Permainan tidak ditemukan atau sudah berakhir. Mulai lagi dari papannya.";
+    return { error } as const;
   }
   return s;
 }
