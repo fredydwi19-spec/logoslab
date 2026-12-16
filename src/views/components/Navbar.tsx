@@ -1,4 +1,4 @@
-import { escapeHtml } from "../../utils/html";
+import { escapeHtml, roleLabel } from "../../utils/html";
 
 export const Navbar = ({ user }: { user: any }) => {
   const isLoggedIn = !!user;
@@ -26,7 +26,7 @@ export const Navbar = ({ user }: { user: any }) => {
                 <div class="flex flex-col overflow-hidden">
                   <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(user.name || user.username)}</span>
                   ${user.email ? `<span class="text-slate-500 text-xs truncate">${escapeHtml(user.email)}</span>` : ''}
-                  <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${user.role ? user.role.replace('_', ' ') : 'MEMBER'}</span>
+                  <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${escapeHtml(roleLabel(user.role))}</span>
                 </div>
               </div>
             </div>

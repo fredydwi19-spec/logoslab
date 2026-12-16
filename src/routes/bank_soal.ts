@@ -640,7 +640,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     if (minLevel === null) {
       return new Response(JSON.stringify({ error: "Proyek tidak dalam status yang dapat diedit" }), { status: 403 });
     }
-    // Pembuat Game hanya boleh mengisi proyek yang ditugaskan kepadanya
+    // Pembuat Soal hanya boleh mengisi proyek yang ditugaskan kepadanya
     if (user.role === "PEMBUAT_GAME" && project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }

@@ -1,5 +1,5 @@
 import { MainLayout } from "../layouts/MainLayout";
-import { escapeHtml } from "../../utils/html";
+import { escapeHtml, roleLabel } from "../../utils/html";
 
 type LandingStats = { players: number; plays: number; playsByType: { gameType: string; total: number }[] };
 type GameCardInfo = { questionCount: number | null; levelCount: number; plays: number };
@@ -211,7 +211,7 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
                         <div class="flex flex-col overflow-hidden">
                           <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(user.name || user.username)}</span>
                           ${user.email ? `<span class="text-slate-500 text-xs truncate">${escapeHtml(user.email)}</span>` : ""}
-                          <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${user.role.replace('_', ' ')}</span>
+                          <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${escapeHtml(roleLabel(user.role))}</span>
                         </div>
                       </div>
                     </div>
@@ -387,7 +387,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                   <div class="flex gap-4 items-start">
                     <div class="bg-blue-100 text-blue-600 p-3 rounded-2xl"><i class="bi bi-pencil-square text-2xl"></i></div>
                     <div>
-                      <h4 class="font-bold text-slate-800 text-lg">Kreator (Pembuat Game/Materi)</h4>
+                      <h4 class="font-bold text-slate-800 text-lg">Kreator (Pembuat Soal/Materi)</h4>
                       <p class="text-slate-500 text-sm mt-1">Merancang soal interaktif dan konten edukasi dengan bantuan AI dan import Excel.</p>
                     </div>
                   </div>

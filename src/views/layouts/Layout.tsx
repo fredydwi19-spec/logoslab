@@ -1,7 +1,7 @@
 import { Sidebar } from "../components/Sidebar";
 import { FloatingChatWidget } from "../components/FloatingChatWidget";
 import { ProjectChatDrawer } from "../components/ProjectChatDrawer";
-import { escapeHtml } from "../../utils/html";
+import { escapeHtml, roleLabel } from "../../utils/html";
 import { FAVICON_TAGS } from "../../utils/html";
 
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
@@ -97,7 +97,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
                       <div class="flex flex-col overflow-hidden">
                         <span class="font-bold text-slate-800 text-sm truncate">${safeUsername}</span>
                         ${email ? `<span class="text-slate-500 text-xs truncate">${safeEmail}</span>` : ''}
-                        <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${role.replace('_', ' ')}</span>
+                        <span class="text-[9px] font-black text-accent mt-1 tracking-widest uppercase">${escapeHtml(roleLabel(role))}</span>
                       </div>
                     </div>
                   </div>

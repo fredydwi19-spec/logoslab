@@ -169,7 +169,7 @@ export const ProjectChatDrawer = () => {
                        <template x-if="chat.senderName === 'Logos AI'">
                           <span class="bg-purple-600 text-white px-1.5 py-0.5 rounded text-[8px]">LOGOS AI</span>
                        </template>
-                       <span x-text="chat.senderName + (chat.senderName !== 'Anda' && chat.senderName !== 'Logos AI' ? ' (' + chat.senderRole.replace('_', ' ') + ')' : '')"></span>
+                       <span x-text="chat.senderName + (chat.senderName !== 'Anda' && chat.senderName !== 'Logos AI' ? ' (' + (chat.senderRole === 'PEMBUAT_GAME' ? 'PEMBUAT SOAL' : chat.senderRole.replace(/_/g, ' ')) + ')' : '')"></span>
                     </div>
                     
                     <!-- Chat Bubble -->

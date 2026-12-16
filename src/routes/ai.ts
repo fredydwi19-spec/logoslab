@@ -4,7 +4,7 @@ import { jwt } from "@elysiajs/jwt";
 // ── Helper: Build system-aware prompt ──────────────────────────────────────
 function buildSystemPrompt(context: string): string {
   return `Kamu adalah Logos AI Assistant, asisten cerdas untuk platform Logos LAB — platform pembelajaran Alkitab interaktif berbasis game edukatif.
-Platform ini digunakan oleh tim kolaborasi yang terdiri dari Ketua Tim, Pembuat Game, dan Pakar Teologi.
+Platform ini digunakan oleh tim kolaborasi yang terdiri dari Ketua Tim, Pembuat Soal (menyusun soal; game-nya dibuat developer), dan Pakar Teologi.
 Saat ini user berada di halaman: ${context}.
 Berikan jawaban yang singkat, jelas, dan relevan dengan konteks platform Logos LAB.
 Jika pertanyaan di luar konteks platform, tetap bantu dengan sopan namun arahkan kembali ke topik Logos LAB.

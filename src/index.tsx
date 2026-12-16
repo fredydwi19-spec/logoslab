@@ -733,7 +733,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         // Derive currentPage label for the AI widget from role
         const pageContextMap: Record<string, string> = {
           KETUA_TIM: 'Manajemen Proyek Game — Ketua Tim',
-          PEMBUAT_GAME: 'Proyek Saya — Pembuat Game',
+          PEMBUAT_GAME: 'Proyek Saya — Pembuat Soal',
           PEMBUAT_MATERI: 'Workspace Konten — Pembuat Materi',
           PAKAR: 'Review Proyek — Pakar',
           USER: 'Dashboard Member',

@@ -827,11 +827,11 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               </div>
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'PIC Pembuat Konten' : 'Pembuat Game'"></label>
+                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'PIC Pembuat Konten' : 'Pembuat Soal'"></label>
                   <select name="idPembuat" :value="editProjectData?.idPembuat" required class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                     <option value="">Pilih PIC</option>
                     <template x-if="modalType === 'GAME'">
-                      <optgroup label="Pembuat Game">${pembuatOptions}</optgroup>
+                      <optgroup label="Pembuat Soal">${pembuatOptions}</optgroup>
                     </template>
                     <template x-if="modalType === 'MATERI'">
                       <optgroup label="Pembuat Materi">${pembuatMateriOptions}</optgroup>

@@ -1,4 +1,4 @@
-import { escapeHtml } from "../../utils/html";
+import { escapeHtml, roleLabel } from "../../utils/html";
 
 export const ProfilePage = ({ user }: { user: any }) => {
   return `
@@ -50,7 +50,7 @@ export const ProfilePage = ({ user }: { user: any }) => {
                 </div>
               </div>
               <h2 class="text-base font-bold text-slate-800">${escapeHtml(user.name)}</h2>
-              <p class="text-sm text-slate-500 font-medium px-3 py-1 bg-slate-100 rounded-full mt-2 uppercase tracking-wider">${user.role.replace('_', ' ')}</p>
+              <p class="text-sm text-slate-500 font-medium px-3 py-1 bg-slate-100 rounded-full mt-2 uppercase tracking-wider">${escapeHtml(roleLabel(user.role))}</p>
               
               <div class="w-full border-t border-slate-50 mt-8 pt-6">
                 <div class="flex justify-between text-sm mb-2">

@@ -39,7 +39,7 @@ async function validateProjectInput(input: { title: unknown; type: unknown; game
   };
   const pembuatRole = input.type === "GAME" ? "PEMBUAT_GAME" : "PEMBUAT_MATERI";
   const pembuat = await findUser(input.idPembuat);
-  if (!pembuat || pembuat.role !== pembuatRole) return `Pilih ${input.type === "GAME" ? "Pembuat Game" : "Pembuat Materi"} sebagai PIC.`;
+  if (!pembuat || pembuat.role !== pembuatRole) return `Pilih ${input.type === "GAME" ? "Pembuat Soal" : "Pembuat Materi"} sebagai PIC.`;
   const pakar = await findUser(input.idPakar);
   if (!pakar || pakar.role !== "PAKAR" || SYSTEM_USERNAMES.includes(pakar.username ?? "")) return "Pilih Pakar untuk proyek ini.";
   return null;
@@ -465,7 +465,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
 
     return { success: true, message: "Status updated and review recorded" };
   })
-  // Mulai menambah level baru pada game yang sudah terbit (Pembuat Game pemilik proyek)
+  // Mulai menambah level baru pada game yang sudah terbit (Pembuat Soal pemilik proyek)
   .post("/:id/new-level", async ({ params: { id }, user }) => {
     const projectId = Number(id);
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
@@ -487,7 +487,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (ketuaTim) {
       await db.insert(notifications).values({
         userId: ketuaTim.id,
-        message: `Pembuat Game mulai menambah level baru pada game "${project.title}" (saat ini ${project.publishedLevelCount} level terbit).`,
+        message: `Pembuat Soal mulai menambah level baru pada game "${project.title}" (saat ini ${project.publishedLevelCount} level terbit).`,
         projectId
       });
     }

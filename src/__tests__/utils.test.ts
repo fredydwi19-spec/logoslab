@@ -1,6 +1,6 @@
 // Tes fungsi bantu: tidak butuh server maupun database.
 import { describe, it, expect } from "bun:test";
-import { escapeHtml } from "../utils/html";
+import { escapeHtml, roleLabel } from "../utils/html";
 import {
   toLevel, firstEditableLevel, isProjectTeam, findMissingLevel,
   publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid, shuffled,
@@ -511,5 +511,14 @@ describe("target uji coba", () => {
       { createdAt: new Date("2026-12-01T00:00:00Z"), publishedAt: new Date("2026-12-04T00:00:00Z") },
       { createdAt: new Date("2026-12-01T00:00:00Z"), publishedAt: new Date("2026-12-11T12:00:00Z") }
     ])).toBe(6.8);
+  });
+});
+
+describe("roleLabel", () => {
+  it("menampilkan PEMBUAT_GAME sebagai Pembuat Soal, peran lain tanpa garis bawah", () => {
+    expect(roleLabel("PEMBUAT_GAME")).toBe("PEMBUAT SOAL");
+    expect(roleLabel("PEMBUAT_MATERI")).toBe("PEMBUAT MATERI");
+    expect(roleLabel("KETUA_TIM")).toBe("KETUA TIM");
+    expect(roleLabel(undefined)).toBe("MEMBER");
   });
 });

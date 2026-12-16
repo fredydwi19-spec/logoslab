@@ -57,7 +57,7 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
             <div class="flex items-center gap-3">
               <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white font-black border border-white/20 shadow-inner text-xs">G</div>
               <div>
-                <div class="text-[8px] font-medium text-blue-300 uppercase tracking-widest mb-0.5" x-text="${projectVar}?.type === 'MATERI' ? 'PIC PEMBUAT KONTEN' : 'PIC PEMBUAT GAME'"></div>
+                <div class="text-[8px] font-medium text-blue-300 uppercase tracking-widest mb-0.5" x-text="${projectVar}?.type === 'MATERI' ? 'PIC PEMBUAT KONTEN' : 'PIC PEMBUAT SOAL'"></div>
                 <div class="text-white text-xs md:text-sm font-medium uppercase tracking-tight" x-text="${projectVar}?.pembuatName"></div>
               </div>
             </div>
