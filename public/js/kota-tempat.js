@@ -42,6 +42,8 @@ export const REGIONS = [
 export const SILOAM = { x: 32, z: 112 }; // Kolam Siloam di ujung selatan Kota Daud
 export const GETHSEMANE = { x: 128, z: -28 }; // Taman Getsemani di kaki Bukit Zaitun
 export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
+// Rumah Ibadat (sinagoge) di selatan pasar, di tepi jalan ke Kota Daud: tempat gulungan kitab (materi) dibaca (Lukas 4:16-20)
+export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 
 // Tangga naik ke pelataran Bait Allah: dari (x1, z1) di tepi pelataran turun ke (x2, z2), selebar w
 export const STAIRS = [
@@ -92,7 +94,8 @@ const FLATS = [
   { x: PLAZA.x, z: PLAZA.z, r: PLAZA.r + 3 },
   ...REGIONS.map((g) => ({ x: g.x, z: g.z, r: 19 })),
   { x: SILOAM.x, z: SILOAM.z, r: 7 },
-  { x: PASTURE.x, z: PASTURE.z, r: 10 }
+  { x: PASTURE.x, z: PASTURE.z, r: 10 },
+  { x: IBADAT.x, z: IBADAT.z, r: 10 }
 ].map((f) => ({ ...f, h: naturalHeight(f.x, f.z) }));
 export function groundHeight(x, z) {
   let h = naturalHeight(x, z);
@@ -145,6 +148,7 @@ export function placeName(x, z) {
     if (x > 95) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
   }
+  if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 13) return { name: 'Rumah Ibadat', verse: 'Yesus membuka gulungan kitab dan membacanya (Lukas 4:16-20)' };
   const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 22);
   if (reg) return { name: reg.name, verse: reg.verse };
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 12) return { name: 'Kota Daud', verse: 'Kolam Siloam: "Pergilah, basuhlah dirimu" (Yohanes 9:7)' };

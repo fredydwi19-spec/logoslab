@@ -8,7 +8,7 @@ import { makePerson as buildPerson, fitModel as fitGltf, SKINS, TUNICS } from '.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=2';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=3';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -32,6 +32,7 @@ const KIND = {
   CROSSWORD: { color: C.primary, label: 'TTS', icon: '#' },
   MATERI: { color: C.white, label: 'Materi', icon: '¶' },
   TANGGA: { color: C.highlight, label: 'Menara Pantau', icon: '▲' },
+  IBADAT: { color: C.white, label: 'Rumah Ibadat', icon: '¶' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -43,7 +44,7 @@ const ui = {
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
   enterIcon: $('kota-enter-icon'), enterLabel: $('kota-enter-label'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
-  jump: $('kota-jump'), tangga: $('kota-tangga'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
+  jump: $('kota-jump'), tangga: $('kota-tangga'), ibadat: $('kota-ibadat'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
 };
 
 // ---------- Renderer ----------
@@ -306,6 +307,9 @@ scene.add(sky);
 // Jalan berupa pita yang mengikuti naik-turun tanah. Jalur yang sama dipakai warga yang berjalan.
 const P0 = [PLAZA.x, PLAZA.z];
 const [ST_W, ST_S, ST_N, ST_E] = STAIRS; // tangga barat, selatan, utara, timur ke pelataran Bait Allah
+// Arah hadap Rumah Ibadat (ke jalan Kota Daud) dan titik di depan tangga serambinya
+const IB_DIR = (() => { const dx = IBADAT.faceX - IBADAT.x, dz = IBADAT.faceZ - IBADAT.z, l = Math.hypot(dx, dz); return [dx / l, dz / l]; })();
+const IB_DOOR = [IBADAT.x + IB_DIR[0] * 9.5, IBADAT.z + IB_DIR[1] * 9.5];
 const PATHS = {
   atas: [P0, [-30, 12], [-42, 22], [-62, 22]],
   domba: [P0, [-10, -30], [-12, -100], [-32, -100]],
@@ -318,7 +322,8 @@ const PATHS = {
   gerbangDomba: [[48, -116], [41, -138], [45, -168]],
   timur: [[38, -30], [80, -30], [ST_E.x1, ST_E.z1], [ST_E.x2, ST_E.z2], [GETHSEMANE.x, GETHSEMANE.z], [150, -36], [176, -36]],
   air: [[50, 62], [70, 62], [79, 65], [96, 68], [108, 40], [114, -26], [ST_E.x2, ST_E.z2]],
-  lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]]
+  lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]],
+  ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR]
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
@@ -384,6 +389,12 @@ prop('gerobak', 1.8, PLAZA.x - 4, PLAZA.z + 10.5, 1.2); colliders.push({ x: PLAZ
 function isDone(place) { return !!place.progress && place.progress.total > 0 && place.progress.done >= place.progress.total; }
 function progressText(place) {
   const pr = place.progress;
+  if (place.kind === 'IBADAT') {
+    const n = place.materials.length;
+    if (!n) return 'Belum ada gulungan';
+    if (!pr) return n + ' gulungan';
+    return isDone(place) ? 'Selesai' : pr.done + '/' + n + ' gulungan dibaca';
+  }
   if (!pr) return place.levels ? place.levels + ' level' : '';
   if (isDone(place)) return 'Selesai';
   if (place.kind === 'MATERI') return pr.percent > 0 ? pr.percent + '% dibaca' : 'Belum dibaca';
@@ -496,9 +507,74 @@ function tower() {
   doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Menara Pantau', quizzes }, region: null });
 }
 
-// Bagi proyek terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir"
+// ---------- Rumah Ibadat (sinagoge) ----------
+// Gedung tetap untuk materi: setiap materi terbit menjadi satu gulungan kitab di dalamnya (Lukas 4:16-20).
+// Aula batu kapur beratap datar, serambi bertiang di depan pintu, dan lambang kaki dian (menora) di atas pintu.
+const materials = data.places.filter((p) => p.kind === 'MATERI');
+function ibadat() {
+  const { x, z } = IBADAT;
+  const w = 13, d = 10, h = 6.2;
+  const g = new THREE.Group();
+  const plaster = surf('plester', LIME), stone = surf('batu-bait');
+  houseShell(g, w, h, d, plaster, { windows: [-4.6, 4.6] });
+  g.add(solid(boxGeo(w + 0.8, 0.5, d + 0.8, 2), stone, 0, 0.25, 0)); // alas batu
+  // Serambi: lantai bertangga, empat tiang batu, balok, dan atap datar
+  const front = d / 2;
+  g.add(solid(boxGeo(w, 0.45, 3.4, 2), stone, 0, 0.22, front + 1.7));
+  g.add(solid(boxGeo(w, 0.22, 0.8, 2), stone, 0, 0.11, front + 3.8));
+  [-4.5, -1.5, 1.5, 4.5].forEach((cx) => {
+    g.add(solid(worldUV(new THREE.CylinderGeometry(0.32, 0.36, 4.6, 14), 1.5), stone, cx, 0.45 + 2.3, front + 2.7));
+    g.add(solid(boxGeo(0.9, 0.3, 0.9, 1), stone, cx, 5.2, front + 2.7));
+  });
+  g.add(solid(boxGeo(w + 0.2, 0.55, 0.9, 2), stone, 0, 5.62, front + 2.7));
+  g.add(solid(boxGeo(w + 0.2, 0.22, 3.1, 2), surf('plester2', LIME_DIM), 0, 6.0, front + 1.5));
+  // Pintu kayu ganda dengan ambang batu
+  g.add(solid(boxGeo(2.4, 3.3, 0.14, 1.2), surf('kayu'), 0, 0.45 + 1.65, front + 0.04));
+  g.add(solid(boxGeo(0.06, 3.3, 0.18, 1), mat(0x2B2118), 0, 0.45 + 1.65, front + 0.08));
+  g.add(solid(boxGeo(3.1, 0.4, 0.3, 1.2), surf('tembok'), 0, 4.1, front + 0.1));
+  // Lambang kaki dian bercabang tujuh di atas pintu
+  const gold = mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.5 });
+  const my = 4.9, mz = front + 0.1;
+  g.add(mesh(new THREE.BoxGeometry(0.1, 0.7, 0.06), C.highlight, 0, my - 0.35, mz));
+  g.add(mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), C.highlight, 0, my - 0.72, mz));
+  g.add(mesh(new THREE.BoxGeometry(1.4, 0.08, 0.06), C.highlight, 0, my, mz));
+  for (let i = -3; i <= 3; i++) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, 0.06), gold);
+    arm.position.set(i * 0.22, my + 0.16, mz); g.add(arm);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), gold);
+    flame.position.set(i * 0.22, my + 0.38, mz); g.add(flame);
+  }
+  // Pelita minyak bercahaya di dinding kiri dan kanan pintu
+  [-2.6, 2.6].forEach((cx) => {
+    g.add(solid(boxGeo(0.14, 0.14, 0.4, 1), surf('kayu'), cx, 3.0, front + 0.2));
+    g.add(solid(new THREE.SphereGeometry(0.16, 10, 8), gold, cx, 3.18, front + 0.36));
+  });
+  const y = groundHeight(x, z);
+  g.add(solid(boxGeo(w + 0.8, 4, d + 4.6, 2.5), stone, 0, -2, 1.8)); // fondasi, menutupi tanah yang sedikit miring
+  g.position.set(x, y, z);
+  g.rotation.y = Math.atan2(IB_DIR[0], IB_DIR[1]);
+  scene.add(g); solids.push(g);
+  addBox(x + IB_DIR[0] * 1.6, z + IB_DIR[1] * 1.6, w / 2 + 0.4, d / 2 + 2.2, g.rotation.y);
+  const place = {
+    kind: 'IBADAT', title: 'Rumah Ibadat', materials,
+    progress: materials.length && materials.every((m) => m.progress) ? { done: materials.filter(isDone).length, total: materials.length } : null
+  };
+  const extra = progressText(place);
+  const sign = label(['RUMAH IBADAT · ' + extra.toUpperCase(), 'Gulungan Kitab'], { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
+  sign.position.set(x, y + h + 2.8, z);
+  scene.add(sign);
+  if (isDone(place)) {
+    const star = starMesh();
+    star.position.set(x, y + h + 5, z);
+    scene.add(star); stars.push(star);
+  }
+  doors.push({ x: IB_DOOR[0], z: IB_DOOR[1], yaw: Math.atan2(IB_DIR[0], IB_DIR[1]), place, region: 'Selatan Pasar Kota' });
+}
+
+// Bagi proyek game terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir".
+// Materi tidak mendapat rumah sendiri: semuanya ada di Rumah Ibadat.
 const perRegion = REGIONS.map(() => []);
-data.places.forEach((p, i) => perRegion[i % REGIONS.length].push(p));
+data.places.filter((p) => p.kind !== 'MATERI').forEach((p, i) => perRegion[i % REGIONS.length].push(p));
 let houseIndex = 0;
 REGIONS.forEach((r, ri) => {
   const list = perRegion[ri];
@@ -512,6 +588,7 @@ REGIONS.forEach((r, ri) => {
   sign.position.set(r.x, groundHeight(r.x, r.z) + 5.2, r.z + 5); sign.scale.multiplyScalar(0.75); scene.add(sign);
 });
 tower();
+ibadat();
 
 // ---------- Ciri tiap kawasan ----------
 function pool(x, z, w, d, round) {
@@ -742,6 +819,7 @@ function freeSpot(x, z, rad, inside = true) {
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 4 + rad) return false;
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
   if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
+  if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 12 + rad) return false;
   if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 19 + rad)) return false;
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 8 + rad) return false;
   if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
@@ -1039,6 +1117,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
   if (e.code === 'Escape' && cityMap.open) closeMap();
+  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1115,6 +1194,7 @@ renderer.domElement.addEventListener('gestureend', (e) => e.preventDefault());
 // ---------- Masuk gedung ----------
 function placeUrl(place) {
   if (place.kind === 'MATERI') return '/materi/' + place.id;
+  if (place.kind === 'IBADAT') return '#';
   return '/play/' + place.id;
 }
 function enterDoor() {
@@ -1123,6 +1203,7 @@ function enterDoor() {
   if (!door) return;
   savePosition();
   if (door.place.kind === 'TANGGA') { openTangga(door.place.quizzes); return; }
+  if (door.place.kind === 'IBADAT') { openIbadat(door.place); return; }
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
@@ -1146,6 +1227,35 @@ function openTangga(quizzes) {
   ui.tangga.classList.remove('hidden');
 }
 $('kota-tangga-close').addEventListener('click', () => ui.tangga.classList.add('hidden'));
+
+// Rak gulungan kitab di Rumah Ibadat: satu gulungan = satu materi terbit
+function openIbadat(place) {
+  const list = $('kota-ibadat-list');
+  list.textContent = '';
+  if (!place.materials.length) {
+    const p = document.createElement('p'); p.className = 'text-sm text-white/70';
+    p.textContent = 'Belum ada gulungan di rak. Materi akan muncul di sini setelah disetujui Pakar dan Ketua Tim.';
+    list.appendChild(p);
+  }
+  place.materials.forEach((m) => {
+    const a = document.createElement('a');
+    a.href = placeUrl(m);
+    a.className = 'flex items-center gap-3 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-3 transition-colors';
+    a.addEventListener('click', savePosition);
+    const icon = document.createElement('i');
+    icon.className = 'shrink-0 text-lg bi ' + (isDone(m) ? 'bi-check-circle-fill text-success' : 'bi-book text-highlight');
+    const text = document.createElement('div'); text.className = 'flex-1 min-w-0';
+    const t = document.createElement('div'); t.className = 'font-bold truncate'; t.textContent = m.title;
+    const s = document.createElement('div'); s.className = 'text-[11px] uppercase tracking-widest ' + (isDone(m) ? 'text-green-300' : 'text-white/60');
+    s.textContent = progressText(m) || 'Gulungan kitab';
+    text.append(t, s);
+    a.append(icon, text);
+    list.appendChild(a);
+  });
+  ui.ibadat.classList.remove('hidden');
+  $('kota-ibadat-close').focus({ preventScroll: true });
+}
+$('kota-ibadat-close').addEventListener('click', () => ui.ibadat.classList.add('hidden'));
 // Gabung ruang Menara Pantau bersama dengan kode dari teman
 $('kota-tangga-join').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1172,7 +1282,7 @@ const talkUi = {
   go: $('kota-talk-go'), enter: $('kota-talk-enter')
 };
 function suggestDoor(n) {
-  const items = doors.filter((d) => d.place.kind !== 'TANGGA');
+  const items = doors.filter((d) => d.place.kind !== 'TANGGA' && !(d.place.kind === 'IBADAT' && !d.place.materials.length));
   if (!items.length) return null;
   const open = items.filter((d) => !isDone(d.place));
   const pool = open.length ? open : items;
@@ -1230,7 +1340,11 @@ function closeTalk() {
 talkUi.next.addEventListener('click', nextTalk);
 talkUi.close.addEventListener('click', closeTalk);
 talkUi.go.addEventListener('click', () => { if (talk.door) goToDoor(talk.door); closeTalk(); });
-talkUi.enter.addEventListener('click', () => { closeTalk(); savePosition(); });
+talkUi.enter.addEventListener('click', (e) => {
+  const place = talk.door && talk.door.place;
+  closeTalk(); savePosition();
+  if (place && place.kind === 'IBADAT') { e.preventDefault(); openIbadat(place); }
+});
 
 // Daftar gedung (cara lain tanpa berjalan, juga untuk pembaca layar)
 function buildList() {
@@ -1261,10 +1375,13 @@ function buildList() {
     go.type = 'button'; go.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-white/10 hover:bg-white/20 rounded-lg px-3 py-2';
     go.textContent = 'Antar';
     go.addEventListener('click', () => { goToDoor(d); ui.list.classList.add('hidden'); });
-    const open = document.createElement('a');
-    open.href = placeUrl(d.place); open.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-accent hover:bg-accent-hover rounded-lg px-3 py-2';
+    // Rumah Ibadat membuka rak gulungan, gedung lain langsung ke game/materinya
+    const shelf = d.place.kind === 'IBADAT';
+    const open = document.createElement(shelf ? 'button' : 'a');
+    open.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-accent hover:bg-accent-hover rounded-lg px-3 py-2';
     open.textContent = 'Masuk';
-    open.addEventListener('click', savePosition);
+    if (shelf) { open.type = 'button'; open.addEventListener('click', () => { ui.list.classList.add('hidden'); openIbadat(d.place); }); }
+    else { open.href = placeUrl(d.place); open.addEventListener('click', savePosition); }
     row.append(text, go, open);
     ui.listBody.appendChild(row);
   });
@@ -1274,7 +1391,8 @@ const coarse = window.matchMedia('(pointer: coarse)').matches;
 (function summary() {
   const bar = $('kota-progress-bar');
   if (!bar) return; // tamu: tautan masuk akun sudah tampil
-  const items = data.places.filter((p) => p.progress);
+  // Satu gedung = satu rumah game atau Rumah Ibadat (selesai jika semua gulungannya sudah dibaca)
+  const items = doors.map((d) => d.place).filter((p) => p.progress);
   const done = items.filter(isDone).length;
   $('kota-progress-text').textContent = done + '/' + items.length;
   bar.style.width = (items.length ? Math.round(done * 100 / items.length) : 0) + '%';
@@ -1297,7 +1415,7 @@ const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden');
+  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
@@ -1864,7 +1982,7 @@ const MAP_LABELS = [
   ...GATES.map((g) => [g.x, g.z, g.name, 'gerbang']),
   [GETHSEMANE.x + 2, GETHSEMANE.z + 16, 'Getsemani', 'alam'], [172, -62, 'Bukit Zaitun', 'alam'], [110, 30, 'Lembah Kidron', 'alam'],
   [16, 80, 'Lembah Tiropeon', 'alam'], [SILOAM.x - 2, SILOAM.z + 11, 'Kolam Siloam', 'alam'], [-82, 132, 'Lembah Hinom', 'alam'],
-  [PASTURE.x, PASTURE.z + 14, 'Padang Gembala', 'alam']
+  [PASTURE.x, PASTURE.z + 14, 'Padang Gembala', 'alam'], [IBADAT.x - 20, IBADAT.z + 4, 'Rumah Ibadat', 'kawasan']
 ];
 function buildBaseMap() {
   const { x0, z0, w, h, s: S } = MAP;

@@ -236,6 +236,20 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
+  <!-- Rak gulungan kitab di Rumah Ibadat: satu gulungan = satu materi terbit -->
+  <div id="kota-ibadat" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-ibadat-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-book-half text-highlight text-xl"></i>
+        <h2 id="kota-ibadat-title" class="flex-1 font-heading font-extrabold text-lg">Rumah Ibadat</h2>
+        <button type="button" id="kota-ibadat-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <p class="px-4 pt-3 text-sm text-white/70">Pilih gulungan kitab untuk dibaca. Setiap gulungan adalah materi belajar dari tim Logos LAB.</p>
+      <p class="px-4 pt-1 text-xs text-highlight"><i class="bi bi-quote"></i> Yesus masuk ke rumah ibadat, lalu kepada-Nya diberikan kitab nabi Yesaya (Lukas 4:16-17)</p>
+      <div id="kota-ibadat-list" class="p-4 overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
   <!-- Pilihan Quiz untuk Menara Pantau -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
@@ -288,7 +302,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=23"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=26"></script>
 </body>
 </html>`;
 }

@@ -9,6 +9,7 @@ export const REGIONS: { name: string; x: number; z: number; verse: string }[];
 export const SILOAM: { x: number; z: number };
 export const GETHSEMANE: { x: number; z: number };
 export const PASTURE: { x: number; z: number };
+export const IBADAT: { x: number; z: number; faceX: number; faceZ: number };
 export const STAIRS: { name: string; x1: number; z1: number; x2: number; z2: number; w: number }[];
 export function groundHeight(x: number, z: number): number;
 export function onTemple(x: number, z: number): boolean;
