@@ -1,0 +1,1 @@
+ALTER TABLE `bank_soal_quiz` MODIFY COLUMN `difficulty` enum('MUDAH','SEDANG','SULIT','BONUS') NOT NULL;

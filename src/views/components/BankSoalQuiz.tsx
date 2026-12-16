@@ -8,6 +8,13 @@ export const BankSoalQuizUI = () => {
           <p class="text-sm text-slate-500 mt-1">Kelola bank soal Quiz secara global.</p>
         </div>
         <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+          <select x-model="levelFilter" aria-label="Saring tingkat kesulitan" class="w-full sm:w-44 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none bg-white">
+              <option value="" x-text="'Semua tingkat (' + soalList.length + ')'"></option>
+              <option value="MUDAH" x-text="'Mudah (' + countLevel('MUDAH') + ')'"></option>
+              <option value="SEDANG" x-text="'Sedang (' + countLevel('SEDANG') + ')'"></option>
+              <option value="SULIT" x-text="'Sulit (' + countLevel('SULIT') + ')'"></option>
+              <option value="BONUS" x-text="'Bonus (' + countLevel('BONUS') + ')'"></option>
+            </select>
           <div class="relative w-full sm:w-64">
             <i class="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
             <input type="text" x-model="searchQuery" placeholder="Cari pertanyaan..." class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none">
@@ -68,7 +75,8 @@ export const BankSoalQuizUI = () => {
                           :class="{
                             'bg-green-100 text-green-700': soal.difficulty === 'MUDAH',
                             'bg-yellow-100 text-yellow-700': soal.difficulty === 'SEDANG',
-                            'bg-red-100 text-red-700': soal.difficulty === 'SULIT'
+                            'bg-red-100 text-red-700': soal.difficulty === 'SULIT',
+                            'bg-primary/10 text-primary': soal.difficulty === 'BONUS'
                           }" x-text="soal.difficulty"></span>
                   </td>
                   <td class="p-4 text-center align-top space-x-2">
@@ -128,6 +136,7 @@ export const BankSoalQuizUI = () => {
                   <option value="MUDAH">Mudah</option>
                   <option value="SEDANG">Sedang</option>
                   <option value="SULIT">Sulit</option>
+                  <option value="BONUS">Bonus</option>
                 </select>
               </div>
             </div>
@@ -180,6 +189,7 @@ export const BankSoalQuizUI = () => {
           soalList: [],
           selectedIds: [],
           searchQuery: '',
+          levelFilter: '',
           loading: true,
           showForm: false,
           isEdit: false,
@@ -201,10 +211,12 @@ export const BankSoalQuizUI = () => {
           init() {
             this.fetchData();
           },
+          countLevel(level) {
+            return this.soalList.filter(s => s.difficulty === level).length;
+          },
           filteredSoalList() {
-            if (this.searchQuery.trim() === '') return this.soalList;
-            const q = this.searchQuery.toLowerCase();
-            return this.soalList.filter(s => (s.question || '').toLowerCase().includes(q));
+            const q = this.searchQuery.trim().toLowerCase();
+            return this.soalList.filter(s => (!this.levelFilter || s.difficulty === this.levelFilter) && (!q || (s.question || '').toLowerCase().includes(q)));
           },
           async fetchData() {
             this.loading = true;

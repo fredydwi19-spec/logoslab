@@ -76,14 +76,20 @@ function parseCSV(text: string): Record<string, string>[] {
 
 
 
-// Helper: normalisasi nilai difficulty dari berbagai format ke MUDAH/SEDANG/SULIT
-function normalizeDifficulty(val: string): string | null {
+// Helper: normalisasi nilai difficulty dari berbagai format ke MUDAH/SEDANG/SULIT (dan BONUS, khusus Quiz)
+function normalizeDifficulty(val: string, allowBonus = false): string | null {
   const v = String(val || '').trim().toUpperCase();
+  if (allowBonus && ['BONUS', 'EXTRA', 'TAMBAHAN', '4'].includes(v)) return 'BONUS';
   if (['MUDAH', 'EASY', 'GAMPANG', 'RENDAH', 'LOW', '1', 'MUDAH'].includes(v)) return 'MUDAH';
   if (['SEDANG', 'MEDIUM', 'NORMAL', 'MENENGAH', 'MID', 'MIDDLE', '2'].includes(v)) return 'SEDANG';
   if (['SULIT', 'SUSAH', 'HARD', 'DIFFICULT', 'TINGGI', 'HIGH', '3'].includes(v)) return 'SULIT';
   return null;
 }
+
+// Tingkat kesulitan yang boleh dipakai: Quiz punya tingkat Bonus (30 poin), FTB dan TTS tidak
+const QUIZ_DIFFICULTIES = ["MUDAH", "SEDANG", "SULIT", "BONUS"];
+const BASIC_DIFFICULTIES = ["MUDAH", "SEDANG", "SULIT"];
+const badDifficulty = () => new Response(JSON.stringify({ error: "Tingkat kesulitan tidak valid" }), { status: 400 });
 
 // Helper: hanya KETUA_TIM dan PEMBUAT_GAME yang boleh akses Bank Soal
 function guardBankSoal(user: any) {
@@ -124,6 +130,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     if (!question || !optionA || !optionB || !optionC || !optionD || !correctAnswer || !difficulty) {
       return new Response(JSON.stringify({ error: "Field wajib tidak boleh kosong" }), { status: 400 });
     }
+    if (!QUIZ_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     const [result] = await db.insert(bankSoalQuiz).values({
       question, optionA, optionB, optionC, optionD,
       correctAnswer, difficulty, explanation: explanation || "",
@@ -136,6 +143,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const guard = guardBankSoal(user);
     if (guard) return guard;
     const { question, optionA, optionB, optionC, optionD, correctAnswer, difficulty, explanation } = body as any;
+    if (!QUIZ_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     await db.update(bankSoalQuiz).set({
       question, optionA, optionB, optionC, optionD,
       correctAnswer, difficulty, explanation: explanation || ""
@@ -178,6 +186,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     if (!fullText || !answers || !difficulty) {
       return new Response(JSON.stringify({ error: "Field wajib tidak boleh kosong" }), { status: 400 });
     }
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     const answersStr = typeof answers === "string" ? answers : JSON.stringify(answers);
     const [result] = await db.insert(bankSoalFtb).values({
       fullText, answers: answersStr, difficulty, createdBy: user.id
@@ -189,6 +198,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const guard = guardBankSoal(user);
     if (guard) return guard;
     const { fullText, answers, difficulty } = body as any;
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     const answersStr = typeof answers === "string" ? answers : JSON.stringify(answers);
     await db.update(bankSoalFtb).set({ fullText, answers: answersStr, difficulty })
       .where(eq(bankSoalFtb.id, Number(params.id)));
@@ -229,6 +239,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     if (!clue || !answer || !difficulty) {
       return new Response(JSON.stringify({ error: "Field wajib tidak boleh kosong" }), { status: 400 });
     }
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     const [result] = await db.insert(bankSoalTts).values({
       clue, answer, difficulty, explanation: explanation || "", createdBy: user.id
     });
@@ -239,6 +250,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const guard = guardBankSoal(user);
     if (guard) return guard;
     const { clue, answer, difficulty, explanation } = body as any;
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
     await db.update(bankSoalTts).set({ clue, answer, difficulty, explanation: explanation || "" })
       .where(eq(bankSoalTts.id, Number(params.id)));
     return { success: true };
@@ -384,7 +396,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
             continue;
           }
           existingSet.add(qText);
-          const diff = normalizeDifficulty(diffRaw);
+          const diff = normalizeDifficulty(diffRaw, true);
           if (!diff) {
             errors.push(`Baris ${i + 2}: difficulty '${diffRaw}' tidak valid`);
             continue;
@@ -536,7 +548,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const guard = guardBankSoal(user);
     if (guard) return guard;
 
-    const { projectId, gameType, totalSoal, jumlahMudah, jumlahSedang, jumlahSulit } = body as any;
+    const { projectId, gameType, totalSoal, jumlahMudah, jumlahSedang, jumlahSulit, jumlahBonus } = body as any;
 
     if (!projectId || !gameType) {
       return new Response(JSON.stringify({ error: "projectId dan gameType wajib diisi" }), { status: 400 });
@@ -546,11 +558,18 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const mudah = Number(jumlahMudah);
     const sedang = Number(jumlahSedang);
     const sulit = Number(jumlahSulit);
+    const bonus = Number(jumlahBonus || 0); // soal Bonus hanya ada di bank Quiz
+    if (![total, mudah, sedang, sulit, bonus].every(n => Number.isInteger(n) && n >= 0)) {
+      return new Response(JSON.stringify({ error: "Jumlah soal harus berupa angka bulat 0 atau lebih" }), { status: 400 });
+    }
+    if (bonus > 0 && gameType !== "QUIZ") {
+      return new Response(JSON.stringify({ error: "Soal Bonus hanya tersedia untuk game Quiz" }), { status: 400 });
+    }
 
     // Validasi matematika
-    if (mudah + sedang + sulit !== total) {
+    if (mudah + sedang + sulit + bonus !== total) {
       return new Response(JSON.stringify({
-        error: `Validasi gagal: Mudah (${mudah}) + Sedang (${sedang}) + Sulit (${sulit}) = ${mudah + sedang + sulit}, bukan ${total}. Jumlah harus sama dengan Total Soal.`
+        error: `Validasi gagal: Mudah (${mudah}) + Sedang (${sedang}) + Sulit (${sulit})${bonus ? ` + Bonus (${bonus})` : ""} = ${mudah + sedang + sulit + bonus}, bukan ${total}. Jumlah harus sama dengan Total Soal.`
       }), { status: 400 });
     }
 
@@ -583,21 +602,22 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
             .limit(count);
         };
 
-        const [qMudah, qSedang, qSulit] = await Promise.all([
+        const [qMudah, qSedang, qSulit, qBonus] = await Promise.all([
           pullRandom("MUDAH", mudah),
           pullRandom("SEDANG", sedang),
-          pullRandom("SULIT", sulit)
+          pullRandom("SULIT", sulit),
+          pullRandom("BONUS", bonus)
         ]);
 
-        if (qMudah.length < mudah || qSedang.length < sedang || qSulit.length < sulit) {
+        if (qMudah.length < mudah || qSedang.length < sedang || qSulit.length < sulit || qBonus.length < bonus) {
           return new Response(JSON.stringify({
-            error: `Stok Bank Soal Quiz tidak cukup. Tersedia: Mudah=${qMudah.length}, Sedang=${qSedang.length}, Sulit=${qSulit.length}. Diminta: Mudah=${mudah}, Sedang=${sedang}, Sulit=${sulit}.`
+            error: `Stok Bank Soal Quiz tidak cukup. Tersedia: Mudah=${qMudah.length}, Sedang=${qSedang.length}, Sulit=${qSulit.length}, Bonus=${qBonus.length}. Diminta: Mudah=${mudah}, Sedang=${sedang}, Sulit=${sulit}, Bonus=${bonus}.`
           }), { status: 400 });
         }
 
-        const allSelected = [...qMudah, ...qSedang, ...qSulit];
-        // Map difficulty MUDAH/SEDANG/SULIT → score untuk questionBank
-        const diffToScore: Record<string, number> = { MUDAH: 10, SEDANG: 20, SULIT: 50 };
+        const allSelected = [...qMudah, ...qSedang, ...qSulit, ...qBonus];
+        // Map difficulty → score untuk questionBank (sama dengan aturan skor editor game)
+        const diffToScore: Record<string, number> = { MUDAH: 10, SEDANG: 20, SULIT: 50, BONUS: 30 };
         const valuesToInsert = allSelected.map(q => ({
           projectId: Number(projectId),
           question: q.question,

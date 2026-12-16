@@ -85,6 +85,13 @@
       "when": 1797232704887,
       "tag": "0011_lencana_kota",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1797381474240,
+      "tag": "0012_tingkat_bonus_bank_soal",
+      "breakpoints": true
     }
   ]
 }

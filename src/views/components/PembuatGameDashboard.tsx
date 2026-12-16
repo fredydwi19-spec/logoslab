@@ -48,13 +48,20 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             searchActive: '',
             searchPublished: '',
             openGenerateModal: false,
-            generateData: { totalSoal: 10, jumlahMudah: 5, jumlahSedang: 3, jumlahSulit: 2 },
+            generateData: { totalSoal: 10, jumlahMudah: 5, jumlahSedang: 3, jumlahSulit: 2, jumlahBonus: 0 },
             isGenerating: false,
 
+            // Soal Bonus (30 poin) hanya ada di bank soal Quiz
+            generateHasBonus() { return this.activeProject?.gameType === 'QUIZ'; },
+            generatedTotal() {
+               const d = this.generateData;
+               return Number(d.jumlahMudah) + Number(d.jumlahSedang) + Number(d.jumlahSulit) + (this.generateHasBonus() ? Number(d.jumlahBonus || 0) : 0);
+            },
+
             async submitGenerate() {
-               const { totalSoal, jumlahMudah, jumlahSedang, jumlahSulit } = this.generateData;
-               if (Number(totalSoal) !== Number(jumlahMudah) + Number(jumlahSedang) + Number(jumlahSulit)) {
-                  alert("Jumlah total soal harus sama dengan (Mudah + Sedang + Sulit)");
+               const { totalSoal, jumlahMudah, jumlahSedang, jumlahSulit, jumlahBonus } = this.generateData;
+               if (Number(totalSoal) !== this.generatedTotal()) {
+                  alert(this.generateHasBonus() ? "Jumlah total soal harus sama dengan (Mudah + Sedang + Sulit + Bonus)" : "Jumlah total soal harus sama dengan (Mudah + Sedang + Sulit)");
                   return;
                }
                
@@ -70,6 +77,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                         jumlahMudah: Number(jumlahMudah),
                         jumlahSedang: Number(jumlahSedang),
                         jumlahSulit: Number(jumlahSulit),
+                        jumlahBonus: this.generateHasBonus() ? Number(jumlahBonus || 0) : 0,
                         level: this.activeLevel
                      })
                   });
@@ -1000,12 +1008,12 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <button @click="openGenerateModal = false" class="text-slate-400 hover:text-red-500">&times;</button>
               </div>
               <div class="p-5 space-y-4">
-                <p class="text-xs text-slate-500 font-bold mb-4">Pastikan Total Soal = (Mudah + Sedang + Sulit). Auto-generate akan menarik soal secara acak dari Bank Soal global.</p>
+                <p class="text-xs text-slate-500 font-bold mb-4">Pastikan Total Soal = (Mudah + Sedang + Sulit<span x-show="generateHasBonus()"> + Bonus</span>). Auto-generate akan menarik soal secara acak dari Bank Soal global.</p>
                 <div>
                   <label class="block text-sm font-semibold text-slate-700 mb-1">Total Soal</label>
                   <input type="number" min="1" x-model.number="generateData.totalSoal" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
                 </div>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid gap-2" :class="generateHasBonus() ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'">
                   <div>
                     <label class="block text-xs font-semibold text-green-700 mb-1">Mudah</label>
                     <input type="number" min="0" x-model.number="generateData.jumlahMudah" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
@@ -1018,14 +1026,18 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     <label class="block text-xs font-semibold text-red-700 mb-1">Sulit</label>
                     <input type="number" min="0" x-model.number="generateData.jumlahSulit" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
                   </div>
+                  <div x-show="generateHasBonus()">
+                    <label class="block text-xs font-semibold text-primary mb-1">Bonus</label>
+                    <input type="number" min="0" x-model.number="generateData.jumlahBonus" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
+                  </div>
                 </div>
                 <div class="p-3 mt-4 bg-slate-50 rounded border border-slate-200 text-xs font-bold text-center">
-                  Total Terhitung: <span x-text="Number(generateData.jumlahMudah) + Number(generateData.jumlahSedang) + Number(generateData.jumlahSulit)" :class="{'text-red-600': Number(generateData.totalSoal) !== (Number(generateData.jumlahMudah) + Number(generateData.jumlahSedang) + Number(generateData.jumlahSulit)), 'text-green-600': Number(generateData.totalSoal) === (Number(generateData.jumlahMudah) + Number(generateData.jumlahSedang) + Number(generateData.jumlahSulit))}"></span>
+                  Total Terhitung: <span x-text="generatedTotal()" :class="Number(generateData.totalSoal) === generatedTotal() ? 'text-green-600' : 'text-red-600'"></span>
                 </div>
               </div>
               <div class="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
                 <button @click="openGenerateModal = false" class="px-4 py-2 text-slate-600 bg-slate-200 rounded-lg hover:bg-slate-300 font-semibold text-sm">Batal</button>
-                <button @click="submitGenerate()" :disabled="isGenerating || Number(generateData.totalSoal) !== (Number(generateData.jumlahMudah) + Number(generateData.jumlahSedang) + Number(generateData.jumlahSulit))" class="px-4 py-2 text-white bg-primary rounded-lg hover:bg-blue-900 disabled:opacity-50 font-semibold text-sm">
+                <button @click="submitGenerate()" :disabled="isGenerating || Number(generateData.totalSoal) !== generatedTotal()" class="px-4 py-2 text-white bg-primary rounded-lg hover:bg-blue-900 disabled:opacity-50 font-semibold text-sm">
                   <span x-text="isGenerating ? 'Memproses...' : 'Generate'"></span>
                 </button>
               </div>
@@ -1089,6 +1101,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                           <option value="MUDAH">MUDAH (10 Poin)</option>
                           <option value="SEDANG">SEDANG (20 Poin)</option>
                           <option value="SULIT">SULIT (50 Poin)</option>
+                          <option value="BONUS">BONUS (30 Poin)</option>
                         </select>
                       </div>
                     </div>

@@ -227,7 +227,7 @@ export const bankSoalQuiz = mysqlTable("bank_soal_quiz", {
   optionC: varchar("option_c", { length: 255 }).notNull(),
   optionD: varchar("option_d", { length: 255 }).notNull(),
   correctAnswer: mysqlEnum("correct_answer", ["A", "B", "C", "D"]).notNull(),
-  difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
+  difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT", "BONUS"]).notNull(), // BONUS = soal bonus (30 poin)
   explanation: text("explanation"),
   createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
