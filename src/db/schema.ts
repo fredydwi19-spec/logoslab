@@ -255,6 +255,18 @@ export const bankSoalTts = mysqlTable("bank_soal_tts", {
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
 
+// Bank Soal Word Search: satu baris = satu tema berisi 8-12 kata. Grid disusun otomatis oleh gedung permainan.
+export const bankSoalWordSearch = mysqlTable("bank_soal_word_search", {
+  id: serial("id").primaryKey(),
+  theme: varchar("theme", { length: 255 }).notNull(),     // Judul tema, mis. "Dua Belas Murid Yesus"
+  description: text("description"),                        // Keterangan singkat tema (opsional)
+  difficulty: mysqlEnum("difficulty", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
+  words: text("words").notNull(), // JSON string: Array<{ word: string, explanation: string }>
+  createdBy: bigint("created_by", { mode: 'number', unsigned: true }).references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
+});
+
 export const gamePlayLogs = mysqlTable("game_play_logs", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }),

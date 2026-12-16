@@ -1,9 +1,10 @@
-// Mengisi Bank Soal Quiz (400 soal), Fill the Blank (200 soal), dan TTS (200 soal) dengan soal pengetahuan isi Alkitab Perjanjian Baru.
+// Mengisi Bank Soal Quiz (400 soal), Fill the Blank (200 soal), TTS (200 soal), dan Word Search (21 tema)
+// dengan soal pengetahuan isi Alkitab Perjanjian Baru.
 //
 // Cara pakai (dari folder proyek):
 //   bun run db:isi-bank-soal              → hanya menambah soal yang belum ada (soal lama tetap)
-//   bun run db:isi-bank-soal --ganti      → HAPUS semua soal Quiz, FTB, dan TTS di bank, lalu isi dengan soal baru
-//   bun run db:isi-bank-soal --ganti-tts  → HAPUS soal TTS saja lalu isi ulang; Quiz & FTB hanya ditambah yang belum ada
+//   bun run db:isi-bank-soal --ganti      → HAPUS semua soal Quiz, FTB, TTS, dan Word Search di bank, lalu isi dengan soal baru
+//   bun run db:isi-bank-soal --ganti-tts  → HAPUS soal TTS saja lalu isi ulang; bank lain hanya ditambah yang belum ada
 //   bun run db:isi-bank-soal --cek        → hanya memeriksa data soal, tidak menyentuh database
 import { quizPbMudah } from "./quizPbMudah";
 import { quizPbSedang } from "./quizPbSedang";
@@ -11,6 +12,8 @@ import { quizPbSulit } from "./quizPbSulit";
 import { quizPbBonus } from "./quizPbBonus";
 import { ftbPbMudah, ftbPbSedang, ftbPbSulit } from "./ftbPb";
 import { ttsPbMudah, ttsPbSedang, ttsPbSulit } from "./ttsPb";
+import { wordSearchPbMudah, wordSearchPbSedang, wordSearchPbSulit } from "./wordSearchPb";
+import { checkWordSearchTheme, type WordSearchWord } from "../../utils/wordSearchBank";
 
 /** [pertanyaan, jawaban benar, pengecoh 1, pengecoh 2, pengecoh 3, pembahasan] */
 export type QuizSeed = readonly [string, string, string, string, string, string];
@@ -18,6 +21,8 @@ export type QuizSeed = readonly [string, string, string, string, string, string]
 export type FtbSeed = readonly [string, ...string[]];
 /** [petunjuk, JAWABAN satu kata huruf A-Z, rujukan ayat] */
 export type TtsSeed = readonly [string, string, string];
+/** Satu tema Word Search: kata ditulis [KATA, penjelasan + ayat] */
+export type WordSearchSeed = { theme: string; description: string; words: (readonly [string, string])[] };
 
 type QuizLevel = "MUDAH" | "SEDANG" | "SULIT" | "BONUS";
 type FtbLevel = "MUDAH" | "SEDANG" | "SULIT";
@@ -37,6 +42,11 @@ const ttsGroups: { level: FtbLevel; items: TtsSeed[]; target: number }[] = [
   { level: "MUDAH", items: ttsPbMudah, target: 80 },
   { level: "SEDANG", items: ttsPbSedang, target: 70 },
   { level: "SULIT", items: ttsPbSulit, target: 50 },
+];
+const wsGroups: { level: FtbLevel; items: WordSearchSeed[]; target: number }[] = [
+  { level: "MUDAH", items: wordSearchPbMudah, target: 7 },
+  { level: "SEDANG", items: wordSearchPbSedang, target: 8 },
+  { level: "SULIT", items: wordSearchPbSulit, target: 6 },
 ];
 
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -95,11 +105,28 @@ for (const g of ttsGroups) {
   });
 }
 
+// Word Search: aturan yang sama dengan form di dashboard (8-12 kata, 3-12 huruf, ada penjelasan, tidak kembar).
+const seenTheme = new Set<string>();
+const wsRows: { theme: string; description: string; difficulty: FtbLevel; words: string; createdBy: null }[] = [];
+for (const g of wsGroups) {
+  if (g.items.length !== g.target) problems.push(`Word Search ${g.level}: ${g.items.length} tema (seharusnya ${g.target})`);
+  g.items.forEach((t, i) => {
+    const where = `Word Search ${g.level} #${i + 1} (${t.theme})`;
+    const check = checkWordSearchTheme(t.theme, t.words.map(([word, explanation]) => ({ word, explanation })));
+    if (!check.ok) return problems.push(`${where}: ${check.error}`);
+    if (check.words.some((w: WordSearchWord, k) => w.word !== t.words[k]![0])) problems.push(`${where}: kata harus ditulis kapital tanpa spasi`);
+    const key = norm(t.theme);
+    if (seenTheme.has(key)) problems.push(`${where}: tema kembar`);
+    seenTheme.add(key);
+    wsRows.push({ theme: t.theme, description: t.description, difficulty: g.level, words: JSON.stringify(check.words), createdBy: null });
+  });
+}
+
 if (problems.length) {
   console.error("❌ Data soal belum benar:\n  - " + problems.join("\n  - "));
   process.exit(1);
 }
-console.log("✅ Data soal lolos pemeriksaan: Quiz 100/100/100/100, FTB 70/70/60, TTS 80/70/50.");
+console.log("✅ Data soal lolos pemeriksaan: Quiz 100/100/100/100, FTB 70/70/60, TTS 80/70/50, Word Search 7/8/6 tema.");
 
 // Huruf jawaban benar dibagi rata (A, B, C, D bergiliran) lalu urutan pengecoh diputar,
 // supaya hasilnya selalu sama setiap kali skrip dijalankan.
@@ -137,7 +164,7 @@ if (process.argv.includes("--cek")) process.exit(0);
 
 // ---------- Menulis ke database ----------
 const { db, pool } = await import("../db");
-const { bankSoalQuiz, bankSoalFtb, bankSoalTts } = await import("../schema");
+const { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch } = await import("../schema");
 
 const replaceAll = process.argv.includes("--ganti");
 const replaceTts = replaceAll || process.argv.includes("--ganti-tts");
@@ -150,6 +177,7 @@ try {
     if (replaceAll) {
       await tx.delete(bankSoalQuiz);
       await tx.delete(bankSoalFtb);
+      await tx.delete(bankSoalWordSearch);
     }
     if (replaceTts) await tx.delete(bankSoalTts);
     const existingQuiz = new Set((await tx.select({ q: bankSoalQuiz.question }).from(bankSoalQuiz)).map(r => norm(r.q)));
@@ -161,10 +189,13 @@ try {
     const existingTts = new Set((await tx.select({ a: bankSoalTts.answer }).from(bankSoalTts)).map(r => r.a.toUpperCase()));
     const newTts = ttsRows.filter(r => !existingTts.has(r.answer));
     if (newTts.length) await tx.insert(bankSoalTts).values(newTts);
-    return { quiz: newQuiz.length, ftb: newFtb.length, tts: newTts.length };
+    const existingWs = new Set((await tx.select({ t: bankSoalWordSearch.theme }).from(bankSoalWordSearch)).map(r => norm(r.t)));
+    const newWs = wsRows.filter(r => !existingWs.has(norm(r.theme)));
+    if (newWs.length) await tx.insert(bankSoalWordSearch).values(newWs);
+    return { quiz: newQuiz.length, ftb: newFtb.length, tts: newTts.length, ws: newWs.length };
   });
-  const removed = replaceAll ? "🗑️  Soal Quiz, FTB & TTS lama dihapus. " : replaceTts ? "🗑️  Soal TTS lama dihapus. " : "";
-  console.log(`${removed}✅ Ditambahkan ${result.quiz} soal Quiz, ${result.ftb} soal Fill the Blank, dan ${result.tts} soal TTS.`);
+  const removed = replaceAll ? "🗑️  Soal Quiz, FTB, TTS & Word Search lama dihapus. " : replaceTts ? "🗑️  Soal TTS lama dihapus. " : "";
+  console.log(`${removed}✅ Ditambahkan ${result.quiz} soal Quiz, ${result.ftb} soal Fill the Blank, ${result.tts} soal TTS, dan ${result.ws} tema Word Search.`);
 } catch (error) {
   console.error("❌ Gagal mengisi bank soal (tidak ada yang berubah):", (error as Error).message);
   process.exitCode = 1;

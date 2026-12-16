@@ -7,6 +7,7 @@ import { eq, desc } from "drizzle-orm";
 import { BankSoalQuizUI } from "../views/components/BankSoalQuiz";
 import { BankSoalFtbUI } from "../views/components/BankSoalFtb";
 import { BankSoalTtsUI } from "../views/components/BankSoalTts";
+import { BankSoalWordSearchUI } from "../views/components/BankSoalWordSearch";
 
 export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
@@ -73,6 +74,22 @@ export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
       children: BankSoalTtsUI(),
       notifications: userNotifications,
       currentPage: "Bank Soal TTS",
+      email: (user as any).email,
+      avatarUrl: (user as any).avatarUrl || (user as any).profilePicture
+    }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  })
+  .get("/word-search", async ({ user }) => {
+    const username = user.name || user.username;
+    const userId = Number(user.id);
+    const userNotifications = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
+
+    return new Response(Layout({
+      title: "Bank Soal Word Search",
+      username,
+      role: user.role,
+      children: BankSoalWordSearchUI(),
+      notifications: userNotifications,
+      currentPage: "Bank Soal Word Search",
       email: (user as any).email,
       avatarUrl: (user as any).avatarUrl || (user as any).profilePicture
     }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });

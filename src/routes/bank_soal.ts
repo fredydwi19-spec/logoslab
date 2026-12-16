@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
 import {
-  bankSoalQuiz, bankSoalFtb, bankSoalTts,
+  bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch,
   questionBank, gameFillTheBlank,
   projects
 } from "../db/schema";
@@ -9,6 +9,7 @@ import { eq, sql, inArray } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, firstEditableLevel } from "../utils/level";
 import * as XLSX from "xlsx";
+import { checkWordSearchTheme } from "../utils/wordSearchBank";
 
 // ── Native CSV parser (handles quoted fields, CRLF/LF, UTF-8 BOM, semicolon/comma delimiter) ──
 function parseCSV(text: string): Record<string, string>[] {
@@ -270,6 +271,65 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const guard = guardBankSoal(user);
     if (guard) return guard;
     await db.delete(bankSoalTts).where(eq(bankSoalTts.id, Number(params.id)));
+    return { success: true };
+  })
+
+  // ============================================================
+  // BANK SOAL WORD SEARCH — CRUD (satu baris = satu tema berisi 8-12 kata)
+  // ============================================================
+  .get("/word-search", async ({ user }) => {
+    const guard = guardBankSoal(user);
+    if (guard) return guard;
+    const rows = await db.select().from(bankSoalWordSearch).orderBy(bankSoalWordSearch.createdAt);
+    const data = rows.map(r => {
+      let words: unknown = [];
+      try { words = JSON.parse(r.words); } catch { /* data rusak: tampilkan tanpa kata */ }
+      return { ...r, words: Array.isArray(words) ? words : [] };
+    });
+    return { success: true, data };
+  })
+
+  .post("/word-search", async ({ body, user }) => {
+    const guard = guardBankSoal(user);
+    if (guard) return guard;
+    const { theme, description, difficulty, words } = body as any;
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
+    const check = checkWordSearchTheme(theme, words);
+    if (!check.ok) return new Response(JSON.stringify({ error: check.error }), { status: 400 });
+    const [result] = await db.insert(bankSoalWordSearch).values({
+      theme: theme.trim(), description: String(description ?? "").trim(), difficulty,
+      words: JSON.stringify(check.words), createdBy: user.id,
+    });
+    return { success: true, id: result.insertId };
+  })
+
+  .put("/word-search/:id", async ({ params, body, user }) => {
+    const guard = guardBankSoal(user);
+    if (guard) return guard;
+    const { theme, description, difficulty, words } = body as any;
+    if (!BASIC_DIFFICULTIES.includes(difficulty)) return badDifficulty();
+    const check = checkWordSearchTheme(theme, words);
+    if (!check.ok) return new Response(JSON.stringify({ error: check.error }), { status: 400 });
+    await db.update(bankSoalWordSearch).set({
+      theme: theme.trim(), description: String(description ?? "").trim(), difficulty, words: JSON.stringify(check.words),
+    }).where(eq(bankSoalWordSearch.id, Number(params.id)));
+    return { success: true };
+  })
+
+  .post("/word-search/bulk-delete", async ({ body, user }) => {
+    const guard = guardBankSoal(user);
+    if (guard) return guard;
+    const { ids } = body as { ids: number[] };
+    if (Array.isArray(ids) && ids.length > 0) {
+      await db.delete(bankSoalWordSearch).where(inArray(bankSoalWordSearch.id, ids.map(Number)));
+    }
+    return { success: true };
+  })
+
+  .delete("/word-search/:id", async ({ params, user }) => {
+    const guard = guardBankSoal(user);
+    if (guard) return guard;
+    await db.delete(bankSoalWordSearch).where(eq(bankSoalWordSearch.id, Number(params.id)));
     return { success: true };
   })
 

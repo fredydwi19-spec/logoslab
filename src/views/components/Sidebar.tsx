@@ -69,6 +69,10 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
               <span class="mr-2 text-sm transition-transform group-hover:scale-110"><i class="bi bi-puzzle"></i></span>
               <span class="text-xs tracking-wide">Bank Soal TTS</span>
             </a>
+            <a href="/dashboard/bank-soal/word-search" class="flex items-center px-5 py-2 text-blue-200 hover:text-highlight transition-all group">
+              <span class="mr-2 text-sm transition-transform group-hover:scale-110"><i class="bi bi-grid-3x3"></i></span>
+              <span class="text-xs tracking-wide">Bank Soal Word Search</span>
+            </a>
           </div>
         </div>
         ` : ''}
