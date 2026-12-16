@@ -2552,6 +2552,45 @@ function buildBaseMap() {
   });
   cityMap.base = cv;
 }
+// Papan nama gedung permainan di peta besar: nama gedung (baris 1) dan bentuk soalnya (baris 2)
+const MAP_GAME_TYPE = { LANTAI: 'Word Search', ALIM: 'TTS', TEMBOK: 'Fill the Blank', GERBANG: 'Quiz', TANGGA: 'Quiz bertingkat', QUIZ: 'Quiz', FILL_THE_BLANK: 'Fill the Blank', WORD_SEARCH: 'Word Search', CROSSWORD: 'TTS', MATERI: 'Materi' };
+function mapGameTags() {
+  const tags = [];
+  doors.forEach((d) => {
+    const k = d.place.kind;
+    if ((d.inner && k !== 'GERBANG') || k === 'IBADAT' || k === 'TEMBOK' || k === 'SOON' || !MAP_GAME_TYPE[k]) return; // penjaga gerbang ada di sisi dalam gerbang; Rumah Ibadat sudah bernama; Tembok mengikuti tempat kerja
+    const title = k === 'GERBANG' ? d.place.name : String(d.place.title || KIND[k].label); // gerbang: nama gerbang menggantikan tulisan gerbang biasa
+    tags.push({ x: d.x, z: d.z, title: title.length > 24 ? title.slice(0, 23) + '…' : title, type: k === 'GERBANG' ? 'Penjaga Gerbang · Quiz' : MAP_GAME_TYPE[k], color: (KIND[k] || KIND.SOON).color });
+  });
+  const site = tembok.site();
+  if (site) tags.push({ x: site.x, z: site.z, title: 'Tembok Nehemia ' + site.section + '/10', type: 'Fill the Blank', color: C.highlight, square: true });
+  return tags;
+}
+function drawGameTags(g, toX, toY, mapPx, placed) { // placed = kotak tulisan yang sudah ada, supaya papan tidak menimpanya
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cssW = g.canvas.clientWidth || 480, px = mapPx * Math.min(1.3, Math.max(1, 420 / cssW)); // di layar HP papan sedikit diperbesar
+  mapGameTags().forEach((t) => {
+    const x = toX(t.x), y = toY(t.z);
+    // Titik gedung
+    g.fillStyle = hex(t.color); g.strokeStyle = hex(C.primaryDark); g.lineWidth = px * 0.9;
+    if (t.square) { g.fillRect(x - px * 3, y - px * 3, px * 6, px * 6); g.strokeRect(x - px * 3, y - px * 3, px * 6, px * 6); }
+    else { g.beginPath(); g.arc(x, y, px * 3, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    // Papan nama di atas titik (geser ke bawah titik bila menimpa papan lain)
+    const f1 = '800 ' + Math.round(px * 4.2) + 'px Inter, sans-serif', f2 = '700 ' + Math.round(px * 3.4) + 'px Inter, sans-serif';
+    g.font = f1; const w1 = g.measureText(t.title).width; g.font = f2; const w2 = g.measureText(t.type).width;
+    const w = Math.max(w1, w2) + px * 6, h = px * 10.5;
+    // Coba di atas, bawah, kanan, lalu kiri titik; pilih yang pertama tidak menimpa tulisan lain
+    const gap = px * 5, spots = [[x, y - gap - h / 2], [x, y + gap + h / 2], [x + gap + w / 2, y], [x - gap - w / 2, y], [x, y - gap * 2 - h * 1.5], [x, y + gap * 2 + h * 1.5]];
+    const hits = ([cx, cy]) => placed.some((r) => cx - w / 2 < r.x + r.w && cx + w / 2 > r.x && cy - h / 2 < r.y + r.h && cy + h / 2 > r.y);
+    const [cx, cy] = spots.find((p) => !hits(p)) || spots[0];
+    const left = cx - w / 2, top = cy - h / 2;
+    placed.push({ x: left, y: top, w, h });
+    g.fillStyle = 'rgba(18,24,88,0.92)'; g.strokeStyle = hex(t.color); g.lineWidth = px * 0.8;
+    roundRect(g, left, top, w, h, px * 2.5); g.fill(); g.stroke();
+    g.fillStyle = '#FFFFFF'; g.font = f1; g.fillText(t.title, cx, top + h * 0.34);
+    g.fillStyle = hex(t.color === C.primary || t.color === C.roofDark ? C.highlight : t.color); g.font = f2; g.fillText(t.type, cx, top + h * 0.74);
+  });
+}
 function missionGoal() {
   const list = (missions.state && missions.state.missions) || [];
   const visit = list.find((m) => m.key === 'KUNJUNGI' && !m.done && m.place);
@@ -2567,10 +2606,15 @@ function paintMap(cv, cx, cz, scale, labels) {
   g.imageSmoothingEnabled = true;
   g.drawImage(cityMap.base, toX(MAP.x0), toY(MAP.z0), MAP.w * scale, MAP.h * scale);
   const px = Math.max(1, cv.width / 240); // ukuran titik mengikuti ukuran kanvas
+  const placed = []; // kotak tulisan nama tempat (untuk papan nama gedung)
   if (labels) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     MAP_LABELS.forEach(([x, z, text, kind]) => {
-      g.font = (kind === 'kawasan' ? '800 ' : '700 ') + Math.round(px * (kind === 'kawasan' ? 5.2 : 4.4)) + 'px Inter, sans-serif';
+      if (kind === 'gerbang') return; // nama gerbang ditulis di papan Penjaga Gerbang
+      const size = Math.round(px * (kind === 'kawasan' ? 5.2 : 4.4));
+      g.font = (kind === 'kawasan' ? '800 ' : '700 ') + size + 'px Inter, sans-serif';
+      const tw = g.measureText(text).width;
+      placed.push({ x: toX(x) - tw / 2, y: toY(z) - size * 0.6, w: tw, h: size * 1.2 });
       g.lineWidth = px * 1.6; g.strokeStyle = 'rgba(255,255,255,0.9)';
       g.fillStyle = kind === 'gerbang' ? hex(C.accent) : kind === 'alam' ? hex(C.success) : hex(C.primaryDark);
       g.strokeText(text, toX(x), toY(z)); g.fillText(text, toX(x), toY(z));
@@ -2593,15 +2637,13 @@ function paintMap(cv, cx, cz, scale, labels) {
       g.closePath(); g.fill();
     }
   }
-  // Tempat kerja Tembok Nehemia yang sedang dibangun: kotak Highlight bergaris Primary
-  const site = tembok.site();
-  if (site) {
-    g.fillStyle = hex(C.highlight); g.strokeStyle = hex(C.primaryDark); g.lineWidth = px * 0.9;
-    g.fillRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6); g.strokeRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6);
-    if (labels) {
-      g.font = '800 ' + Math.round(px * 4.4) + 'px Inter, sans-serif'; g.textAlign = 'center'; g.lineWidth = px * 1.6; g.strokeStyle = 'rgba(255,255,255,0.9)';
-      g.fillStyle = hex(C.primaryDark); const t = 'Tembok Nehemia ' + site.section + '/10';
-      g.strokeText(t, toX(site.x), toY(site.z) - px * 7); g.fillText(t, toX(site.x), toY(site.z) - px * 7);
+  // Gedung permainan: di peta besar titik + papan nama; di peta kecil hanya kotak tempat kerja Tembok Nehemia
+  if (labels) drawGameTags(g, toX, toY, px, placed);
+  else {
+    const site = tembok.site();
+    if (site) {
+      g.fillStyle = hex(C.highlight); g.strokeStyle = hex(C.primaryDark); g.lineWidth = px * 0.9;
+      g.fillRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6); g.strokeRect(toX(site.x) - px * 3, toY(site.z) - px * 3, px * 6, px * 6);
     }
   }
   // Warga yang bisa diajak bicara

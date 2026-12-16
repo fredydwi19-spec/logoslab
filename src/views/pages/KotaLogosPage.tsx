@@ -297,11 +297,11 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <button type="button" id="kota-map-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup peta"><i class="bi bi-x-lg"></i></button>
       </div>
       <div id="kota-map-box" class="flex-1 min-h-0 p-2 sm:p-3 flex items-center justify-center">
-        <canvas id="kota-map-canvas" class="block rounded-2xl" role="img" aria-label="Peta Yerusalem: posisimu, rumah game dan materi, warga, dan tempat-tempat penting"></canvas>
+        <canvas id="kota-map-canvas" class="block rounded-2xl" role="img" aria-label="Peta Yerusalem: posisimu, gedung permainan beserta namanya, warga, dan tempat-tempat penting"></canvas>
       </div>
       <ul class="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-[11px] font-bold text-white/80">
         <li><i class="bi bi-caret-up-fill text-accent"></i> Kamu</li>
-        <li><i class="bi bi-house-door-fill text-highlight"></i> Rumah game / materi (warna = jenis)</li>
+        <li><i class="bi bi-geo-alt-fill text-highlight"></i> Gedung permainan (nama dan bentuk soal)</li>
         <li><i class="bi bi-circle-fill text-white"></i> Pemain lain</li>
         <li><i class="bi bi-person-fill text-highlight"></i> Warga (bisa diajak bicara)</li>
         <li id="kota-map-goal" class="hidden"><i class="bi bi-bullseye text-success"></i> Tujuan misi hari ini</li>
@@ -438,7 +438,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=48"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=52"></script>
 </body>
 </html>`;
 }
