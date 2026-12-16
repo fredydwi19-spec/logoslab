@@ -1,7 +1,7 @@
 // Tes permainan Lantai Huruf (src/utils/lantaiHuruf.ts) dan API /api/kota/lantai.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
-import { makeFloor, publicFloor, matchSegment, segmentCells, lantaiScore, todayThemeIndex, findWordCells, WORD_POINTS, TIME_BONUS_MAX, type LantaiTheme } from "../utils/lantaiHuruf";
+import { makeFloor, publicFloor, scrollLine, matchSegment, segmentCells, lantaiScore, todayThemeIndex, findWordCells, WORD_POINTS, TIME_BONUS_MAX, type LantaiTheme } from "../utils/lantaiHuruf";
 import { wordSearchPbMudah, wordSearchPbSedang, wordSearchPbSulit } from "../db/seed/wordSearchPb";
 
 let id = 0;
@@ -29,6 +29,27 @@ describe("makeFloor", () => {
     const text = JSON.stringify(publicFloor(makeFloor(themes[0]!)!));
     expect(text).not.toContain('"cells"');
     expect(text).not.toContain('"explanation"');
+  });
+
+  it("gulungan rusak: satu baris per kata, kata yang dicari tidak pernah tertulis di baris itu", () => {
+    for (const t of themes) {
+      const f = makeFloor(t)!;
+      const lines = publicFloor(f).lines;
+      expect(lines.length).toBe(f.words.length);
+      lines.forEach((parts, i) => {
+        expect(parts.length).toBeGreaterThanOrEqual(2);
+        const word = f.words[i]!.word;
+        expect(parts.join(word).toUpperCase()).toContain(word);
+        expect(new RegExp(`(?<![\\p{L}])${word}(?![\\p{L}])`, "iu").test(parts.join(" "))).toBe(false);
+      });
+    }
+  });
+
+  it("scrollLine: kata di dalam penjelasan menjadi bagian robek; jika tidak ada, robek di awal", () => {
+    expect(scrollLine("PETRUS", "Simon yang diberi nama Petrus, artinya batu karang.")).toEqual(["Simon yang diberi nama ", ", artinya batu karang."]);
+    expect(scrollLine("SIMON", "Simon orang Zelot, bukan Simon Petrus.")).toEqual(["", " orang Zelot, bukan ", " Petrus."]);
+    expect(scrollLine("ANDREAS", "Saudara Simon Petrus.")).toEqual(["", ": Saudara Simon Petrus."]);
+    expect(scrollLine("YAKOBUS", "Yakobusan bukan; Yakobus ya.")).toEqual(["Yakobusan bukan; ", " ya."]);
   });
 
   it("tema rusak atau kata terlalu sedikit ditolak", () => {

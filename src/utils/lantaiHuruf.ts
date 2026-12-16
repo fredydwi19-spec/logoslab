@@ -65,10 +65,26 @@ export function makeFloor(theme: LantaiTheme): LantaiFloor | null {
 }
 
 /** Versi lantai untuk browser: huruf dan daftar kata saja, tanpa letak kata dan penjelasan. */
+/**
+ * Satu baris gulungan rusak di Rumah Penyalin: penjelasan kata dengan kata itu sebagai bagian yang robek.
+ * parts = potongan teks; di antara dua potongan ada satu bagian robek (diisi kata itu setelah ditemukan).
+ * Jika kata tidak muncul di penjelasannya, bagian robek diletakkan di awal: "____: penjelasan".
+ */
+export function scrollLine(word: string, explanation: string): string[] {
+  const text = explanation.trim();
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\p{L}])${escaped}(?![\\p{L}])`, "giu");
+  const parts = text.split(re);
+  if (parts.length > 1) return parts;
+  return ["", text ? ": " + text : ""];
+}
+
 export function publicFloor(floor: LantaiFloor) {
   return {
     themeId: floor.themeId, theme: floor.theme, description: floor.description, level: floor.level,
     gridSize: floor.gridSize, grid: floor.grid, words: floor.words.map((w) => w.word),
+    // Gulungan rusak: kata yang dicari sudah dikirim di "words", jadi penjelasan berlubang ini tidak membocorkan letak kata
+    lines: floor.words.map((w) => scrollLine(w.word, w.explanation)),
     timeLimit: TIME_LIMIT_SEC[floor.level], pointsPerWord: WORD_POINTS[floor.level],
   };
 }

@@ -180,7 +180,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <i class="bi bi-grid-3x3-gap-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-lantai-title" class="font-heading font-extrabold text-lg leading-tight">Lantai Huruf</h2>
-          <p class="text-[11px] uppercase tracking-widest text-highlight">Halaman Para Penyalin</p>
+          <p class="text-[11px] uppercase tracking-widest text-highlight">Rumah Penyalin</p>
         </div>
         <button type="button" id="kota-lantai-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
@@ -410,7 +410,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=44"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=46"></script>
 </body>
 </html>`;
 }

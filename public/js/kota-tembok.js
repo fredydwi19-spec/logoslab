@@ -3,7 +3,7 @@
 // menentukan bagian mana yang sedang dibangun dan setinggi apa. Satu blok batu di layar = 5 batu.
 // Tempat kerja (perancah, papan mandor, papan nama) pindah ke bagian berikutnya setiap kali satu bagian pulih.
 // Semua teks dari server dipasang dengan textContent.
-import { BREACHES, insideWall } from './kota-tempat.js?v=7';
+import { BREACHES, insideWall } from './kota-tempat.js?v=8';
 
 const COURSES = 20;            // lapis batu per bagian
 const PER_COURSE = 30;         // blok per lapis (20 x 30 = 600 blok)

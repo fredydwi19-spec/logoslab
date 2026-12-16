@@ -34,7 +34,7 @@ export const KamusKataView = () => `
       <p x-show="loading" class="mt-6 text-white/70 text-sm">Memuat kamus...</p>
       <p x-show="error" class="mt-6 text-red-200 bg-error/30 rounded-xl p-3 text-sm" x-text="error" style="display:none"></p>
       <div x-show="!loading && !error && words.length === 0" class="mt-6 rounded-2xl bg-white/10 p-6 text-center text-sm text-white/80" style="display:none">
-        Kamus masih kosong. Pergi ke <b>Halaman Para Penyalin</b> di Kota Logos (antara Pasar Kota dan Pasar Domba) untuk mulai mengumpulkan kata.
+        Kamus masih kosong. Pergi ke <b>Rumah Penyalin</b> di Kota Logos (Halaman Para Penyalin, antara Pasar Kota dan Pasar Domba) untuk mulai mengumpulkan kata.
       </div>
       <p x-show="!loading && words.length > 0 && shown().length === 0" class="mt-6 text-white/70 text-sm" style="display:none">Tidak ada kata yang cocok.</p>
 

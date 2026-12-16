@@ -9,10 +9,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=7';
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=5';
-import { createNehemiahWall } from './kota-tembok.js?v=7';
-import { createGatekeepers } from './kota-gerbang.js?v=2';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=8';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=7';
+import { createNehemiahWall } from './kota-tembok.js?v=8';
+import { createGatekeepers } from './kota-gerbang.js?v=3';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -341,7 +341,7 @@ const PATHS = {
   air: [[50, 62], [70, 62], [79, 65], [96, 68], [108, 40], [114, -26], [ST_E.x2, ST_E.z2]],
   lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]],
   ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR],
-  penyalin: [[-11.3, -66], [LETTER_FLOOR.x + MAX_SIDE / 2 + 0.6, -66]], // berhenti di tepi Lantai Huruf
+  penyalin: [[-11.3, -66], [SCRIBE_HALL.x + SCRIBE_HALL.half + 0.4, -66]], // berhenti di pintu Rumah Penyalin
   tembok: [[-62, 22], [-84, 21], [NEHEMIA_YARD.x + 3, NEHEMIA_YARD.z + 2]]  // dari Kota Atas ke halaman kerja Tembok Nehemia
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
@@ -777,60 +777,146 @@ REGIONS.forEach((r, ri) => {
 });
 tower();
 ibadat();
-scribeYard();
+const SCRIBE_SPOTS = []; // letak para penyalin (diisi scribeHall)
+const scribeQuills = []; // pena bulu yang bergerak di meja tulis
+scribeHall();
 // Lantai Huruf (Word Search sambil berjalan) di halaman yang sama; logikanya di kota-lantai.js
-const lantai = createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn });
+const lantai = createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn,
+  // Selama animasi gulungan pulih: kamera diputar menghadap gulungan besar di dinding barat
+  look: (x, z) => { state.yaw = Math.atan2(state.x - x, state.z - z); state.pitch = 0.3; } });
 doors.push(lantai.door);
 // Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat; logikanya di kota-tembok.js
 const tembok = createNehemiahWall({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn, addLine, colliders, WALL });
 doors.push(tembok.door);
 
-// ---------- Halaman Para Penyalin ----------
-// Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di sisi barat berdiri Rumah Penyalin Gulungan:
-// pintunya membuka permainan "Gulungan Rusak" (TTS dari Bank Soal, halaman /kota/gulungan).
-function scribeYard() {
+// ---------- Halaman Para Penyalin dan Rumah Penyalin ----------
+// Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di tengahnya Rumah Penyalin: ruang kerja besar para
+// penyalin gulungan (Matius 13:52). Pintu lebar di sisi timur; atap hanya menutupi tepi ruangan (lubang besar di tengah
+// supaya Lantai Huruf terang). Di dalam: empat penyalin bekerja di meja tulis (sisi utara dan selatan), rak gulungan dan
+// gulungan rusak besar di dinding barat (dibuat kota-lantai.js), dan meja kepala penyalin untuk "Gulungan Rusak" (TTS).
+// Letak orang-orangnya (dibuat bersama warga lain) disimpan di SCRIBE_SPOTS; pena bulu yang bergerak di scribeQuills.
+function scribeHall() {
   const y = groundHeight(PENYALIN.x, PENYALIN.z);
   const pave = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(PENYALIN.r - 3, PENYALIN.r - 3, 1, 56), 3), surf('jalan', 0xEFE3C8));
   pave.position.set(PENYALIN.x, y - 0.45, PENYALIN.z); pave.receiveShadow = true; scene.add(pave);
 
-  const { x, z } = SCRIBE_HOUSE, w = 9, d = 7, h = 5.2;
+  const { x: X0, z: Z0, half: H, h, t, door: DH } = SCRIBE_HALL;
   const g = new THREE.Group();
-  houseShell(g, w, h, d, surf('plester', LIME), { windows: [-3, 3] });
-  // Pintu lebar berambang batu, dua tiang, dan kain peneduh emas
-  g.add(solid(boxGeo(1.8, 2.5, 0.14, 1.2), surf('kayu'), 0, 1.25, d / 2 + 0.04));
-  g.add(solid(boxGeo(2.6, 0.4, 0.3, 1.2), surf('tembok'), 0, 2.7, d / 2 + 0.1));
-  const cloth = solid(new THREE.BoxGeometry(4.2, 0.06, 2), mat(C.highlight), 0, 3.15, d / 2 + 1.0);
-  cloth.rotation.x = 0.22; g.add(cloth);
-  [-2, 2].forEach((px) => g.add(solid(boxGeo(0.14, 3, 0.14, 1), surf('kayu'), px, 1.5, d / 2 + 1.9)));
-  // Lambang gulungan besar di atas pintu
-  const parchment = mat(0xEBDDBA), rod = mat(0x5A3E26);
-  const sheet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.05), parchment); sheet.position.set(0, h - 0.9, d / 2 + 0.16); g.add(sheet);
-  [-1.25, 1.25].forEach((ox) => {
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.2, 12), parchment); roll.position.set(ox, h - 0.9, d / 2 + 0.2); g.add(roll);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), rod); knob.position.set(ox, h - 0.9, d / 2 + 0.2); g.add(knob);
+  g.position.set(X0, y, Z0);
+  const plaster = surf('plester', LIME), trim = surf('plester2', LIME_DIM), stone = surf('tembok'), wood = surf('kayu');
+  const parchment = mat(0xEBDDBA), rod = mat(0x5A3E26), ink = mat(0x2B2118);
+  const gold = mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.9 });
+  // Kotak padat dengan penghalang (koordinat dalam gedung: x ke timur, z ke selatan)
+  const part = (lx, lz, sx, sy, sz, material, y0 = 0, block = true) => {
+    g.add(solid(boxGeo(sx, sy, sz, 2.5), material, lx, y0 + sy / 2, lz));
+    if (block) addBox(X0 + lx, Z0 + lz, sx / 2, sz / 2);
+  };
+  // Dinding: barat, utara, selatan utuh; timur terbelah pintu selebar 2 x DH dengan ambang di atasnya
+  part(-H + t / 2, 0, t, h, 2 * H, plaster);
+  part(0, -H + t / 2, 2 * H, h, t, plaster);
+  part(0, H - t / 2, 2 * H, h, t, plaster);
+  const eastLen = H - DH;
+  [-1, 1].forEach((side) => part(H - t / 2, side * (DH + eastLen / 2), t, h, eastLen, plaster));
+  part(H - t / 2, 0, t, h - 4.4, 2 * DH, plaster, 4.4, false);
+  g.add(solid(boxGeo(0.5, 0.45, 2 * DH + 1, 1.2), stone, H + 0.05, 4.6, 0)); // ambang batu
+  // Atap datar di tepi ruangan (lubang di atas Lantai Huruf), balok kayu, dan tembok pembatas di atas dinding
+  const roof = { w: 3.5, e: 2.3, ns: 3.2 }; // lebar atap: sisi barat, timur, utara/selatan
+  [[-H + roof.w / 2, 0, roof.w, 2 * H], [H - roof.e / 2, 0, roof.e, 2 * H], [0, -H + roof.ns / 2, 2 * H, roof.ns], [0, H - roof.ns / 2, 2 * H, roof.ns]]
+    .forEach(([lx, lz, sx, sz]) => g.add(solid(boxGeo(sx, 0.3, sz, 2.5), trim, lx, h + 0.15, lz)));
+  [[0, -H + 0.11, 2 * H + 0.2, 0.22], [0, H - 0.11, 2 * H + 0.2, 0.22], [-H + 0.11, 0, 0.22, 2 * H + 0.2], [H - 0.11, 0, 0.22, 2 * H + 0.2]]
+    .forEach(([lx, lz, sx, sz]) => g.add(solid(boxGeo(sx, 0.6, sz, 2.5), plaster, lx, h + 0.6, lz)));
+  const beams = [];
+  for (let k = -H + 2; k <= H - 2; k += 2.6) {
+    [[k, -H + roof.ns / 2, 0.22, roof.ns], [k, H - roof.ns / 2, 0.22, roof.ns]].forEach(([lx, lz, sx, sz]) => { const b = new THREE.BoxGeometry(sx, 0.26, sz); b.translate(lx, h - 0.13, lz); beams.push(b); });
+    [[-H + roof.w / 2, k, roof.w, 0.22], [H - roof.e / 2, k, roof.e, 0.22]].forEach(([lx, lz, sx, sz]) => { const b = new THREE.BoxGeometry(sx, 0.26, sz); b.translate(lx, h - 0.13, lz); beams.push(b); });
+  }
+  const beamMesh = new THREE.Mesh(mergeGeometries(beams), wood); beamMesh.castShadow = true; g.add(beamMesh);
+  // Tiang kayu di sudut lubang atap
+  [[-H + roof.w, -H + roof.ns], [-H + roof.w, H - roof.ns], [H - roof.e, -H + roof.ns], [H - roof.e, H - roof.ns]].forEach(([lx, lz]) => {
+    g.add(solid(boxGeo(0.34, h, 0.34, 1.2), wood, lx, h / 2, lz));
+    colliders.push({ x: X0 + lx, z: Z0 + lz, r: 0.3 });
   });
-  [-0.6, -0.2, 0.2, 0.6].forEach((ly) => g.add(mesh(new THREE.BoxGeometry(1.8, 0.05, 0.01), 0x6B4E2E, 0, h - 0.9 + ly * 0.8, d / 2 + 0.19)));
-  // Meja penyalin di serambi dengan gulungan terbuka dan tempat tinta
-  g.add(solid(boxGeo(1.6, 0.8, 0.8, 1), surf('kayu'), -3.2, 0.4, d / 2 + 1.3));
-  const open = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.02, 0.5), parchment); open.position.set(-3.2, 0.82, d / 2 + 1.3); g.add(open);
-  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 10), 0x2B2118, -2.6, 0.88, d / 2 + 1.1));
-  const lamp = solid(new THREE.SphereGeometry(0.16, 10, 8), mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.9 }), 1.3, 2.3, d / 2 + 0.2); g.add(lamp);
-  g.add(solid(boxGeo(w, 4, d, 2.5), surf('plester', LIME), 0, -2, 0)); // fondasi
-  const gy = groundHeight(x, z);
-  g.position.set(x, gy, z);
-  g.rotation.y = Math.atan2(SCRIBE_HOUSE.faceX - x, SCRIBE_HOUSE.faceZ - z);
+  // Jendela tinggi (gelap, menembus dinding)
+  const dark = mat(0x2B2118);
+  [-9, -4.5, 0, 4.5, 9].forEach((k) => [-1, 1].forEach((side) => g.add(solid(new THREE.BoxGeometry(0.9, 1.1, t + 0.1), dark, k, 5.6, side * (H - t / 2)))));
+  [-8, -3, 3, 8].forEach((k) => g.add(solid(new THREE.BoxGeometry(t + 0.1, 1.1, 0.9), dark, -H + t / 2, 5.6, k)));
+  // Muka timur: daun pintu terbuka menempel dinding dalam, kain peneduh emas, dua tiang, lambang gulungan, pelita
+  [-1, 1].forEach((side) => g.add(solid(boxGeo(0.1, 4.2, 1.7, 1.2), wood, H - t - 0.08, 2.1, side * (DH + 0.9))));
+  const cloth = solid(new THREE.BoxGeometry(2.2, 0.06, 5.4), mat(C.highlight), H + 1.1, 4.95, 0);
+  cloth.rotation.z = -0.22; g.add(cloth);
+  [-2.5, 2.5].forEach((pz) => { g.add(solid(boxGeo(0.16, 4.6, 0.16, 1), wood, H + 2.1, 2.3, pz)); colliders.push({ x: X0 + H + 2.1, z: Z0 + pz, r: 0.25 }); });
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.0, 2.4), parchment); sheet.position.set(H + 0.16, 6.15, 0); g.add(sheet);
+  [-1.25, 1.25].forEach((oz) => {
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.2, 12), parchment); roll.position.set(H + 0.2, 6.15, oz); g.add(roll);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), rod); knob.position.set(H + 0.2, 6.15, oz); g.add(knob);
+  });
+  [-0.6, -0.2, 0.2, 0.6].forEach((ly) => g.add(mesh(new THREE.BoxGeometry(0.01, 0.05, 1.8), 0x6B4E2E, H + 0.19, 6.15 + ly * 0.8, 0)));
+  const lamp = (lx, ly, lz) => { g.add(solid(new THREE.SphereGeometry(0.15, 10, 8), gold, lx, ly, lz)); };
+  [-2.6, 2.6].forEach((lz) => lamp(H + 0.25, 3.2, lz));
+
+  // ----- Isi ruangan -----
+  // Meja tulis miring dengan gulungan terbuka, tempat tinta, pelita kecil, dan pena bulu (bergerak di scribeQuills)
+  const desk = (lx, lz, face) => { // face: +1 = penyalin di sisi z lebih besar, menghadap utara; -1 sebaliknya
+    const d = new THREE.Group(); d.position.set(lx, 0, lz);
+    d.add(solid(boxGeo(1.5, 0.75, 0.6, 1), wood, 0, 0.375, 0));
+    const top = solid(boxGeo(1.6, 0.06, 0.75, 1), wood, 0, 0.86, 0); top.rotation.x = face * 0.25; d.add(top);
+    const page = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.5), parchment); page.position.set(-0.1, 0.9, 0); page.rotation.x = face * 0.25; d.add(page);
+    [-0.6, 0.4].forEach((o) => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 10), parchment); r.rotation.x = Math.PI / 2; r.position.set(o, 0.93, 0); d.add(r); });
+    d.add(solid(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), ink, 0.62, 0.95, face * 0.12));
+    lamp(lx - 0.7, 1.05, lz); d.add(solid(boxGeo(0.12, 0.16, 0.12, 1), stone, -0.7, 0.98, 0));
+    const quill = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.02, 0.38, 5), mat(0xF4F0E6));
+    quill.position.set(0.05, 1.08, face * 0.12); quill.rotation.z = 0.5; d.add(quill);
+    scribeQuills.push({ m: quill, x0: 0.05, phase: Math.random() * 6 });
+    g.add(d);
+    addBox(X0 + lx, Z0 + lz, 0.8, 0.4);
+    SCRIBE_SPOTS.push({ x: X0 + lx, z: Z0 + lz + face * 0.85, heading: face > 0 ? Math.PI : 0 });
+  };
+  [-5, 4.5].forEach((lx) => { desk(lx, -H + 2.1, -1); desk(lx, H - 2.1, 1); });
+  // Rak gulungan di dinding barat, di kiri-kanan gulungan besar (ujung-ujung gulungan tergulung tampak di setiap kotak)
+  const rolls = [];
+  [-1, 1].forEach((side) => {
+    const cz = side * 8.6;
+    // Papan belakang, dua sisi, dan lima papan rak; gulungan menonjol sedikit dari depan rak
+    part(-H + t + 0.06, cz, 0.12, 3.2, 5.6, wood, 0, false);
+    [-1, 1].forEach((e) => g.add(solid(boxGeo(0.7, 3.2, 0.1, 1), wood, -H + t + 0.35, 1.6, cz + e * 2.8)));
+    for (let row = 0; row < 5; row++) g.add(solid(boxGeo(0.7, 0.07, 5.6, 1), wood, -H + t + 0.35, 0.05 + row * 0.75, cz));
+    addBox(X0 - H + t + 0.35, Z0 + cz, 0.35, 2.85);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 8; k++) {
+      const c = new THREE.CylinderGeometry(0.11, 0.11, 0.7, 8); c.rotateZ(Math.PI / 2);
+      c.translate(-H + t + 0.42, 0.2 + row * 0.75, cz - 2.45 + k * 0.7 + (row % 2) * 0.12);
+      rolls.push(c);
+    }
+  });
+  const rollMesh = new THREE.Mesh(mergeGeometries(rolls), parchment); rollMesh.castShadow = true; g.add(rollMesh);
+  // Meja kepala penyalin (Gulungan Rusak, TTS) di sudut barat daya, menghadap ruangan
+  const headDesk = { lx: -H + 2.4, lz: 4.6 };
+  part(headDesk.lx, headDesk.lz, 0.9, 0.85, 2.2, wood);
+  g.add(solid(boxGeo(1.05, 0.08, 2.4, 1), surf('kayu', 0xD9C3A0), headDesk.lx, 0.89, headDesk.lz));
+  const torn = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.1), parchment); torn.position.set(headDesk.lx, 0.95, headDesk.lz); torn.rotation.y = 0.2; g.add(torn);
+  [[0, 0.98, -0.75], [0.1, 0.98, 0.8]].forEach(([ox, oy, oz]) => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 10), parchment); r.rotation.z = Math.PI / 2; r.position.set(headDesk.lx + ox, oy, headDesk.lz + oz); g.add(r); });
+  lamp(headDesk.lx + 0.2, 1.05, headDesk.lz - 1.0);
+  SCRIBE_SPOTS.push({ x: X0 + headDesk.lx - 1.0, z: Z0 + headDesk.lz, heading: Math.PI / 2, head: true });
+  // Cahaya hangat di bawah atap (dinding barat dan sisi utara/selatan)
+  const glow = new THREE.PointLight(0xFFD9A0, 14, 18, 1.2); glow.position.set(-H + 3, 4.5, 0); g.add(glow);
+  const glow2 = new THREE.PointLight(0xFFD9A0, 8, 16, 1.2); glow2.position.set(2, 5.5, 0); g.add(glow2);
+  // Fondasi
+  g.add(solid(boxGeo(2 * H, 4, 2 * H, 2.5), plaster, 0, -2.001, 0));
   scene.add(g); solids.push(g);
-  addBox(x, z, w / 2 + 0.3, d / 2, g.rotation.y);
-  const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
-  // meja serambi dan tiang kain juga menghalangi
-  const side = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
-  colliders.push({ x: x + side.x * -3.2 + dir.x * (d / 2 + 1.3), z: z + side.z * -3.2 + dir.z * (d / 2 + 1.3), r: 0.9 });
-  [-2, 2].forEach((px) => colliders.push({ x: x + side.x * px + dir.x * (d / 2 + 1.9), z: z + side.z * px + dir.z * (d / 2 + 1.9), r: 0.25 }));
-  const place = { kind: 'GULUNGAN', title: 'Gulungan Rusak', region: 'Halaman Para Penyalin' };
-  const sign = label(['RUMAH PENYALIN · TTS', 'Gulungan Rusak'], { width: 600 });
-  sign.position.set(x, gy + h + 2.6, z);
+  // Tempayan gulungan di sudut-sudut
+  [[-H + 1.2, -H + 1.2], [-H + 1.2, H - 1.2], [H - 1.4, -H + 1.4], [H - 1.4, H - 1.4]].forEach(([lx, lz], i) => {
+    prop('tempayan', 0.8, X0 + lx, Z0 + lz, i);
+    colliders.push({ x: X0 + lx, z: Z0 + lz, r: 0.45 });
+  });
+
+  const sign = label(['RUMAH PENYALIN', 'Lantai Huruf · Gulungan Rusak'], { width: 600 });
+  sign.position.set(X0 + H + 1, y + h + 3.2, Z0);
   scene.add(sign);
-  doors.push({ x: x + dir.x * (d / 2 + 1.4), z: z + dir.z * (d / 2 + 1.4), yaw: Math.atan2(dir.x, dir.z), place, region: place.region });
+  const place = { kind: 'GULUNGAN', title: 'Gulungan Rusak', region: 'Halaman Para Penyalin' };
+  const tts = label(['MEJA KEPALA PENYALIN · TTS', 'Gulungan Rusak'], { width: 600 });
+  tts.position.set(X0 + headDesk.lx + 0.4, y + 3.4, Z0 + headDesk.lz); tts.scale.multiplyScalar(0.7);
+  scene.add(tts);
+  // Berdiri di depan meja, menghadap ke barat (kamera di timur)
+  doors.push({ x: X0 + headDesk.lx + 1.25, z: Z0 + headDesk.lz, yaw: Math.PI / 2, place, region: place.region });
 }
 
 // ---------- Ciri tiap kawasan ----------
@@ -1313,6 +1399,13 @@ function addStander(person, x, z, heading, talk = null) {
 const gerbang = createGatekeepers({ THREE, scene, makePerson, addStander, colliders, loggedIn: !!data.loggedIn, toast,
   look: { tunic: C.madder, sash: C.brown, headCloth: C.wool, skin: SKINS[1], shaft: C.trunk, tip: C.wool } });
 doors.push(...gerbang.doors);
+// Para penyalin di Rumah Penyalin: empat orang di meja tulis dan kepala penyalin di mejanya (letak dari scribeHall)
+SCRIBE_SPOTS.forEach((sp, i) => {
+  const look = { model: 'pria', tunic: sp.head ? C.white : C.linen, sash: sp.head ? C.indigo : [C.brown, C.olive, C.madder, C.indigo][i % 4],
+    headCloth: sp.head ? C.indigo : [C.white, C.wool, C.linen, C.white][i % 4], skin: SKINS[(i + 1) % SKINS.length] };
+  addStander(makePerson(look), sp.x, sp.z, sp.heading);
+  colliders.push({ x: sp.x, z: sp.z, r: 0.4 });
+});
 const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
 if (models.pria || models.wanita) {
   // Jalur jalan warga (urutan sama dengan WALKERS di kota-warga.js), mengikuti jalan batu
@@ -2581,8 +2674,9 @@ let first = true;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   update(dt, clock.elapsedTime);
-  lantai.update();
+  lantai.update(dt);
   tembok.update(dt);
+  scribeQuills.forEach((q) => { const k = clock.elapsedTime * 2.4 + q.phase; q.m.position.x = q.x0 + Math.sin(k) * 0.12; q.m.rotation.z = 0.5 + Math.sin(k * 1.7) * 0.18; });
   updateLive(dt, clock.elapsedTime);
   renderer.render(scene, camera);
   if (first) { first = false; ui.loading.classList.add('hidden'); }

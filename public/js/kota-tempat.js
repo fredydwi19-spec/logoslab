@@ -44,11 +44,13 @@ export const GETHSEMANE = { x: 135, z: -28 }; // Taman Getsemani di kaki Bukit Z
 export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
 // Rumah Ibadat (sinagoge) di selatan pasar, di tepi jalan ke Kota Daud: tempat gulungan kitab (materi) dibaca (Lukas 4:16-20)
 export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
-// Halaman Para Penyalin: lapangan datar antara Pasar Kota dan Pasar Domba. Rumah Penyalin Gulungan (permainan TTS
-// "Gulungan Rusak") di sisi barat menghadap ke timur, dan Lantai Huruf (Word Search berjalan kaki) di tengah halaman.
+// Halaman Para Penyalin: lapangan datar antara Pasar Kota dan Pasar Domba. Di tengahnya berdiri Rumah Penyalin, ruang
+// kerja para penyalin gulungan (26 x 26 m, pintu di sisi timur, atap berlubang di tengah supaya terang). Di dalamnya:
+// Lantai Huruf (Word Search berjalan kaki) di tengah ruangan, gulungan rusak besar di dinding barat, dan meja kepala
+// penyalin untuk "Gulungan Rusak" (TTS). half = setengah lebar, h = tinggi dinding, door = setengah lebar pintu.
 export const PENYALIN = { x: -46, z: -66, r: 22 };
-export const SCRIBE_HOUSE = { x: -66, z: -66, faceX: -40, faceZ: -66 };
-export const LETTER_FLOOR = { x: -37, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m
+export const SCRIBE_HALL = { x: -49, z: -66, half: 13, h: 7.5, t: 0.5, door: 1.8 };
+export const LETTER_FLOOR = { x: -48.4, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m
 // Tembok Nehemia (permainan Fill the Blank): 10 bagian tembok kota yang runtuh, dibangun kembali bersama bagian demi
 // bagian (Nehemia 3). Setiap bagian = celah selebar 2 x BREACH_HALF meter di garis WALL: [nomor sisi WALL, posisi 0-1
 // di sisi itu], urut searah jarum jam mulai dari tembok barat dekat Kota Atas. Tempat dipilih yang jauh dari gerbang,

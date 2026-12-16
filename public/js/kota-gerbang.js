@@ -2,7 +2,7 @@
 // diuji dengan 5 soal Quiz dari Bank Soal, satu per satu, 20 detik per soal. Lulus (minimal 4 benar) = cap gerbang
 // di surat jalan; keempat cap = lencana "Peziarah Gerbang". Kunci jawaban dan batas waktu dicek di server.
 // Semua teks dari server dipasang dengan textContent.
-import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=7';
+import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=8';
 
 const API = '/api/kota/gerbang/';
 const $ = (id) => document.getElementById(id);
