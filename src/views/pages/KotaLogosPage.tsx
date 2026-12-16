@@ -272,6 +272,27 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
+  <!-- Batu Doa di Taman Getsemani: kisah doa Yesus (Lukas 22:39-46) -->
+  <div id="kota-batu" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-batu-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-book-half text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-batu-title" class="font-heading font-extrabold text-lg leading-tight">Batu Doa</h2>
+          <p class="text-[11px] uppercase tracking-widest text-highlight">Taman Getsemani</p>
+        </div>
+        <button type="button" id="kota-batu-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-sm text-white/90">
+        <p>Sesudah perjamuan malam, Yesus pergi ke Bukit Zaitun bersama murid-murid-Nya, ke taman yang bernama Getsemani. Ia menjauhkan diri dari mereka kira-kira sepelempar batu jauhnya, lalu berlutut dan berdoa:</p>
+        <blockquote class="rounded-2xl bg-white/10 px-4 py-3 font-semibold">"Ya Bapa-Ku, jikalau Engkau mau, ambillah cawan ini dari pada-Ku; tetapi bukanlah kehendak-Ku, melainkan kehendak-Mulah yang terjadi."</blockquote>
+        <p>Seorang malaikat dari langit menampakkan diri untuk memberi kekuatan kepada-Nya. Yesus sangat ketakutan dan makin bersungguh-sungguh berdoa; peluh-Nya menjadi seperti titik-titik darah yang bertetesan ke tanah.</p>
+        <p>Ketika kembali, Ia mendapati murid-murid-Nya sedang tidur karena dukacita, lalu berkata: "Bangunlah dan berdoalah, supaya kamu jangan jatuh ke dalam pencobaan."</p>
+        <p class="text-xs font-semibold text-highlight"><i class="bi bi-book-half mr-1"></i>Lukas 22:39-46; Matius 26:36-46</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Pilihan Quiz untuk Menara Pantau -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
@@ -324,7 +345,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=31"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=32"></script>
 </body>
 </html>`;
 }

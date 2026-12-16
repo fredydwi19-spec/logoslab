@@ -36,6 +36,7 @@ const KIND = {
   IBADAT: { color: C.white, label: 'Rumah Ibadat', icon: '¶' },
   RAK: { color: C.white, label: 'Lemari Gulungan', icon: '¶', verb: 'Buka', bi: 'bi-book-half' },
   MEJA: { color: C.white, label: 'Pejabat Rumah Ibadat', icon: '?', verb: 'Bicara', bi: 'bi-chat-quote-fill' },
+  BATU: { color: C.success, label: 'Taman Getsemani', icon: '·', verb: 'Baca', bi: 'bi-book-half' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -47,7 +48,7 @@ const ui = {
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
   enterIcon: $('kota-enter-icon'), enterLabel: $('kota-enter-label'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
-  jump: $('kota-jump'), tangga: $('kota-tangga'), ibadat: $('kota-ibadat'), ask: $('kota-ask'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
+  jump: $('kota-jump'), tangga: $('kota-tangga'), ibadat: $('kota-ibadat'), ask: $('kota-ask'), batu: $('kota-batu'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
 };
 
 // ---------- Renderer ----------
@@ -1097,11 +1098,18 @@ const PRAYER_ROCK = { x: GETHSEMANE.x - 5, z: GETHSEMANE.z + 7 }; // batu tempat
   const wall = new THREE.Mesh(mergeGeometries(pieces), surf('tembok'));
   wall.castShadow = wall.receiveShadow = true;
   scene.add(wall);
-  // Batu besar tempat berdoa
-  const rock = solid(new THREE.DodecahedronGeometry(1, 0), surf('batu-bait'), PRAYER_ROCK.x, groundHeight(PRAYER_ROCK.x, PRAYER_ROCK.z) + 0.35, PRAYER_ROCK.z);
-  rock.scale.set(1.5, 0.75, 1.15); rock.rotation.y = 0.6;
-  scene.add(rock);
-  colliders.push({ x: PRAYER_ROCK.x, z: PRAYER_ROCK.z, r: 1.4 });
+  // Batu doa: batu besar pipih dengan dua batu kecil di sampingnya, papan nama, dan titik "Baca" di depannya
+  const rockY = groundHeight(PRAYER_ROCK.x, PRAYER_ROCK.z);
+  [[0, 0, 1.25, 2.1, 0.8, 1.6, 0.6], [1.9, 0.9, 0.55, 0.9, 0.55, 0.8, 1.7], [-1.7, -1.0, 0.45, 0.8, 0.45, 0.7, 2.6]].forEach(([dx, dz, y, sx, sy, sz, rot]) => {
+    const rock = solid(new THREE.DodecahedronGeometry(1, 0), surf('batu-bait'), PRAYER_ROCK.x + dx, rockY + y * 0.5, PRAYER_ROCK.z + dz);
+    rock.scale.set(sx, sy, sz); rock.rotation.y = rot;
+    scene.add(rock);
+  });
+  colliders.push({ x: PRAYER_ROCK.x, z: PRAYER_ROCK.z, r: 1.9 });
+  const rockSign = label(['BATU', 'Doa'], { bg: 'rgba(22,163,74,0.88)', sub: '#FFFFFF' });
+  rockSign.position.set(PRAYER_ROCK.x, rockY + 3.6, PRAYER_ROCK.z); rockSign.scale.multiplyScalar(0.6); scene.add(rockSign);
+  const toCenter = Math.atan2(GETHSEMANE.x - PRAYER_ROCK.x, GETHSEMANE.z - PRAYER_ROCK.z);
+  doors.push({ x: PRAYER_ROCK.x + Math.sin(toCenter) * 2.9, z: PRAYER_ROCK.z + Math.cos(toCenter) * 2.9, yaw: toCenter, place: { kind: 'BATU', title: 'Batu Doa' }, region: 'Taman Getsemani', inner: true });
   // Pohon zaitun ditanam berbaris di dalam taman (tidak di jalan setapak dan di dekat batu)
   for (let x = x0 + 2.5; x < x1 - 1.5; x += lightMode ? 5 : 4) {
     for (let z = z0 + 2.5; z < z1 - 1.5; z += lightMode ? 5 : 4) {
@@ -1351,7 +1359,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
   if (e.code === 'Escape' && cityMap.open) closeMap();
-  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); }
+  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); ui.batu.classList.add('hidden'); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1440,6 +1448,7 @@ function enterDoor() {
   if (door.place.kind === 'IBADAT') { goInside(); return; }
   if (door.place.kind === 'RAK') { openIbadat(door.place.ib); return; }
   if (door.place.kind === 'MEJA') { openAsk(); return; }
+  if (door.place.kind === 'BATU') { ui.batu.classList.remove('hidden'); return; }
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
@@ -1565,6 +1574,7 @@ function answerAsk(question, entry) {
   }, 350);
 }
 $('kota-ask-close').addEventListener('click', closeAsk);
+$('kota-batu-close').addEventListener('click', () => ui.batu.classList.add('hidden'));
 askUi.form.addEventListener('submit', (e) => { e.preventDefault(); const q = askUi.input.value; askUi.input.value = ''; answerAsk(q); });
 // Saat mengetik, tombol huruf (W A S D, E, T, M) tidak menggerakkan tokoh; Escape tetap menutup panel
 askUi.input.addEventListener('keydown', (e) => { if (e.code === 'Escape') { closeAsk(); askUi.input.blur(); } e.stopPropagation(); });
@@ -1729,7 +1739,7 @@ const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden');
+  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden') || !ui.batu.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
