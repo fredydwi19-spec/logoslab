@@ -54,6 +54,7 @@ bun run start                     # Jalankan server tanpa mode watch
 bun run db:generate               # Buat file migrasi dari perubahan src/db/schema.ts
 bun run db:migrate                # Terapkan migrasi ke database MySQL
 bun run db:studio                 # Lihat isi database di browser
+bun run db:isi-bank-soal          # Isi Bank Soal Quiz & FTB dengan soal Perjanjian Baru (--ganti = hapus soal lama dulu)
 bun test                          # Jalankan tes
 bunx tsc --noEmit                 # Cek error TypeScript
 ```

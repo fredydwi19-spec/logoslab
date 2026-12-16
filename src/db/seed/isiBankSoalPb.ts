@@ -1,0 +1,134 @@
+// Mengisi Bank Soal Quiz (400 soal) dan Fill the Blank (200 soal) dengan soal pengetahuan isi Alkitab Perjanjian Baru.
+//
+// Cara pakai (dari folder proyek):
+//   bun run db:isi-bank-soal            → hanya menambah soal yang belum ada (soal lama tetap)
+//   bun run db:isi-bank-soal --ganti    → HAPUS semua soal Quiz & FTB di bank, lalu isi dengan soal baru
+//   bun run db:isi-bank-soal --cek      → hanya memeriksa data soal, tidak menyentuh database
+// Bank soal TTS tidak disentuh.
+import { quizPbMudah } from "./quizPbMudah";
+import { quizPbSedang } from "./quizPbSedang";
+import { quizPbSulit } from "./quizPbSulit";
+import { quizPbBonus } from "./quizPbBonus";
+import { ftbPbMudah, ftbPbSedang, ftbPbSulit } from "./ftbPb";
+
+/** [pertanyaan, jawaban benar, pengecoh 1, pengecoh 2, pengecoh 3, pembahasan] */
+export type QuizSeed = readonly [string, string, string, string, string, string];
+/** [teks dengan [kata] rumpang, pembahasan kata ke-1, pembahasan kata ke-2, ...] */
+export type FtbSeed = readonly [string, ...string[]];
+
+type QuizLevel = "MUDAH" | "SEDANG" | "SULIT" | "BONUS";
+type FtbLevel = "MUDAH" | "SEDANG" | "SULIT";
+
+const quizGroups: { level: QuizLevel; items: QuizSeed[]; target: number }[] = [
+  { level: "MUDAH", items: quizPbMudah, target: 100 },
+  { level: "SEDANG", items: quizPbSedang, target: 100 },
+  { level: "SULIT", items: quizPbSulit, target: 100 },
+  { level: "BONUS", items: quizPbBonus, target: 100 },
+];
+const ftbGroups: { level: FtbLevel; items: FtbSeed[]; target: number }[] = [
+  { level: "MUDAH", items: ftbPbMudah, target: 70 },
+  { level: "SEDANG", items: ftbPbSedang, target: 70 },
+  { level: "SULIT", items: ftbPbSulit, target: 60 },
+];
+
+const LETTERS = ["A", "B", "C", "D"] as const;
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+// ---------- Pemeriksaan data ----------
+const problems: string[] = [];
+
+const seenQuiz = new Set<string>();
+for (const g of quizGroups) {
+  if (g.items.length !== g.target) problems.push(`Quiz ${g.level}: ${g.items.length} soal (seharusnya ${g.target})`);
+  g.items.forEach((q, i) => {
+    const where = `Quiz ${g.level} #${i + 1}`;
+    if (q.length !== 6 || q.some(x => typeof x !== "string" || !x.trim())) problems.push(`${where}: ada kolom kosong`);
+    const key = norm(q[0]);
+    if (seenQuiz.has(key)) problems.push(`${where}: pertanyaan kembar "${q[0]}"`);
+    seenQuiz.add(key);
+    const options = q.slice(1, 5);
+    if (new Set(options.map(norm)).size !== 4) problems.push(`${where}: pilihan jawaban ada yang sama`);
+    options.forEach(o => { if (o.length > 255) problems.push(`${where}: pilihan lebih dari 255 huruf`); });
+  });
+}
+
+const seenFtb = new Set<string>();
+for (const g of ftbGroups) {
+  if (g.items.length !== g.target) problems.push(`FTB ${g.level}: ${g.items.length} soal (seharusnya ${g.target})`);
+  g.items.forEach((f, i) => {
+    const where = `FTB ${g.level} #${i + 1}`;
+    const [text, ...explanations] = f;
+    const words = [...text.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]!);
+    if (!words.length) problems.push(`${where}: tidak ada [kata] rumpang`);
+    if (words.length !== explanations.length) problems.push(`${where}: ${words.length} kata rumpang tetapi ${explanations.length} pembahasan`);
+    words.forEach(w => { if (!/^[A-Za-zÀ-ÿ'-]+$/.test(w)) problems.push(`${where}: jawaban "${w}" harus satu kata tanpa angka`); });
+    if (new Set(words.map(norm)).size !== words.length) problems.push(`${where}: kata rumpang kembar`);
+    const key = norm(text);
+    if (seenFtb.has(key)) problems.push(`${where}: soal kembar`);
+    seenFtb.add(key);
+  });
+}
+
+if (problems.length) {
+  console.error("❌ Data soal belum benar:\n  - " + problems.join("\n  - "));
+  process.exit(1);
+}
+console.log("✅ Data soal lolos pemeriksaan: Quiz 100/100/100/100, FTB 70/70/60.");
+
+// Huruf jawaban benar dibagi rata (A, B, C, D bergiliran) lalu urutan pengecoh diputar,
+// supaya hasilnya selalu sama setiap kali skrip dijalankan.
+function buildQuizRows(level: QuizLevel, items: QuizSeed[]) {
+  return items.map((q, i) => {
+    const [question, correct, w1, w2, w3, explanation] = q;
+    const correctIndex = (i * 3 + level.length) % 4;
+    const wrong = [w1, w2, w3];
+    const rot = i % 3;
+    const shuffledWrong = [...wrong.slice(rot), ...wrong.slice(0, rot)];
+    const options: string[] = [];
+    for (let k = 0, w = 0; k < 4; k++) options.push(k === correctIndex ? correct : shuffledWrong[w++]!);
+    return {
+      question, optionA: options[0]!, optionB: options[1]!, optionC: options[2]!, optionD: options[3]!,
+      correctAnswer: LETTERS[correctIndex]!, difficulty: level, explanation, createdBy: null,
+    };
+  });
+}
+
+function buildFtbRows(level: FtbLevel, items: FtbSeed[]) {
+  return items.map(([fullText, ...explanations]) => {
+    const words = [...fullText.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]!);
+    const answers = words.map((word, k) => ({ word, explanation: explanations[k]! }));
+    return { fullText, answers: JSON.stringify(answers), difficulty: level, createdBy: null };
+  });
+}
+
+if (process.argv.includes("--cek")) process.exit(0);
+
+// ---------- Menulis ke database ----------
+const { db, pool } = await import("../db");
+const { bankSoalQuiz, bankSoalFtb } = await import("../schema");
+
+const replaceAll = process.argv.includes("--ganti");
+const quizRows = quizGroups.flatMap(g => buildQuizRows(g.level, g.items));
+const ftbRows = ftbGroups.flatMap(g => buildFtbRows(g.level, g.items));
+
+try {
+  const result = await db.transaction(async (tx) => {
+    if (replaceAll) {
+      await tx.delete(bankSoalQuiz);
+      await tx.delete(bankSoalFtb);
+    }
+    const existingQuiz = new Set((await tx.select({ q: bankSoalQuiz.question }).from(bankSoalQuiz)).map(r => norm(r.q)));
+    const existingFtb = new Set((await tx.select({ t: bankSoalFtb.fullText }).from(bankSoalFtb)).map(r => norm(r.t)));
+    const newQuiz = quizRows.filter(r => !existingQuiz.has(norm(r.question)));
+    const newFtb = ftbRows.filter(r => !existingFtb.has(norm(r.fullText)));
+    if (newQuiz.length) await tx.insert(bankSoalQuiz).values(newQuiz);
+    if (newFtb.length) await tx.insert(bankSoalFtb).values(newFtb);
+    return { quiz: newQuiz.length, ftb: newFtb.length };
+  });
+  console.log(`${replaceAll ? "🗑️  Soal Quiz & FTB lama dihapus. " : ""}✅ Ditambahkan ${result.quiz} soal Quiz dan ${result.ftb} soal Fill the Blank.`);
+} catch (error) {
+  console.error("❌ Gagal mengisi bank soal (tidak ada yang berubah):", (error as Error).message);
+  process.exitCode = 1;
+} finally {
+  await pool.end();
+}
