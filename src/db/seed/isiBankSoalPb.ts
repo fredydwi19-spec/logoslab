@@ -1,20 +1,23 @@
-// Mengisi Bank Soal Quiz (400 soal) dan Fill the Blank (200 soal) dengan soal pengetahuan isi Alkitab Perjanjian Baru.
+// Mengisi Bank Soal Quiz (400 soal), Fill the Blank (200 soal), dan TTS (200 soal) dengan soal pengetahuan isi Alkitab Perjanjian Baru.
 //
 // Cara pakai (dari folder proyek):
-//   bun run db:isi-bank-soal            → hanya menambah soal yang belum ada (soal lama tetap)
-//   bun run db:isi-bank-soal --ganti    → HAPUS semua soal Quiz & FTB di bank, lalu isi dengan soal baru
-//   bun run db:isi-bank-soal --cek      → hanya memeriksa data soal, tidak menyentuh database
-// Bank soal TTS tidak disentuh.
+//   bun run db:isi-bank-soal              → hanya menambah soal yang belum ada (soal lama tetap)
+//   bun run db:isi-bank-soal --ganti      → HAPUS semua soal Quiz, FTB, dan TTS di bank, lalu isi dengan soal baru
+//   bun run db:isi-bank-soal --ganti-tts  → HAPUS soal TTS saja lalu isi ulang; Quiz & FTB hanya ditambah yang belum ada
+//   bun run db:isi-bank-soal --cek        → hanya memeriksa data soal, tidak menyentuh database
 import { quizPbMudah } from "./quizPbMudah";
 import { quizPbSedang } from "./quizPbSedang";
 import { quizPbSulit } from "./quizPbSulit";
 import { quizPbBonus } from "./quizPbBonus";
 import { ftbPbMudah, ftbPbSedang, ftbPbSulit } from "./ftbPb";
+import { ttsPbMudah, ttsPbSedang, ttsPbSulit } from "./ttsPb";
 
 /** [pertanyaan, jawaban benar, pengecoh 1, pengecoh 2, pengecoh 3, pembahasan] */
 export type QuizSeed = readonly [string, string, string, string, string, string];
 /** [teks dengan [kata] rumpang, pembahasan kata ke-1, pembahasan kata ke-2, ...] */
 export type FtbSeed = readonly [string, ...string[]];
+/** [petunjuk, JAWABAN satu kata huruf A-Z, rujukan ayat] */
+export type TtsSeed = readonly [string, string, string];
 
 type QuizLevel = "MUDAH" | "SEDANG" | "SULIT" | "BONUS";
 type FtbLevel = "MUDAH" | "SEDANG" | "SULIT";
@@ -29,6 +32,11 @@ const ftbGroups: { level: FtbLevel; items: FtbSeed[]; target: number }[] = [
   { level: "MUDAH", items: ftbPbMudah, target: 70 },
   { level: "SEDANG", items: ftbPbSedang, target: 70 },
   { level: "SULIT", items: ftbPbSulit, target: 60 },
+];
+const ttsGroups: { level: FtbLevel; items: TtsSeed[]; target: number }[] = [
+  { level: "MUDAH", items: ttsPbMudah, target: 80 },
+  { level: "SEDANG", items: ttsPbSedang, target: 70 },
+  { level: "SULIT", items: ttsPbSulit, target: 50 },
 ];
 
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -69,11 +77,29 @@ for (const g of ftbGroups) {
   });
 }
 
+// Jawaban TTS harus bisa masuk kotak: huruf A-Z saja, 3-12 huruf, dan tidak ada jawaban kembar di seluruh bank.
+const seenTtsClue = new Set<string>();
+const seenTtsAnswer = new Set<string>();
+for (const g of ttsGroups) {
+  if (g.items.length !== g.target) problems.push(`TTS ${g.level}: ${g.items.length} soal (seharusnya ${g.target})`);
+  g.items.forEach(([clue, answer, verse], i) => {
+    const where = `TTS ${g.level} #${i + 1}`;
+    if (!clue.trim() || !verse.trim()) problems.push(`${where}: ada kolom kosong`);
+    if (!/^[A-Z]{3,12}$/.test(answer)) problems.push(`${where}: jawaban "${answer}" harus 3-12 huruf kapital A-Z`);
+    if (clue.toUpperCase().includes(answer)) problems.push(`${where}: petunjuk memuat jawabannya sendiri (${answer})`);
+    if (seenTtsAnswer.has(answer)) problems.push(`${where}: jawaban kembar ${answer}`);
+    seenTtsAnswer.add(answer);
+    const key = norm(clue);
+    if (seenTtsClue.has(key)) problems.push(`${where}: petunjuk kembar`);
+    seenTtsClue.add(key);
+  });
+}
+
 if (problems.length) {
   console.error("❌ Data soal belum benar:\n  - " + problems.join("\n  - "));
   process.exit(1);
 }
-console.log("✅ Data soal lolos pemeriksaan: Quiz 100/100/100/100, FTB 70/70/60.");
+console.log("✅ Data soal lolos pemeriksaan: Quiz 100/100/100/100, FTB 70/70/60, TTS 80/70/50.");
 
 // Huruf jawaban benar dibagi rata (A, B, C, D bergiliran) lalu urutan pengecoh diputar,
 // supaya hasilnya selalu sama setiap kali skrip dijalankan.
@@ -101,15 +127,23 @@ function buildFtbRows(level: FtbLevel, items: FtbSeed[]) {
   });
 }
 
+function buildTtsRows(level: FtbLevel, items: TtsSeed[]) {
+  return items.map(([clue, answer, verse]) => ({
+    clue, answer, difficulty: level, explanation: `Lihat ${verse}.`, createdBy: null,
+  }));
+}
+
 if (process.argv.includes("--cek")) process.exit(0);
 
 // ---------- Menulis ke database ----------
 const { db, pool } = await import("../db");
-const { bankSoalQuiz, bankSoalFtb } = await import("../schema");
+const { bankSoalQuiz, bankSoalFtb, bankSoalTts } = await import("../schema");
 
 const replaceAll = process.argv.includes("--ganti");
+const replaceTts = replaceAll || process.argv.includes("--ganti-tts");
 const quizRows = quizGroups.flatMap(g => buildQuizRows(g.level, g.items));
 const ftbRows = ftbGroups.flatMap(g => buildFtbRows(g.level, g.items));
+const ttsRows = ttsGroups.flatMap(g => buildTtsRows(g.level, g.items));
 
 try {
   const result = await db.transaction(async (tx) => {
@@ -117,15 +151,20 @@ try {
       await tx.delete(bankSoalQuiz);
       await tx.delete(bankSoalFtb);
     }
+    if (replaceTts) await tx.delete(bankSoalTts);
     const existingQuiz = new Set((await tx.select({ q: bankSoalQuiz.question }).from(bankSoalQuiz)).map(r => norm(r.q)));
     const existingFtb = new Set((await tx.select({ t: bankSoalFtb.fullText }).from(bankSoalFtb)).map(r => norm(r.t)));
     const newQuiz = quizRows.filter(r => !existingQuiz.has(norm(r.question)));
     const newFtb = ftbRows.filter(r => !existingFtb.has(norm(r.fullText)));
     if (newQuiz.length) await tx.insert(bankSoalQuiz).values(newQuiz);
     if (newFtb.length) await tx.insert(bankSoalFtb).values(newFtb);
-    return { quiz: newQuiz.length, ftb: newFtb.length };
+    const existingTts = new Set((await tx.select({ a: bankSoalTts.answer }).from(bankSoalTts)).map(r => r.a.toUpperCase()));
+    const newTts = ttsRows.filter(r => !existingTts.has(r.answer));
+    if (newTts.length) await tx.insert(bankSoalTts).values(newTts);
+    return { quiz: newQuiz.length, ftb: newFtb.length, tts: newTts.length };
   });
-  console.log(`${replaceAll ? "🗑️  Soal Quiz & FTB lama dihapus. " : ""}✅ Ditambahkan ${result.quiz} soal Quiz dan ${result.ftb} soal Fill the Blank.`);
+  const removed = replaceAll ? "🗑️  Soal Quiz, FTB & TTS lama dihapus. " : replaceTts ? "🗑️  Soal TTS lama dihapus. " : "";
+  console.log(`${removed}✅ Ditambahkan ${result.quiz} soal Quiz, ${result.ftb} soal Fill the Blank, dan ${result.tts} soal TTS.`);
 } catch (error) {
   console.error("❌ Gagal mengisi bank soal (tidak ada yang berubah):", (error as Error).message);
   process.exitCode = 1;
