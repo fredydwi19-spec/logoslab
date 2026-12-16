@@ -4,6 +4,9 @@ import { projects, gameCrossword, notifications, reviewsHistory, userScores } fr
 import { eq, and } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, firstEditableLevel, isProjectTeam, publicCrosswordClues, publicCrosswordGrid } from "../utils/level";
+import { checkAndBuildCrossword } from "../utils/crosswordRules";
+
+const POINTS_PER_ITEM: Record<string, number> = { EASY: 10, MEDIUM: 20, HARD: 50 };
 
 export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
   .use(
@@ -73,7 +76,13 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
     }
 
     const pid = Number(projectId);
-    const { clues, gridSize, difficulty, score, gridData } = body as any;
+    // Tim hanya mengirim petunjuk, jawaban, penjelasan, dan tingkat; letak kotak & nomor disusun server
+    const { clues, difficulty } = body as any;
+    if (!(difficulty in POINTS_PER_ITEM)) {
+      return new Response(JSON.stringify({ error: "Tingkat kesulitan tidak valid" }), { status: 400 });
+    }
+    const layout = checkAndBuildCrossword(clues);
+    if (!layout.ok) return new Response(JSON.stringify({ error: layout.error }), { status: 400 });
 
     // Check project status
     const [project] = await db.select().from(projects).where(eq(projects.id, pid));
@@ -100,11 +109,11 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
     const values = {
         projectId: pid,
         level,
-        clues: JSON.stringify(clues),
-        gridSize,
+        clues: JSON.stringify(layout.clues),
+        gridSize: layout.gridSize,
         difficulty,
-        score,
-        gridData: JSON.stringify(gridData)
+        score: layout.clues.length * POINTS_PER_ITEM[difficulty]!,
+        gridData: JSON.stringify(layout.gridData)
     };
 
     if (existing) {
@@ -113,7 +122,7 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
         await db.insert(gameCrossword).values(values);
     }
 
-    return { success: true, message: "Crossword questions saved" };
+    return { success: true, message: "Crossword questions saved", clues: layout.clues, gridSize: layout.gridSize, gridData: layout.gridData };
   })
   // Submit Gameplay
   .post("/:projectId/submit", async ({ params: { projectId }, body, user }) => {

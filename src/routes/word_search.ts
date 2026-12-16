@@ -4,6 +4,10 @@ import { projects, gameWordSearch, notifications, reviewsHistory } from "../db/s
 import { eq, and } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, firstEditableLevel, isProjectTeam } from "../utils/level";
+import { checkWordList } from "../utils/wordSearchBank";
+import { buildWordSearchGrid } from "../../public/js/puzzle-grid.js";
+
+const POINTS_PER_ITEM: Record<string, number> = { EASY: 10, MEDIUM: 20, HARD: 50 };
 
 export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
   .use(
@@ -73,7 +77,15 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     }
 
     const pid = Number(projectId);
-    const { words, gridSize, difficulty, score, gridData } = body as any;
+    // Tim hanya mengirim daftar kata dan tingkat; grid disusun server (sama dengan pratinjau di editor)
+    const { words, difficulty } = body as any;
+    if (!(difficulty in POINTS_PER_ITEM)) {
+      return new Response(JSON.stringify({ error: "Tingkat kesulitan tidak valid" }), { status: 400 });
+    }
+    const check = checkWordList(words);
+    if (!check.ok) return new Response(JSON.stringify({ error: check.error }), { status: 400 });
+    const built = buildWordSearchGrid(check.words.map(w => w.word), difficulty);
+    if (built.error !== undefined) return new Response(JSON.stringify({ error: built.error }), { status: 400 });
 
     // Check project status
     const [project] = await db.select().from(projects).where(eq(projects.id, pid));
@@ -100,11 +112,11 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     const values = {
         projectId: pid,
         level,
-        words: JSON.stringify(words),
-        gridSize,
+        words: JSON.stringify(check.words),
+        gridSize: built.gridSize,
         difficulty,
-        score,
-        gridData: JSON.stringify(gridData)
+        score: check.words.length * POINTS_PER_ITEM[difficulty]!,
+        gridData: JSON.stringify(built.gridData)
     };
 
     if (existing) {
@@ -113,7 +125,7 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
         await db.insert(gameWordSearch).values(values);
     }
 
-    return { success: true, message: "Word Search questions saved" };
+    return { success: true, message: "Word Search questions saved", gridSize: built.gridSize, gridData: built.gridData };
   })
   // Submit Gameplay
   .post("/:projectId/submit", async ({ params: { projectId }, body }) => {

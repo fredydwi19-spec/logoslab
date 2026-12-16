@@ -905,7 +905,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
           <template x-if="activeProject?.gameType === 'WORD_SEARCH'">
              <div class="mb-10">
-                <div class="bg-white p-8 rounded-[2.5rem] border-2 border-slate-100 shadow-xl">
+                <div class="bg-white p-3 sm:p-8 rounded-[2.5rem] border-2 border-slate-100 shadow-xl">
                    ${WordSearchEditor({ projectVar: 'activeProject' })}
                 </div>
              </div>
@@ -913,7 +913,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
           
           <template x-if="activeProject?.gameType === 'CROSSWORD'">
               <div class="mb-10">
-                 <div class="bg-white p-8 rounded-[2.5rem] border-2 border-slate-100 shadow-xl">
+                 <div class="bg-white p-3 sm:p-8 rounded-[2.5rem] border-2 border-slate-100 shadow-xl">
                     ${CrosswordEditor({ projectVar: 'activeProject' })}
                  </div>
               </div>
