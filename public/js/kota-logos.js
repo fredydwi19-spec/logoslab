@@ -119,8 +119,11 @@ function label(lines, { bg = 'rgba(18,24,88,0.88)', fg = '#FFFFFF', sub = '#FFC1
   g.fillStyle = bg;
   roundRect(g, 4, 4, width - 8, 152, 36); g.fill();
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = sub; g.font = '800 34px Poppins, Inter, sans-serif';
-  g.fillText(lines[0], width / 2, 50);
+  // Baris atas mengecil sendiri bila terlalu panjang (misalnya jenis gedung + kemajuan) supaya tidak terpotong
+  g.fillStyle = sub;
+  let size = 34;
+  do { g.font = '800 ' + size + 'px Poppins, Inter, sans-serif'; } while (g.measureText(lines[0]).width > width - 60 && --size > 20);
+  g.fillText(fit(g, lines[0], width - 60), width / 2, 50);
   g.fillStyle = fg; g.font = '700 44px Inter, sans-serif';
   g.fillText(fit(g, lines[1] || '', width - 50), width / 2, progress === null ? 108 : 100);
   if (progress !== null) {
@@ -560,7 +563,7 @@ function ibadat() {
     progress: materials.length && materials.every((m) => m.progress) ? { done: materials.filter(isDone).length, total: materials.length } : null
   };
   const extra = progressText(place);
-  const sign = label(['RUMAH IBADAT · ' + extra.toUpperCase(), 'Gulungan Kitab'], { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
+  const sign = label([materials.length ? 'GULUNGAN KITAB · ' + extra.toUpperCase() : 'BELUM ADA GULUNGAN', 'Rumah Ibadat'], { width: 600, progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
   sign.position.set(x, y + h + 2.8, z);
   scene.add(sign);
   if (isDone(place)) {
