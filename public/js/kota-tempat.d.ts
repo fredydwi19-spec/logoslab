@@ -11,6 +11,7 @@ export const GETHSEMANE: { x: number; z: number };
 export const PASTURE: { x: number; z: number };
 export const IBADAT: { x: number; z: number; faceX: number; faceZ: number };
 export const PENYALIN: { x: number; z: number; r: number };
+export const SCHOLARS: { x: number; z: number; r: number };
 export const SCRIBE_HALL: { x: number; z: number; half: number; h: number; t: number; door: number };
 export const LETTER_FLOOR: { x: number; z: number; tile: number };
 export const BREACH_HALF: number;

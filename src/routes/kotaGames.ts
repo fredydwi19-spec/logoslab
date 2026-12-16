@@ -1,5 +1,5 @@
 // Gedung permainan Kota Logos yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
-// - Gulungan Rusak (TTS) di Rumah Penyalin Gulungan: /api/kota/gulungan/*
+// - Lingkaran Ahli Taurat (TTS) di serambi Bait Allah: /api/kota/gulungan/* (nama jalur lama tetap dipakai)
 // - Lantai Huruf (Word Search sambil berjalan) di Halaman Para Penyalin: /api/kota/lantai/*
 // - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*
 // - Penjaga Gerbang (Quiz, cap di surat jalan) di keempat gerbang kota: /api/kota/gerbang/*
@@ -29,7 +29,7 @@ import {
 import { arrangeOptions, randomOptionOrder, toShownLetter, toOriginalLetter } from "../utils/level";
 
 export const KAMUS_XP_PER_WORD = 5;   // XP untuk setiap kata baru di Kamus Kata
-export const COMPLETE_BONUS_XP = 10;  // gulungan pulih sempurna (semua soal + kata rahasia)
+export const COMPLETE_BONUS_XP = 10;  // permainan tuntas (TTS: semua soal + topik; Word Search: semua kata)
 export const BONUS_PER_DAY = 5;       // bonus penyelesaian paling banyak 5 kali per 24 jam
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const LEVELS: BankLevel[] = ["MUDAH", "SEDANG", "SULIT"];
@@ -201,13 +201,13 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (!user) { set.status = 401; return { error: "Masuk dulu untuk bermain di gedung ini." }; }
   })
 
-  // ---------- Gulungan Rusak ----------
+  // ---------- Lingkaran Ahli Taurat (TTS) ----------
   .post("/gulungan/mulai", async ({ body, user, set }) => {
     const level = String((body as any)?.tingkat ?? "").toUpperCase() as BankLevel;
     if (!LEVELS.includes(level)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
     const bank = await db.select({ id: bankSoalTts.id, clue: bankSoalTts.clue, answer: bankSoalTts.answer, difficulty: bankSoalTts.difficulty, explanation: bankSoalTts.explanation }).from(bankSoalTts);
     const puzzle = makeGulungan(bank.map(b => ({ ...b, answer: cleanAnswer(b.answer) })), level);
-    if (!puzzle) { set.status = 503; return { error: "Bank Soal TTS belum cukup untuk menyusun gulungan tingkat ini." }; }
+    if (!puzzle) { set.status = 503; return { error: "Bank Soal TTS belum cukup untuk menyusun diskusi tingkat ini." }; }
     sweepSessions();
     // Satu pemain hanya punya satu gulungan yang sedang dikerjakan
     for (const [id, s] of gulunganSessions) if (s.userId === user!.id) gulunganSessions.delete(id);
@@ -238,7 +238,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .post("/gulungan/bantuan", ({ body, user, set }) => {
     const s = openSession(gulunganSessions, body, user!.id, set);
     if ("error" in s) return s;
-    if (s.hints >= MAX_HINTS) { set.status = 400; return { error: "Bantuan Ahli Taurat sudah habis." }; }
+    if (s.hints >= MAX_HINTS) { set.status = 400; return { error: "Petunjuk sudah habis." }; }
     const clue = s.puzzle.clues[Number((body as any).clueIndex)];
     if (!clue) { set.status = 400; return { error: "Soal tidak ditemukan" }; }
     const known = knownCells(s);
@@ -280,7 +280,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const max = maxScore(p);
     const stars = starsFor(score, max);
     const perfect = s.solved.size === p.clues.length && s.secretSolved;
-    const title = `Gulungan ${LEVEL_NAME[p.level]}`;
+    const title = `Diskusi ${LEVEL_NAME[p.level]}`;
     const entries = p.clues.filter((_, i) => s.solved.has(i))
       .map(c => ({ word: c.answer, explanation: c.explanation, source: "TTS" as const, sourceTitle: c.clue }));
     if (s.secretSolved) entries.push({ word: p.secret.word, explanation: p.secret.explanation, source: "TTS", sourceTitle: p.secret.clue });
@@ -294,7 +294,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
         userId: user!.id, game: "GULUNGAN", title, difficulty: p.level, score, maxScore: max, stars,
         wordsFound: s.solved.size, wordsTotal: p.clues.length, secretWord: p.secret.word, secretSolved: s.secretSolved, xp, bonusXp,
       });
-      await addXp(tx, user!.id, xp, "GAME", `Gulungan Rusak · ${LEVEL_NAME[p.level]}`);
+      await addXp(tx, user!.id, xp, "GAME", `Lingkaran Ahli Taurat · ${LEVEL_NAME[p.level]}`);
       return { newWords, xp, bonusXp };
     });
     await recordActivity(user!.id);
@@ -546,7 +546,7 @@ function openSession<T extends { userId: number; finished: boolean; createdAt: n
   if (!s || s.userId !== userId || s.finished || Date.now() - s.createdAt > SESSION_TTL_MS) {
     set.status = 404;
     const m = map as Map<string, unknown>;
-    const error = m === gulunganSessions ? "Gulungan tidak ditemukan atau sudah berakhir. Mulai gulungan baru."
+    const error = m === gulunganSessions ? "Diskusi tidak ditemukan atau sudah berakhir. Mulai diskusi baru di Lingkaran Ahli Taurat."
       : m === gerbangSessions ? "Ujian gerbang tidak ditemukan atau sudah berakhir. Bicara lagi dengan penjaga gerbang."
       : "Permainan tidak ditemukan atau sudah berakhir. Mulai lagi dari papannya.";
     return { error } as const;

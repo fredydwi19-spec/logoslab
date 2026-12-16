@@ -1,4 +1,4 @@
-// Tes permainan Gulungan Rusak (src/utils/gulungan.ts) dan hak akses API /api/kota.
+// Tes permainan TTS Lingkaran Ahli Taurat (src/utils/gulungan.ts) dan hak akses API /api/kota.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
 import { makeGulungan, publicGulungan, clueCells, maxScore, starsFor, GULUNGAN_MIX, type BankTts, type BankLevel } from "../utils/gulungan";
@@ -50,7 +50,7 @@ describe("makeGulungan", () => {
   });
 });
 
-describe("API Kota (Gulungan Rusak & Kamus Kata)", () => {
+describe("API Kota (Lingkaran Ahli Taurat & Kamus Kata)", () => {
   const BASE_URL = `http://127.0.0.1:${Number(process.env.PORT) || 8000}`;
   async function cookieFor(role: string) {
     const enc = (d: string | Uint8Array) => Buffer.from(d).toString("base64url");
@@ -69,10 +69,10 @@ describe("API Kota (Gulungan Rusak & Kamus Kata)", () => {
     expect((await fetch(BASE_URL + "/api/kota/kamus")).status).toBe(401);
   });
 
-  it("halaman permainan tanpa login dialihkan ke login", async () => {
+  it("alamat lama /kota/gulungan dialihkan ke Kota Logos (TTS kini di Lingkaran Ahli Taurat)", async () => {
     const res = await fetch(BASE_URL + "/kota/gulungan", { redirect: "manual" });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("kembali=%2Fkota%2Fgulungan");
+    expect(res.headers.get("location")).toBe("/kota");
   });
 
   it("mulai gulungan tidak mengirim kunci, dan jawaban salah dibalas tanpa jawaban benar", async () => {

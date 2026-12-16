@@ -1,6 +1,7 @@
-// Aturan permainan "Gulungan Rusak" (TTS di Rumah Penyalin Gulungan, Kota Logos).
-// Pemain memulihkan gulungan: menjawab TTS dari Bank Soal TTS. Beberapa kotak bertanda membentuk KATA RAHASIA
-// (jawaban bank lain); menebaknya lebih awal memberi bonus lebih besar. Fungsi di sini murni (tanpa database) supaya bisa dites.
+// Aturan permainan TTS "Lingkaran Ahli Taurat" (serambi Bait Allah, Kota Logos; browser: public/js/kota-alim.js).
+// Pemain menjawab TTS dari Bank Soal TTS yang diajukan para ahli Taurat. Beberapa kotak bertanda membentuk KATA RAHASIA
+// (topik diskusi dari Gamaliel; jawaban bank lain); menebaknya lebih awal memberi bonus lebih besar.
+// Nama "gulungan" di kode tetap dari versi pertama permainan ini. Fungsi di sini murni (tanpa database) supaya bisa dites.
 import { buildCrossword, type CrosswordCell } from "../../public/js/puzzle-grid.js";
 
 export type BankLevel = "MUDAH" | "SEDANG" | "SULIT";
@@ -27,7 +28,7 @@ export const GULUNGAN_MIX: Record<BankLevel, Partial<Record<BankLevel, number>>>
 export const CLUE_POINTS: Record<BankLevel, number> = { MUDAH: 10, SEDANG: 15, SULIT: 20 };
 export const SECRET_BASE = 30;       // poin kata rahasia
 export const SECRET_PER_EMPTY = 5;   // bonus per kotak rahasia yang belum terisi saat ditebak
-export const HINT_COST = 5;          // "Tanya Ahli Taurat": membuka satu huruf
+export const HINT_COST = 5;          // "Minta petunjuk": membuka satu huruf
 export const MAX_HINTS = 3;
 export const WRONG_SECRET_COST = 5;
 export const MAX_SECRET_GUESSES = 3;

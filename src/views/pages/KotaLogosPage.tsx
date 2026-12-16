@@ -203,6 +203,34 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
+  <!-- Lingkaran Ahli Taurat (TTS; isi dari public/js/kota-alim.js lewat textContent) -->
+  <section id="kota-alim-hud" class="hidden fixed z-10 left-3 right-3 top-28 sm:right-auto sm:top-20 sm:w-72 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl p-3" aria-label="Lingkaran Ahli Taurat">
+    <div class="flex items-center gap-2">
+      <i class="bi bi-people-fill text-highlight"></i>
+      <div class="flex-1 min-w-0">
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Lingkaran Ahli Taurat</p>
+        <p id="kota-alim-hud-level" class="font-heading font-extrabold text-sm leading-tight truncate"></p>
+      </div>
+      <span id="kota-alim-hud-score" class="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-xs font-black tabular-nums"></span>
+      <button type="button" id="kota-alim-hud-stop" class="shrink-0 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20" aria-label="Akhiri diskusi"><i class="bi bi-stop-fill"></i></button>
+    </div>
+    <p id="kota-alim-hud-count" class="mt-1.5 text-xs font-bold text-white/80" aria-live="polite"></p>
+    <p class="mt-1 text-[11px] text-white/60">Datangi tokoh bertanda <b class="text-highlight">?</b> untuk mendengar pertanyaannya, dan Gamaliel <b class="text-highlight">★</b> untuk topik diskusi.</p>
+  </section>
+  <div id="kota-alim" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-alim-title">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-people-fill text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-alim-title" class="font-heading font-extrabold text-lg leading-tight">Lingkaran Ahli Taurat</h2>
+          <p id="kota-alim-sub" class="text-[11px] uppercase tracking-widest text-highlight">Lukas 2:46-47</p>
+        </div>
+        <button type="button" id="kota-alim-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-alim-body" class="p-4 overflow-y-auto select-text" aria-live="polite"></div>
+    </div>
+  </div>
+
   <!-- Penjaga Gerbang (Quiz; isi dari public/js/kota-gerbang.js lewat textContent) -->
   <div id="kota-gerbang" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-gerbang-title">
     <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
@@ -410,7 +438,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=46"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=47"></script>
 </body>
 </html>`;
 }

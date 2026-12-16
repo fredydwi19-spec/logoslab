@@ -48,6 +48,9 @@ export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 // kerja para penyalin gulungan (26 x 26 m, pintu di sisi timur, atap berlubang di tengah supaya terang). Di dalamnya:
 // Lantai Huruf (Word Search berjalan kaki) di tengah ruangan, gulungan rusak besar di dinding barat, dan meja kepala
 // penyalin untuk "Gulungan Rusak" (TTS). half = setengah lebar, h = tinggi dinding, door = setengah lebar pintu.
+// Lingkaran Ahli Taurat (permainan TTS): serambi beratap di sisi tenggara pelataran Bait Allah, tempat para ahli Taurat
+// duduk melingkar dan bertukar pemahaman (Lukas 2:46-47). r = jari-jari lingkaran tempat mereka berdiri.
+export const SCHOLARS = { x: 79, z: -12, r: 3.6 };
 export const PENYALIN = { x: -46, z: -66, r: 22 };
 export const SCRIBE_HALL = { x: -49, z: -66, half: 13, h: 7.5, t: 0.5, door: 1.8 };
 export const LETTER_FLOOR = { x: -48.4, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m

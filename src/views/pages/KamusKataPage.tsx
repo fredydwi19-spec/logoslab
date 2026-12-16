@@ -1,20 +1,20 @@
 // Kamus Kata (alamat /kota/kamus, wajib login): semua kata yang sudah dikumpulkan pemain di gedung permainan Kota Logos
-// (Gulungan Rusak dan Lantai Huruf), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
+// (Lingkaran Ahli Taurat dan Lantai Huruf), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
 // Data dari GET /api/kota/kamus; semua teks ditampilkan lewat x-text.
 export const KamusKataView = () => `
   <div x-data="kamusKata()" class="h-full overflow-y-auto">
     <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 text-white">
       <div class="flex items-center justify-between gap-3 mb-6">
         <a href="/kota" class="inline-flex items-center gap-2 text-white/80 hover:text-white text-sm font-bold"><i class="bi bi-arrow-left"></i> Kembali ke Kota</a>
-        <a href="/kota/gulungan" class="inline-flex items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold"><i class="bi bi-puzzle-fill"></i> Gulungan Rusak</a>
+        <a href="/kota" class="inline-flex items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold"><i class="bi bi-buildings-fill"></i> Main di Kota Logos</a>
       </div>
       <p class="text-highlight text-xs font-black uppercase tracking-[0.3em]">Koleksi Pribadi</p>
       <h1 class="font-poppins font-bold text-3xl mt-1">Kamus Kata</h1>
-      <p class="text-white/75 text-sm mt-2">Setiap kata yang kamu temukan di Lantai Huruf atau kamu jawab di Gulungan Rusak tersimpan di sini bersama penjelasan dan ayatnya.</p>
+      <p class="text-white/75 text-sm mt-2">Setiap kata yang kamu temukan di Lantai Huruf atau kamu jawab bersama para Ahli Taurat tersimpan di sini bersama penjelasan dan ayatnya.</p>
 
       <div class="grid grid-cols-3 gap-3 mt-6">
         <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="words.length"></p><p class="text-xs text-white/70">kata terkumpul</p></div>
-        <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="restoredScrolls"></p><p class="text-xs text-white/70">gulungan pulih sempurna</p></div>
+        <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="restoredScrolls"></p><p class="text-xs text-white/70">diskusi tuntas</p></div>
         <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="clearedFloors"></p><p class="text-xs text-white/70">lantai huruf tuntas</p></div>
       </div>
 
@@ -45,7 +45,7 @@ export const KamusKataView = () => `
               <p class="font-black tracking-widest text-primary" x-text="w.word"></p>
               <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap"
                     :class="w.source === 'TTS' ? 'bg-highlight/30 text-primary' : 'bg-blue-100 text-blue-800'"
-                    x-text="w.source === 'TTS' ? 'Gulungan' : 'Lantai Huruf'"></span>
+                    x-text="w.source === 'TTS' ? 'Ahli Taurat' : 'Lantai Huruf'"></span>
             </div>
             <p class="text-xs text-slate-500 mt-1" x-text="w.sourceTitle"></p>
             <p class="text-sm text-slate-700 mt-2" x-text="w.explanation"></p>
@@ -58,7 +58,7 @@ export const KamusKataView = () => `
         <div class="mt-3 rounded-2xl bg-white/10 divide-y divide-white/10">
           <template x-for="(r, i) in recent" :key="i">
             <div class="p-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <i class="bi" :class="r.game === 'GULUNGAN' ? 'bi-puzzle-fill text-highlight' : 'bi-grid-3x3 text-highlight'"></i>
+              <i class="bi" :class="r.game === 'GULUNGAN' ? 'bi-people-fill text-highlight' : 'bi-grid-3x3 text-highlight'"></i>
               <span class="font-bold flex-1 min-w-0 truncate" x-text="r.title"></span>
               <span class="text-highlight"><template x-for="n in 3" :key="n"><i class="bi" :class="n <= r.stars ? 'bi-star-fill' : 'bi-star text-white/30'"></i></template></span>
               <span class="text-white/70" x-text="r.score + '/' + r.maxScore + ' · ' + r.wordsFound + '/' + r.wordsTotal + ' kata · +' + r.xp + ' XP'"></span>
@@ -72,7 +72,7 @@ export const KamusKataView = () => `
     function kamusKata() {
       return {
         loading: true, error: '', words: [], recent: [], restoredScrolls: 0, clearedFloors: 0, query: '', source: 'SEMUA',
-        filters: [{ key: 'SEMUA', label: 'Semua' }, { key: 'TTS', label: 'Gulungan' }, { key: 'WORD_SEARCH', label: 'Lantai Huruf' }],
+        filters: [{ key: 'SEMUA', label: 'Semua' }, { key: 'TTS', label: 'Ahli Taurat' }, { key: 'WORD_SEARCH', label: 'Lantai Huruf' }],
         async init() {
           try {
             const res = await fetch('/api/kota/kamus');

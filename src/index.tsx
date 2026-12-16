@@ -43,7 +43,6 @@ import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { DuelArenaPage } from "./views/pages/DuelArenaPage";
 import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
-import { GulunganGame } from "./views/pages/GulunganPage";
 import { KamusKataView } from "./views/pages/KamusKataPage";
 import { kotaGameRoutes } from "./routes/kotaGames";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
@@ -948,17 +947,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }));
     return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Gedung permainan Halaman Para Penyalin (soal dari Bank Soal): Gulungan Rusak (TTS) dan Kamus Kata. Wajib login.
-  .get("/kota/gulungan", async ({ jwt, cookie, set }) => {
-    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
-    if (!payload) {
-      set.status = 302;
-      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent("/kota/gulungan");
-      return "";
-    }
-    const [me] = await db.select({ name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
-    return new Response(kotaGamePage("Gulungan Rusak", GulunganGame({ playerName: me?.name || "Penyalin" })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  // TTS kini dimainkan langsung di Kota (Lingkaran Ahli Taurat, public/js/kota-alim.js); alamat lama diarahkan ke Kota
+  .get("/kota/gulungan", ({ set }) => {
+    set.status = 302;
+    set.headers["Location"] = "/kota";
+    return "";
   })
+  // Kamus Kata: kata yang dikumpulkan pemain dari permainan Kota. Wajib login.
   .get("/kota/kamus", async ({ jwt, cookie, set }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     if (!payload) {
