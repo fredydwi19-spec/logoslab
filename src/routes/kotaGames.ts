@@ -1,6 +1,7 @@
 // Gedung permainan Kota Logos yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
 // - Gulungan Rusak (TTS) di Rumah Penyalin Gulungan: /api/kota/gulungan/*
 // - Lantai Huruf (Word Search sambil berjalan) di Halaman Para Penyalin: /api/kota/lantai/*
+// - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*
 // - Kamus Kata: kata yang sudah dikumpulkan pemain: /api/kota/kamus
 // Sesi permainan disimpan di memori server (hilang jika server dimulai ulang; permainan cukup dimulai lagi).
 // Kunci jawaban dan kata rahasia tidak pernah dikirim ke browser sebelum terjawab atau permainan selesai.
@@ -8,7 +9,7 @@ import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { and, desc, eq, gte, gt, inArray, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { bankSoalTts, bankSoalWordSearch, kamusKata, kotaGameResults } from "../db/schema";
+import { bankSoalFtb, bankSoalTts, bankSoalWordSearch, kamusKata, kotaGameResults, tembokRounds, users } from "../db/schema";
 import { addXp } from "../services/xpService";
 import { recordActivity } from "../services/streakService";
 import {
@@ -18,6 +19,8 @@ import {
 import { cleanAnswer } from "../../public/js/puzzle-grid.js";
 import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIME_LIMIT_SEC, type LantaiFloor, type LantaiTheme } from "../utils/lantaiHuruf";
 import { missionDay } from "../utils/dailyMissions";
+import { weekStart } from "../utils/timezone";
+import { pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, wallProgress, XP_ROUNDS_PER_DAY, type FtbQuestion } from "../utils/tembok";
 
 export const KAMUS_XP_PER_WORD = 5;   // XP untuk setiap kata baru di Kamus Kata
 export const COMPLETE_BONUS_XP = 10;  // gulungan pulih sempurna (semua soal + kata rahasia)
@@ -41,9 +44,30 @@ const lantaiSessions = new Map<string, LantaiSession>();
 const MAX_MARKS = 300;      // batas tandai per permainan (mencegah menebak semua garis secara otomatis)
 const LATE_GRACE_MS = 3000; // tandai yang terkirim sesaat setelah waktu habis masih diterima
 
+type TembokSession = {
+  id: string; userId: number; createdAt: number; level: BankLevel; questions: FtbQuestion[];
+  answered: Map<number, boolean>; streak: number; stones: number; finished: boolean;
+};
+const tembokSessions = new Map<string, TembokSession>();
+
+// Keadaan tembok bersama + tukang terbaik minggu ini (nama tampilan, bukan username); disimpan sebentar
+let tembokCache: { at: number; value: Awaited<ReturnType<typeof loadTembok>> } | null = null;
+async function loadTembok() {
+  const [sum] = await db.select({ n: sql<number>`COALESCE(SUM(${tembokRounds.stones}), 0)` }).from(tembokRounds);
+  const top = await db.select({ name: users.name, stones: sql<number>`SUM(${tembokRounds.stones})` })
+    .from(tembokRounds).innerJoin(users, eq(users.id, tembokRounds.userId))
+    .where(gte(tembokRounds.createdAt, weekStart()))
+    .groupBy(users.id, users.name).having(sql`SUM(${tembokRounds.stones}) > 0`).orderBy(sql`SUM(${tembokRounds.stones}) DESC`).limit(5);
+  return { ...wallProgress(Number(sum?.n ?? 0)), topWeek: top.map((t) => ({ name: t.name, stones: Number(t.stones) })) };
+}
+async function tembokState(fresh = false) {
+  if (fresh || !tembokCache || Date.now() - tembokCache.at > 10_000) tembokCache = { at: Date.now(), value: await loadTembok() };
+  return tembokCache.value;
+}
+
 function sweepSessions() {
   const now = Date.now();
-  for (const map of [gulunganSessions, lantaiSessions] as Map<string, { createdAt: number }>[])
+  for (const map of [gulunganSessions, lantaiSessions, tembokSessions] as Map<string, { createdAt: number }>[])
     for (const [id, s] of map) if (now - s.createdAt > SESSION_TTL_MS) map.delete(id);
 }
 
@@ -119,6 +143,8 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
   // Papan Lantai Huruf terbuka untuk tamu juga: semua pengunjung Kota melihat huruf lantai hari ini
   // (hanya huruf dan daftar kata; letak kata dan penjelasan tidak dikirim)
+  // Papan Tembok Nehemia juga terbuka untuk tamu: tinggi tembok bersama dan tukang terbaik minggu ini
+  .get("/tembok/papan", async () => ({ success: true, ...(await tembokState()) }))
   .get("/lantai/papan", async () => {
     const today = await todayFloor();
     return { success: true, today: today.floor ? publicFloor(today.floor) : null, themes: today.themes };
@@ -299,6 +325,63 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
       success: true, score, maxScore: max, timeBonus, stars, perfect,
       xp: result.xp, bonusXp: result.bonusXp, newWords: result.newWords,
       words: f.words.map((w, i) => ({ word: w.word, explanation: w.explanation, cells: w.cells, found: s.found.has(i) })),
+    };
+  })
+
+  // ---------- Tembok Nehemia ----------
+  .post("/tembok/mulai", async ({ body, user, set }) => {
+    const level = String((body as any)?.tingkat ?? "").toUpperCase() as BankLevel;
+    if (!LEVELS.includes(level)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
+    const bank = await db.select({ id: bankSoalFtb.id, fullText: bankSoalFtb.fullText, answers: bankSoalFtb.answers, difficulty: bankSoalFtb.difficulty })
+      .from(bankSoalFtb).where(eq(bankSoalFtb.difficulty, level));
+    const questions = pickRound(bank, level);
+    if (questions.length < 3) { set.status = 503; return { error: "Bank Soal FTB belum cukup untuk tingkat ini." }; }
+    sweepSessions();
+    for (const [id, s] of tembokSessions) if (s.userId === user!.id) tembokSessions.delete(id);
+    const session: TembokSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), level, questions, answered: new Map(), streak: 0, stones: 0, finished: false };
+    tembokSessions.set(session.id, session);
+    return { success: true, sessionId: session.id, level, questions: questions.map(publicQuestion) };
+  })
+
+  // Satu kali jawab per soal; jawaban benar memasang batu (bonus setiap 3 benar berturut-turut)
+  .post("/tembok/jawab", ({ body, user, set }) => {
+    const s = openSession(tembokSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    const index = Number((body as any).index);
+    const q = s.questions[index];
+    if (!q || !Number.isInteger(index)) { set.status = 400; return { error: "Soal tidak ditemukan" }; }
+    if (s.answered.has(index)) { set.status = 400; return { error: "Soal ini sudah dijawab." }; }
+    const { correct, details } = checkBlanks(q, (body as any).answers);
+    s.answered.set(index, correct);
+    s.streak = correct ? s.streak + 1 : 0;
+    const stones = correct ? stonesFor(s.level, s.streak) : 0;
+    s.stones += stones;
+    const right = [...s.answered.values()].filter(Boolean).length;
+    return { success: true, correct, details, stones, streak: s.streak, state: { answered: s.answered.size, total: s.questions.length, correct: right, stones: s.stones } };
+  })
+
+  .post("/tembok/selesai", async ({ body, user, set }) => {
+    const s = openSession(tembokSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    s.finished = true;
+    tembokSessions.delete(s.id);
+    const correct = [...s.answered.values()].filter(Boolean).length;
+    const before = (await tembokState(true)).totalStones;
+    const xp = await db.transaction(async (tx) => {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(tembokRounds)
+        .where(and(eq(tembokRounds.userId, user!.id), gte(tembokRounds.createdAt, since), gt(tembokRounds.xp, 0)));
+      const roundsToday = Number(row?.n ?? 0);
+      const xp = roundXp(correct, s.questions.length, roundsToday);
+      await tx.insert(tembokRounds).values({ userId: user!.id, level: s.level, correct, total: s.questions.length, stones: s.stones, xp });
+      if (xp > 0) await addXp(tx, user!.id, xp, "GAME", `Tembok Nehemia · ${LEVEL_NAME[s.level]}`);
+      return { xp, limited: roundsToday >= XP_ROUNDS_PER_DAY };
+    });
+    await recordActivity(user!.id);
+    const wall = await tembokState(true);
+    return {
+      success: true, correct, total: s.questions.length, stones: s.stones, xp: xp.xp, xpLimited: xp.limited,
+      wallFinishedNow: before < wall.target && wall.totalStones >= wall.target, wall,
     };
   })
 

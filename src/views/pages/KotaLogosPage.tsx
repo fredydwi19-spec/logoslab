@@ -188,6 +188,21 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
+  <!-- Tembok Nehemia (Fill the Blank; isi dari public/js/kota-tembok.js lewat textContent) -->
+  <div id="kota-tembok" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tembok-title">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-bricks text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-tembok-title" class="font-heading font-extrabold text-lg leading-tight">Tembok Nehemia</h2>
+          <p class="text-[11px] uppercase tracking-widest text-highlight">Nehemia 4:6</p>
+        </div>
+        <button type="button" id="kota-tembok-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-tembok-body" class="p-4 overflow-y-auto select-text"></div>
+    </div>
+  </div>
+
   <!-- Percakapan dengan warga kota (teks dari public/js/kota-warga.js, diisi lewat textContent) -->
   <section id="kota-talk" tabindex="-1" role="dialog" aria-labelledby="kota-talk-name" class="hidden fixed z-20 left-1/2 -translate-x-1/2 bottom-3 sm:bottom-8 w-[94vw] max-w-md outline-none" style="padding-bottom: env(safe-area-inset-bottom)">
     <div class="rounded-2xl bg-primary-dark/95 backdrop-blur border border-white/10 shadow-2xl p-4">
@@ -380,7 +395,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=35"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=40"></script>
 </body>
 </html>`;
 }

@@ -301,6 +301,21 @@ export const kotaGameResults = mysqlTable("kota_game_results", {
   userIdx: index("kota_game_results_user_idx").on(table.userId, table.createdAt),
 }));
 
+// Tembok Nehemia (Kota Logos): satu baris = satu ronde 10 soal FTB dari Bank Soal. Jumlah semua batu = tinggi tembok bersama.
+export const tembokRounds = mysqlTable("tembok_rounds", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  level: mysqlEnum("level", ["MUDAH", "SEDANG", "SULIT"]).notNull(),
+  correct: int("correct").notNull(),
+  total: int("total").notNull(),
+  stones: int("stones").notNull(),   // batu yang dipasang ronde ini (termasuk bonus beruntun)
+  xp: int("xp").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdx: index("tembok_rounds_user_idx").on(table.userId, table.createdAt),
+  timeIdx: index("tembok_rounds_time_idx").on(table.createdAt),
+}));
+
 export const gamePlayLogs = mysqlTable("game_play_logs", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }),

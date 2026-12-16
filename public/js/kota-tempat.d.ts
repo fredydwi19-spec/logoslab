@@ -13,6 +13,8 @@ export const IBADAT: { x: number; z: number; faceX: number; faceZ: number };
 export const PENYALIN: { x: number; z: number; r: number };
 export const SCRIBE_HOUSE: { x: number; z: number; faceX: number; faceZ: number };
 export const LETTER_FLOOR: { x: number; z: number; tile: number };
+export const BREACH: { x: number; z: number; half: number };
+export const NEHEMIA_YARD: { x: number; z: number; r: number };
 export const STAIRS: { name: string; x1: number; z1: number; x2: number; z2: number; w: number }[];
 export function groundHeight(x: number, z: number): number;
 export function onTemple(x: number, z: number): boolean;

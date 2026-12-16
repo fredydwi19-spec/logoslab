@@ -49,6 +49,10 @@ export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 export const PENYALIN = { x: -46, z: -66, r: 22 };
 export const SCRIBE_HOUSE = { x: -66, z: -66, faceX: -40, faceZ: -66 };
 export const LETTER_FLOOR = { x: -37, z: -66, tile: 1.6 }; // pusat lantai; satu kotak huruf 1,6 m
+// Tembok Nehemia: bagian tembok barat yang runtuh (celah selebar 2 x half meter di garis WALL, antara sudut (-104, 40)
+// dan (-110, -20)) dan halaman kerja datar di dalam kota tempat pemain membangunnya kembali (permainan Fill the Blank)
+export const BREACH = { x: -107.2, z: 8, half: 8 };
+export const NEHEMIA_YARD = { x: -97, z: 8, r: 9 };
 
 // Tangga naik ke pelataran Bait Allah: dari (x1, z1) di tepi pelataran turun ke (x2, z2), selebar w
 export const STAIRS = [
@@ -102,6 +106,7 @@ const FLATS = [
   { x: PASTURE.x, z: PASTURE.z, r: 10 },
   { x: IBADAT.x, z: IBADAT.z, r: 10 },
   { x: PENYALIN.x, z: PENYALIN.z, r: PENYALIN.r },
+  { x: NEHEMIA_YARD.x, z: NEHEMIA_YARD.z, r: NEHEMIA_YARD.r },
   { x: GETHSEMANE.x, z: GETHSEMANE.z, r: 11, blend: 20, h: 3.5, g: 0.12 } // Taman Getsemani: teras landai (miring ±7° ke timur) di kaki Bukit Zaitun
 ].map((f) => ({ blend: 10, h: naturalHeight(f.x, f.z), ...f }));
 export function groundHeight(x, z) {
@@ -157,6 +162,7 @@ export function placeName(x, z) {
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };
   }
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 13) return { name: 'Rumah Ibadat', verse: 'Yesus membuka gulungan kitab dan membacanya (Lukas 4:16-20)' };
+  if (Math.hypot(x - NEHEMIA_YARD.x, z - NEHEMIA_YARD.z) < NEHEMIA_YARD.r + 3) return { name: 'Tembok Nehemia', verse: 'Seluruh bangsa bekerja dengan segenap hati (Nehemia 4:6)' };
   if (Math.hypot(x - PENYALIN.x, z - PENYALIN.z) < PENYALIN.r + 2) return { name: 'Halaman Para Penyalin', verse: 'Setiap ahli Taurat yang menerima pelajaran dari hal Kerajaan Sorga... (Matius 13:52)' };
   const reg = REGIONS.find((g) => Math.hypot(g.x - x, g.z - z) < 22);
   if (reg) return { name: reg.name, verse: reg.verse };
