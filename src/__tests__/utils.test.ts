@@ -405,7 +405,13 @@ describe("misi harian Kota Logos", () => {
     expect(groundHeight(PLAZA.x, PLAZA.z)).toBeLessThan(TEMPLE.h);                   // pasar di dasar Lembah Tiropeon
     expect(groundHeight(SILOAM.x, SILOAM.z)).toBeLessThan(groundHeight(PLAZA.x, PLAZA.z)); // Siloam titik rendah
     expect(groundHeight(112, -40)).toBeLessThan(0);                                  // Lembah Kidron
-    expect(groundHeight(175, -35)).toBeGreaterThan(TEMPLE.h + 15);                   // Bukit Zaitun paling tinggi
+    expect(groundHeight(196, -30)).toBeGreaterThan(TEMPLE.h + 10);                   // Bukit Zaitun paling tinggi
+    expect(groundHeight(196, -30)).toBeGreaterThan(groundHeight(atas.x, atas.z));    // ... lebih tinggi dari Kota Atas
+    // Taman Getsemani: teras landai di kaki Bukit Zaitun (kemiringan di dalam taman di bawah 20 derajat)
+    for (let x = GETHSEMANE.x - 10; x <= GETHSEMANE.x + 10; x += 1) for (let z = GETHSEMANE.z - 10; z <= GETHSEMANE.z + 10; z += 1) {
+      const slope = Math.hypot(groundHeight(x + 0.5, z) - groundHeight(x - 0.5, z), groundHeight(x, z + 0.5) - groundHeight(x, z - 0.5));
+      expect(slope).toBeLessThan(Math.tan((20 * Math.PI) / 180));
+    }
     expect(heightAt(TEMPLE.x, TEMPLE.z)).toBe(TEMPLE.h);                             // berdiri di atas pelataran
     expect(insideWall(PLAZA.x, PLAZA.z)).toBe(true);
     expect(insideWall(GETHSEMANE.x, GETHSEMANE.z)).toBe(false);

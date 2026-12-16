@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=3';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=4';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -1058,11 +1058,64 @@ for (let i = 0; i < 600 && olives.length < (lightMode ? 16 : 30); i++) {
   const x = -110 + rand() * 200, z = -140 + rand() * 275;
   if (freeSpot(x, z, 1.4)) { olives.push({ x, z, s: 0.8 + rand() * 0.4, r: rand() * 6 }); colliders.push({ x, z, r: 0.6 }); }
 }
-// Taman Getsemani di kaki Bukit Zaitun, dan kebun zaitun di lerengnya
-for (let i = 0, n = 0; i < 900 && n < (lightMode ? 45 : 100); i++) {
-  const near = i % 3 === 0;
-  const x = near ? GETHSEMANE.x - 12 + rand() * 24 : 118 + rand() * 90, z = near ? GETHSEMANE.z - 14 + rand() * 28 : -150 + rand() * 230;
-  if (!freeSpot(x, z, 1.2, false)) continue;
+// Taman Getsemani ("pemerasan minyak"): kebun zaitun bertembok batu rendah di kaki Bukit Zaitun (Matius 26:36; Yohanes 18:1)
+// Tanahnya teras landai (lihat FLATS di kota-tempat.js). Tembok berlubang di tempat jalan setapak masuk dan keluar.
+const GARDEN = { x0: GETHSEMANE.x - 10, x1: GETHSEMANE.x + 11, z0: GETHSEMANE.z - 11, z1: GETHSEMANE.z + 11 };
+const inGarden = (x, z, m = 0) => x > GARDEN.x0 - m && x < GARDEN.x1 + m && z > GARDEN.z0 - m && z < GARDEN.z1 + m;
+const PRAYER_ROCK = { x: GETHSEMANE.x - 5, z: GETHSEMANE.z + 7 }; // batu tempat berdoa, "kira-kira sepelempar batu jauhnya" (Lukas 22:41)
+(() => {
+  const { x0, x1, z0, z1 } = GARDEN;
+  const edges = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
+  const path = PATHS.timur, pieces = [];
+  edges.forEach(([ax, az, bx, bz]) => {
+    const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    // Titik potong jalan setapak dengan sisi tembok ini = celah selebar 3,6 m
+    const gaps = [];
+    for (let i = 1; i < path.length; i++) {
+      const [px, pz] = path[i - 1], [qx, qz] = path[i];
+      const den = (qx - px) * uz - (qz - pz) * ux;
+      if (Math.abs(den) < 1e-6) continue;
+      const t = ((ax - px) * uz - (az - pz) * ux) / den, s = ((ax - px) * (qz - pz) - (az - pz) * (qx - px)) / den;
+      if (t >= 0 && t <= 1 && s >= 0 && s <= len) gaps.push(s);
+    }
+    let runStart = null;
+    for (let s = 0; s < len - 0.01; s += 1) {
+      const mid = s + 0.5, open = gaps.some((gp) => Math.abs(gp - mid) < 1.8);
+      if (!open) {
+        const cx = ax + ux * mid, cz = az + uz * mid, cy = groundHeight(cx, cz);
+        const geo = boxGeo(Math.abs(ux) > 0.5 ? 1.02 : 0.5, 1.15, Math.abs(ux) > 0.5 ? 0.5 : 1.02, 1.5);
+        geo.translate(cx, cy + 0.33, cz); pieces.push(geo);
+        if (runStart === null) runStart = s;
+      }
+      if ((open || s + 1 >= len - 0.01) && runStart !== null) {
+        const end = open ? s : len;
+        addLine(ax + ux * runStart, az + uz * runStart, ax + ux * end, az + uz * end, 0.3);
+        runStart = null;
+      }
+    }
+  });
+  const wall = new THREE.Mesh(mergeGeometries(pieces), surf('tembok'));
+  wall.castShadow = wall.receiveShadow = true;
+  scene.add(wall);
+  // Batu besar tempat berdoa
+  const rock = solid(new THREE.DodecahedronGeometry(1, 0), surf('batu-bait'), PRAYER_ROCK.x, groundHeight(PRAYER_ROCK.x, PRAYER_ROCK.z) + 0.35, PRAYER_ROCK.z);
+  rock.scale.set(1.5, 0.75, 1.15); rock.rotation.y = 0.6;
+  scene.add(rock);
+  colliders.push({ x: PRAYER_ROCK.x, z: PRAYER_ROCK.z, r: 1.4 });
+  // Pohon zaitun ditanam berbaris di dalam taman (tidak di jalan setapak dan di dekat batu)
+  for (let x = x0 + 2.5; x < x1 - 1.5; x += lightMode ? 5 : 4) {
+    for (let z = z0 + 2.5; z < z1 - 1.5; z += lightMode ? 5 : 4) {
+      const tx = x + (rand() - 0.5) * 0.8, tz = z + (rand() - 0.5) * 0.8;
+      if (nearRoad(tx, tz, 1.4) || Math.hypot(tx - PRAYER_ROCK.x, tz - PRAYER_ROCK.z) < 3.2) continue;
+      olives.push({ x: tx, z: tz, s: 0.85 + rand() * 0.4, r: rand() * 6 });
+      colliders.push({ x: tx, z: tz, r: 0.6 });
+    }
+  }
+})();
+// Kebun zaitun di lereng Bukit Zaitun
+for (let i = 0, n = 0; i < 900 && n < (lightMode ? 35 : 75); i++) {
+  const x = 118 + rand() * 90, z = -150 + rand() * 230;
+  if (inGarden(x, z, 2.5) || !freeSpot(x, z, 1.2, false)) continue;
   olives.push({ x, z, s: 0.8 + rand() * 0.5, r: rand() * 6 }); n++;
   if (Math.hypot(x, z) < WORLD + 2) colliders.push({ x, z, r: 0.6 });
 }

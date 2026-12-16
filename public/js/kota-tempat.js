@@ -40,7 +40,7 @@ export const REGIONS = [
   { name: 'Kota Atas', x: -62, z: 22, verse: 'Tempat tinggal para imam dan pemuka kota' }
 ];
 export const SILOAM = { x: 32, z: 112 }; // Kolam Siloam di ujung selatan Kota Daud
-export const GETHSEMANE = { x: 128, z: -28 }; // Taman Getsemani di kaki Bukit Zaitun
+export const GETHSEMANE = { x: 135, z: -28 }; // Taman Getsemani di kaki Bukit Zaitun
 export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
 // Rumah Ibadat (sinagoge) di selatan pasar, di tepi jalan ke Kota Daud: tempat gulungan kitab (materi) dibaca (Lukas 4:16-20)
 export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
@@ -79,31 +79,33 @@ function naturalHeight(x, z) {
   h += (8 - 6 * ridge.t) * Math.exp(-((ridge.d / 30) ** 2));
   const tyr = toSegment(x, z, 2, -70, 26, 125);           // Lembah Tiropeon, makin dalam ke selatan
   h -= (2 + 5 * tyr.t) * Math.exp(-((tyr.d / 16) ** 2));
-  h -= 11 * Math.exp(-(((x - 110) / 12) ** 2));           // Lembah Kidron
+  h -= 11 * Math.exp(-(((x - 110) / (x < 110 ? 12 : 22)) ** 2)); // Lembah Kidron (sisi timur lebih landai: kaki Bukit Zaitun)
   h -= 9 * Math.exp(-((toLine(x, z, HINNOM).d / 15) ** 2)); // Lembah Hinom (barat dan selatan)
-  // Bukit Zaitun: naik dari Lembah Kidron sampai puncak sekitar x = 175, lalu turun pelan ke timur
-  const up = Math.max(0, Math.min(1, (x - 115) / 60)), down = Math.max(0, Math.min(1, (x - 175) / 80));
-  h += 36 * up * up * (3 - 2 * up) * (1 - 0.4 * down) * Math.exp(-(((z + 30) / 150) ** 2));
+  // Bukit Zaitun: naik landai dari Lembah Kidron sampai puncak sekitar x = 210, lalu turun pelan ke timur
+  const up = Math.max(0, Math.min(1, (x - 140) / 70)), down = Math.max(0, Math.min(1, (x - 210) / 80));
+  h += 26 * up * up * (3 - 2 * up) * (1 - 0.4 * down) * Math.exp(-(((z + 30) / 150) ** 2));
   const r = Math.hypot(x, z);
   if (r > 200) h += Math.min(1, (r - 200) / 120) ** 2 * (16 + 7 * Math.sin(Math.atan2(z, x) * 3 + 1)); // perbukitan jauh
   h += 0.7 * Math.sin(x * 0.071) * Math.sin(z * 0.053);   // tanah sedikit bergelombang
   return h;
 }
-// Tempat datar (pasar, kawasan, kolam): tanah diratakan dengan peralihan halus di tepinya
+// Tempat datar (pasar, kawasan, kolam, taman): tanah diratakan dengan peralihan halus selebar blend meter di tepinya
 const FLATS = [
   { x: PLAZA.x, z: PLAZA.z, r: PLAZA.r + 3 },
   ...REGIONS.map((g) => ({ x: g.x, z: g.z, r: 19 })),
   { x: SILOAM.x, z: SILOAM.z, r: 7 },
   { x: PASTURE.x, z: PASTURE.z, r: 10 },
-  { x: IBADAT.x, z: IBADAT.z, r: 10 }
-].map((f) => ({ ...f, h: naturalHeight(f.x, f.z) }));
+  { x: IBADAT.x, z: IBADAT.z, r: 10 },
+  { x: GETHSEMANE.x, z: GETHSEMANE.z, r: 11, blend: 20, h: 3.5, g: 0.12 } // Taman Getsemani: teras landai (miring ±7° ke timur) di kaki Bukit Zaitun
+].map((f) => ({ blend: 10, h: naturalHeight(f.x, f.z), ...f }));
 export function groundHeight(x, z) {
   let h = naturalHeight(x, z);
   for (const f of FLATS) {
     const d = Math.hypot(x - f.x, z - f.z);
-    if (d < f.r + 10) {
-      const k = d <= f.r ? 1 : 1 - (d - f.r) / 10;
-      h += (f.h - h) * k * k * (3 - 2 * k);
+    if (d < f.r + f.blend) {
+      const k = d <= f.r ? 1 : 1 - (d - f.r) / f.blend;
+      const target = f.h + (f.g || 0) * (x - f.x); // g: kemiringan teras ke arah timur (0 = datar)
+      h += (target - h) * k * k * (3 - 2 * k);
     }
   }
   return h;
