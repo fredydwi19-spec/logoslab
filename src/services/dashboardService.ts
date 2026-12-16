@@ -189,9 +189,9 @@ export async function getDashboardKpiSummary() {
     ? Math.min(100, Math.round((achievementUsers / totalUsers) * 100))
     : 0;
 
-  // Sumbu 5: Game Variety — persentase jenis game (Quiz, Fill the Blank, Word Search, Crossword, Adventure)
+  // Sumbu 5: Game Variety — persentase jenis game (Quiz, Fill the Blank, Word Search, Crossword)
   // yang sudah punya minimal satu game terbit
-  const gameTypes = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD", "ADVENTURE"];
+  const gameTypes = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD"];
   const publishedTypeResult = await db
     .selectDistinct({ gameType: projects.gameType })
     .from(projects)

@@ -15,8 +15,7 @@ export const UserGamesPage = ({ games }: { games: any[] }) => {
               QUIZ: { label: 'Quiz', icon: 'bi-patch-question-fill', cover: 'bg-primary', iconColor: 'text-highlight' },
               FILL_THE_BLANK: { label: 'Fill the Blank', icon: 'bi-input-cursor-text', cover: 'bg-accent', iconColor: 'text-white' },
               WORD_SEARCH: { label: 'Word Search', icon: 'bi-search', cover: 'bg-highlight', iconColor: 'text-primary' },
-              CROSSWORD: { label: 'Teka-Teki Silang', icon: 'bi-grid-3x3-gap-fill', cover: 'bg-primary-dark', iconColor: 'text-highlight' },
-              ADVENTURE: { label: 'Adventure Studi Kasus', icon: 'bi-signpost-split-fill', cover: 'bg-success', iconColor: 'text-white' }
+              CROSSWORD: { label: 'Teka-Teki Silang', icon: 'bi-grid-3x3-gap-fill', cover: 'bg-primary-dark', iconColor: 'text-highlight' }
             },
 
             typeInfo(type) {

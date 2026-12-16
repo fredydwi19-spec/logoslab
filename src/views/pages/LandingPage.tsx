@@ -6,7 +6,7 @@ type GameCardInfo = { questionCount: number | null; levelCount: number; plays: n
 type HeroDemo = { projectId: number; title: string; questionCount: number | null; question: { id: number; question: string; optionA: string; optionB: string; optionC: string; optionD: string } };
 
 const GAME_TYPE_LABELS: Record<string, string> = {
-  QUIZ: "Quiz", FILL_THE_BLANK: "Fill the Blank", WORD_SEARCH: "Word Search", CROSSWORD: "Teka-Teki Silang", ADVENTURE: "Adventure Studi Kasus",
+  QUIZ: "Quiz", FILL_THE_BLANK: "Fill the Blank", WORD_SEARCH: "Word Search", CROSSWORD: "Teka-Teki Silang",
 };
 
 const GAME_COVERS: Record<string, { icon: string; cover: string; iconColor: string }> = {
@@ -14,7 +14,6 @@ const GAME_COVERS: Record<string, { icon: string; cover: string; iconColor: stri
   FILL_THE_BLANK: { icon: "bi-input-cursor-text", cover: "bg-accent", iconColor: "text-white" },
   WORD_SEARCH: { icon: "bi-search", cover: "bg-highlight", iconColor: "text-primary" },
   CROSSWORD: { icon: "bi-grid-3x3-gap-fill", cover: "bg-primary-dark", iconColor: "text-highlight" },
-  ADVENTURE: { icon: "bi-signpost-split-fill", cover: "bg-success", iconColor: "text-white" },
 };
 const coverOf = (type: string | null) => GAME_COVERS[type ?? ""] ?? { icon: "bi-controller", cover: "bg-primary", iconColor: "text-highlight" };
 
@@ -263,7 +262,7 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
             <p class="text-lg md:text-xl text-white/80 max-w-2xl mb-8 leading-relaxed">
               ${user
                 ? `Selamat datang kembali, ${escapeHtml(user.name)}! Lanjutkan levelmu dan kejar streak terbaikmu hari ini.`
-                : "Quiz berwaktu, teka-teki silang, cari kata, dan studi kasus bercabang. Naik level, kumpulkan XP, lalu tantang temanmu."}
+                : "Quiz berwaktu, isi ayat yang rumpang, teka-teki silang, dan cari kata. Naik level, kumpulkan XP, lalu tantang temanmu."}
             </p>
             <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               ${user
@@ -289,7 +288,7 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
             <h2 class="text-3xl font-black text-primary text-center mb-10">Cara bermain</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
               ${[
-                ["bi-grid-fill", "1. Pilih game", "Quiz, Fill the Blank, Word Search, Teka-Teki Silang, atau Adventure Studi Kasus."],
+                ["bi-grid-fill", "1. Pilih game", "Quiz, Fill the Blank, Word Search, atau Teka-Teki Silang."],
                 ["bi-stopwatch-fill", "2. Jawab dan pelajari", "Kejar waktu dan streak. Setiap jawaban langsung dibahas, jadi kamu belajar dari yang salah."],
                 ["bi-trophy-fill", "3. Naik level", "Lulus untuk membuka level berikutnya, kumpulkan XP, tulis refleksi, dan tantang temanmu duel."],
               ].map(([icon, title, text]) => `

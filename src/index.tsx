@@ -22,7 +22,6 @@ import { awardWeeklyChampions } from "./services/weeklyChampionService";
 import { kotaLiveRoutes } from "./routes/kotaLive";
 import { tanggaLiveRoutes, tanggaRoomTitle } from "./routes/tanggaLive";
 import { isRoomCode } from "./utils/tangga";
-import { adventureRoutes } from "./routes/adventure";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
 import { Navbar } from "./views/components/Navbar";
@@ -206,7 +205,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(levelRoutes)
   .use(kotaLiveRoutes)
   .use(tanggaLiveRoutes)
-  .use(adventureRoutes)
   .use(seoRoutes)
   .use(chatReportRoutes)
   .group("/dashboard", (app) =>

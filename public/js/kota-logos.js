@@ -30,7 +30,6 @@ const KIND = {
   FILL_THE_BLANK: { color: C.highlight, label: 'Isi Kata', icon: '_' },
   WORD_SEARCH: { color: C.success, label: 'Cari Kata', icon: 'Aa' },
   CROSSWORD: { color: C.primary, label: 'TTS', icon: '#' },
-  ADVENTURE: { color: C.primaryDark, label: 'Petualangan', icon: '→' },
   MATERI: { color: C.white, label: 'Materi', icon: '¶' },
   TANGGA: { color: C.highlight, label: 'Menara Pantau', icon: '▲' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }

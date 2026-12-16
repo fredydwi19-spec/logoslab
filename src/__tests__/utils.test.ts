@@ -6,7 +6,6 @@ import {
   publicQuizQuestion, ftbParts, publicFtbQuestion, publicCrosswordClues, publicCrosswordGrid, shuffled,
   randomOptionOrder, arrangeOptions, toOriginalLetter, toShownLetter,
 } from "../utils/level";
-import { toAdventureScene, validateAdventure, publicAdventureScene } from "../utils/adventure";
 import { planBots, BOT_ACCURACY, BOT_NAMES, roomCode, isRoomCode, scoreRound, gameOver, isDoor, QUESTION_SECONDS } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
 import { weekStart, appHour } from "../utils/timezone";
@@ -91,57 +90,6 @@ describe("Kunci jawaban tidak dikirim ke pemain", () => {
     expect(publicCrosswordClues([{ answer: "DAUD", explanation: "Raja", clue: "Raja Israel" } as any]))
       .toEqual([{ clue: "Raja Israel", length: 4 } as any]);
     expect(publicCrosswordGrid([[{ letter: "D", number: 1 } as any, { letter: "A" }]])).toEqual([[{ number: 1 } as any, {}]]);
-  });
-});
-
-describe("Adventure", () => {
-  const scene = (raw: any) => toAdventureScene({ title: "Judul", content: "Isi", ...raw });
-  const validStory = () => [
-    scene({ sceneKey: "S1", sceneType: "STORY", isStart: true, choices: [{ text: "Tolong", next: "S2" }, { text: "Abaikan", next: "S3" }] }),
-    scene({ sceneKey: "S2", sceneType: "ENDING", endingScore: 100, verse: "Luk 10:37", reflection: "Apa yang kamu pelajari?" }),
-    scene({ sceneKey: "S3", sceneType: "ENDING", endingScore: 40, verse: "Yak 2:17", reflection: "Apa yang kamu pelajari?" }),
-  ];
-
-  it("cerita yang lengkap lolos pemeriksa", () => {
-    expect(validateAdventure(validStory(), 70)).toEqual([]);
-  });
-
-  it("menolak cerita kosong", () => {
-    expect(validateAdventure([], 70)).toEqual(["Belum ada scene."]);
-  });
-
-  it("menolak jika tidak ada ending yang cukup untuk lulus", () => {
-    const errors = validateAdventure(validStory(), 100.5);
-    expect(errors.some(e => e.includes("nilai minimal lulus"))).toBe(true);
-  });
-
-  it("menolak pilihan yang menuju scene tidak ada", () => {
-    const scenes = validStory();
-    scenes[0]!.choices[1]!.next = "S9";
-    expect(validateAdventure(scenes, 70).some(e => e.includes("S9"))).toBe(true);
-  });
-
-  it("menolak scene yang tidak bisa dicapai dari awal", () => {
-    const scenes = [...validStory(), scene({ sceneKey: "S4", sceneType: "ENDING", endingScore: 80, verse: "v", reflection: "r" })];
-    expect(validateAdventure(scenes, 70).some(e => e.includes("S4") && e.includes("tidak bisa dicapai"))).toBe(true);
-  });
-
-  it("menolak putaran yang tidak pernah sampai ke Akhir", () => {
-    const scenes = [
-      scene({ sceneKey: "S1", sceneType: "STORY", isStart: true, choices: [{ text: "a", next: "S2" }, { text: "b", next: "S3" }] }),
-      scene({ sceneKey: "S2", sceneType: "STORY", choices: [{ text: "a", next: "S1" }, { text: "b", next: "S1" }] }),
-      scene({ sceneKey: "S3", sceneType: "ENDING", endingScore: 100, verse: "v", reflection: "r" }),
-    ];
-    expect(validateAdventure(scenes, 70)).toEqual([]);
-    scenes[0]!.choices[1]!.next = "S2";
-    expect(validateAdventure(scenes, 70).some(e => e.includes("berputar terus"))).toBe(true);
-  });
-
-  it("scene untuk pemain tanpa tujuan pilihan dan tanpa kunci", () => {
-    const story = publicAdventureScene(validStory()[0]!);
-    expect(story).toEqual({ sceneKey: "S1", sceneType: "STORY", title: "Judul", content: "Isi", choices: ["Tolong", "Abaikan"] });
-    const challenge = publicAdventureScene(scene({ sceneKey: "T1", sceneType: "CHALLENGE", question: "?", optionA: "a", optionB: "b", optionC: "c", optionD: "d", correctAnswer: "b", nextCorrect: "S2", nextWrong: "S3", explanation: "x" }));
-    expect(JSON.stringify(challenge)).not.toMatch(/correctAnswer|nextCorrect|nextWrong|explanation/);
   });
 });
 

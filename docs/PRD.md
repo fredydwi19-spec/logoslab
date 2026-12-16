@@ -60,6 +60,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 - **Klasifikasi minat dihapus (16 Des 2026):** karena konten sekarang fokus pada pengetahuan isi Alkitab Perjanjian Baru, semua bagian "minat" dihilangkan: pilihan "Klasifikasi Minat" di form buat/ubah proyek game dan materi (Ketua Tim), bagian "Minat Belajar" di Edit Profil pemain, jendela pilih minat dan rekomendasi "Berdasarkan minat" (komponen yang tidak dipakai lagi dihapus, beserta alamat `/profile/onboarding`). Sumbu ke-5 spider chart dashboard Ketua "Category Coverage" (persentase kategori minat yang punya proyek terbit) diganti **"Game Variety"**: persentase dari 5 jenis game (Quiz, Fill the Blank, Word Search, Crossword, Adventure) yang sudah punya minimal satu game terbit. Kolom lama di database (`users.interests`, `projects.category`, tabel `game_interests`, `bank_soal_quiz.competency`) dibiarkan supaya tidak ada data yang hilang, tetapi tidak dipakai lagi.
 - **Tingkat Bonus di Bank Soal Quiz (16 Des 2026):** soal Bank Quiz kini bisa bertingkat **Bonus** (30 poin, sama dengan pilihan Bonus di editor soal Quiz). Bonus bisa dipilih di form Tambah/Ubah Soal, dibaca dari Excel (kolom difficulty `BONUS`), dan diminta di jendela "Auto-Generate Soal dari Bank" (kolom Bonus hanya muncul untuk game Quiz; Total Soal = Mudah + Sedang + Sulit + Bonus). Editor soal Quiz juga mendapat pilihan "BONUS (30 Poin)". Halaman Bank Soal Quiz dan Fill the Blank mendapat saringan tingkat kesulitan beserta jumlah soal per tingkat. Server menolak tingkat yang tidak valid (misalnya Bonus untuk FTB/TTS).
 - **Bank Soal berisi soal Perjanjian Baru (16 Des 2026):** soal lama Bank Quiz dan Fill the Blank diganti seluruhnya dengan soal pengetahuan isi Alkitab Perjanjian Baru (Bank TTS tidak diubah). Quiz: 400 soal (100 Mudah, 100 Sedang, 100 Sulit, 100 Bonus), masing-masing dengan pembahasan berisi rujukan ayat; jawaban benar tersebar rata di A–D. Mudah = tokoh dan peristiwa utama; Sedang = detail kisah, perumpamaan, mukjizat, Kisah Para Rasul, dan surat-surat; Sulit = nama, tempat, dan rincian yang jarang dibahas; Bonus = "siapa yang berkata", ayat hafalan, dan detail angka/tempat yang menarik. Fill the Blank: 200 soal (70 Mudah, 70 Sedang, 60 Sulit) dengan kata rumpang satu kata ejaan Alkitab TB (tanpa angka) supaya jawaban pemain bisa dicocokkan persis, dan setiap kata rumpang punya rujukan ayat. Soal disimpan di `src/db/seed/` dan dimasukkan dengan `bun run db:isi-bank-soal` (lihat ARCHITECTURE).
+- **Adventure Studi Kasus dihapus (16 Des 2026):** sesuai konsep baru, tim hanya menyusun **bentuk soal** (Quiz, Fill the Blank, TTS, Word Search), sedangkan permainannya dirancang developer di gedung-gedung Kota Logos (contoh: Menara Pantau memakai soal Quiz). Adventure adalah tugas menulis cerita bercabang, bukan bentuk soal, sehingga dihapus seluruhnya: pilihan "Adventure" di form proyek Ketua dan Pembuat, editor cerita, Preview cerita (Pakar, Ketua, Simulasi Pembuat), pemutar cerita di `/play`, API `/api/adventure`, dan label Adventure di halaman depan, katalog game, Kota Logos, serta grafik dashboard Ketua (sumbu Game Variety sekarang dihitung dari 4 jenis game). Tabel `game_adventure_scenes` (kosong, belum pernah dipakai) dan pilihan `ADVENTURE` di `projects.game_type` dihapus lewat migrasi `0013_hapus_adventure`.
 - **Lencana Kota Logos (14 Des 2026):** dua lencana untuk penjelajah Kota Logos: **Sahabat Warga** (pernah bicara sampai selesai dengan ke-17 warga) dan **Peziarah** (pernah mengunjungi ke-7 tempat: Kolam Betesda, Pasar Domba, Kota Daud, Kota Atas, Bait Allah, Bukit Zaitun, Padang Gembala). Kemajuan dihitung sepanjang masa, tidak berganti setiap hari, dan tampil di panel Misi Kota Logos (bagian "Lencana Kota", misalnya "5/17 warga diajak bicara", lalu "Didapat"). Saat lencana didapat muncul pemberitahuan di Kota dan notifikasi di lonceng, dan lencananya tampil di Koleksi Lencana dashboard. Hanya untuk pemain yang login; pencatatan dimulai sejak fitur ini ada (percakapan dan kunjungan sebelumnya tidak dihitung).
 - **Ajakan daftar di layar hasil (10 Des 2026):** pengunjung yang selesai bermain tanpa login melihat tombol "Daftar gratis" dan "Masuk"; jendela login/daftar di halaman depan terbuka otomatis, dan setelah login pengguna kembali ke game yang tadi dimainkan. Tombol "Masuk / Daftar" di halaman main, materi, dan duel kini juga berfungsi (sebelumnya tidak melakukan apa-apa).
 - **Contoh soal di halaman depan (10 Des 2026):** di samping ajakan bermain (di HP: di bawah tombol) tampil kartu "Coba 1 soal" berisi satu soal acak dari Level 1 Quiz terbit terbaru. Pengunjung memilih jawaban, langsung melihat benar/salah dan penjelasannya, lalu tombol "Main lengkap · N soal" ke `/play/:id`. Kartu tidak tampil jika belum ada Quiz terbit.
@@ -91,7 +92,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 
 ## 05a Fitur Berikutnya (sedang dikembangkan)
 
-Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu Adventure Studi Kasus.
+Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
 **Progres Sistem Level:**
 - [x] Langkah 1: kolom `level` dan nilai minimal lulus di database
@@ -114,7 +115,7 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu 
 - [x] **Tampilan dashboard di HP — Semua Proyek:** banner tersusun ke bawah, tabel bisa digeser dengan petunjuk, badge status tidak terpecah.
 - [x] **Tampilan dashboard di HP — halaman lain:** 14 halaman semua role diperiksa di lebar 390px (tanpa scroll ke samping). Petunjuk geser ditambahkan di tabel Bank Soal, proyek Pembuat Game/Materi, dan antrean Pakar; label spider chart Ketua tidak lagi terpotong.
 
-- **Sistem Level dalam game:** satu proyek game bisa berisi beberapa level dengan jenis game yang sama (Quiz, Fill the Blank, Word Search, Teka-Teki Silang, dan nanti Adventure).
+- **Sistem Level dalam game:** satu proyek game bisa berisi beberapa level dengan jenis game yang sama (Quiz, Fill the Blank, Word Search, dan Teka-Teki Silang).
   - Ketua mengisi nilai minimal lulus level saat membuat proyek (bawaan 70%). Jumlah level per proyek tidak dibatasi.
   - Pembuat Game mengisi soal/grid per level lewat tab "Level 1 | Level 2 | + Tambah Level". Word Search dan TTS: satu grid per level. Import CSV di editor memakai kolom `level` (kosong = level yang sedang dibuka). Level harus berurutan dan tidak boleh kosong saat dikirim ke Pakar.
   - Pakar dan Ketua mereview semua level lewat Preview, lalu memakai fitur revisi proyek yang sudah ada.
@@ -125,27 +126,6 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu 
     - **Pembuat Game** pemilik proyek menekan "Tambah Level Baru" pada game terbitnya; Ketua mendapat notifikasi.
     - Level yang sudah terbit **dikunci** (tidak bisa diedit); Pembuat hanya mengisi level baru, dan Pakar cukup mereview level baru.
     - Setelah Ketua menerima, jumlah level terbit bertambah dan level baru terbuka untuk pemain. Level yang belum terbit tampil "Segera hadir" dan isinya tidak bisa diambil pemain lewat API.
-- **Game Adventure Studi Kasus:** cerita bercabang tentang situasi nyata anak muda atau kisah Alkitab. Pemain memilih respons, pilihannya menentukan alur, dan di tengah cerita ada tantangan soal dari Bank Soal Quiz. Cerita berakhir dengan ending, skor, ayat, dan ajakan menulis Jurnal Refleksi.
-  - Dikerjakan sebagai proyek GAME biasa (`game_type = ADVENTURE`) dengan alur yang sama: Ketua menugaskan PIC Pembuat Game dan Pakar → Pembuat mengerjakan → Pakar (accept/revisi) → Ketua (accept/revisi) → terbit.
-  - Isi game terdiri dari scene dengan 3 jenis: **Cerita** (2–4 pilihan menuju scene lain), **Tantangan** (soal pilihan ganda yang dipilih dari Bank Soal Quiz lalu disalin ke scene, atau ditulis langsung; jawaban benar/salah menuju scene berbeda), dan **Akhir** (ending + nilai 0–100 + ayat + ajakan refleksi).
-  - **Nilai level = nilai ending yang dicapai pemain.** Pembuat memberi nilai di tiap ending (misalnya ending terbaik 100, ending kurang tepat 40). Pemain lulus jika nilai ending ≥ nilai minimal lulus dari Ketua, jadi yang dinilai adalah keputusan pemain. Tantangan menentukan cabang cerita.
-  - Mendukung Sistem Level dan terbit bertahap: satu level = satu cerita.
-  - Versi 1 hanya teks (tanpa gambar per scene).
-  - Editor versi 1 berbentuk form: kartu scene dengan dropdown "menuju scene", pemeriksa otomatis (tidak ada jalan buntu, semua scene tercapai, minimal satu ending), peta alur yang bisa dilihat, dan Preview.
-  - Pakar dan Ketua mereview dengan mencoba Preview, lalu memakai fitur revisi proyek yang sudah ada (accept/revisi + catatan).
-  - **Progres pengerjaan:**
-    - [x] Langkah 1: database (tabel scene + jenis game `ADVENTURE`), API simpan/ambil cerita, pemeriksa alur, cek saat Kirim ke Pakar, dan Ketua bisa membuat proyek Adventure
-    - [x] Langkah 2: editor form untuk Pembuat Game (kartu scene, dropdown "menuju scene", pilih soal dari Bank Soal, pemeriksa otomatis, peta alur, tab level)
-      - Tombol "+ Scene Cerita / + Scene Tantangan / + Scene Akhir"; kode scene dibuat otomatis (S1, S2, ...). Scene pertama otomatis menjadi scene awal dan bisa dipindah lewat pilihan "Scene awal".
-      - Pemeriksa alur memeriksa otomatis setiap kali cerita diubah dan menampilkan daftar masalah; "Peta Alur" menampilkan scene per langkah dari scene awal, beserta tujuan tiap pilihan.
-      - Perubahan disimpan sementara di browser sampai "Simpan ke Cloud" ditekan (sama seperti editor TTS).
-    - [x] Langkah 3: pemain di `/play` (scene per scene dari server, ending, nilai, ayat, ajakan Jurnal Refleksi)
-      - Pemain membaca satu scene per layar, memilih respons, menjawab tantangan (langsung tampil benar/salah + penjelasan), dan melihat "Jejak keputusanmu". Di ending tampil nilai ending dan ayat; layar hasil memakai ajakan refleksi ending sebagai pertanyaan Jurnal.
-      - Tombol Quiz Duel hanya muncul pada game Quiz.
-    - [x] Langkah 4: Preview untuk Pakar, Ketua, dan Simulasi Pembuat
-      - Jendela Preview punya tab **Mainkan** (mencoba cerita seperti pemain, dengan kode scene, tujuan pilihan, tombol Mulai Ulang, dan jejak keputusan) dan **Semua Scene** (membaca seluruh isi cerita sekaligus: pilihan dan tujuannya, kunci tantangan, penjelasan, nilai ending, ayat, dan ajakan refleksi). Pakar tidak perlu memainkan setiap cabang satu per satu.
-      - Tab level berlaku seperti game lain; game terbit yang sedang menambah level langsung dibuka di level baru.
-      - Simulasi Pembuat memakai cerita yang sudah disimpan ke cloud.
 
 ## 06 Di Luar Cakupan (belum dibuat sekarang)
 - Forum tanya pakar (Expert Insight Forum)
@@ -156,8 +136,7 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP, lalu 
 - Mode baca gelap / soft grey
 - Pencarian berdasarkan tema (Smart Search)
 - Formulir lapor bug & masukan
-- Jenis game baru selain Adventure: Urutkan Peristiwa, Siapa Aku?/Tebak Gambar, Peta Alkitab, Detektif/Escape Room, Eksplorasi Peta
-- Editor Adventure berbentuk peta drag & drop (versi 1 memakai editor form)
+- Jenis game baru: Urutkan Peristiwa, Siapa Aku?/Tebak Gambar, Peta Alkitab, Detektif/Escape Room, Eksplorasi Peta
 - Aplikasi mobile Android/iOS
 
 ## 07 Ukuran Keberhasilan

@@ -92,6 +92,13 @@
       "when": 1797381474240,
       "tag": "0012_tingkat_bonus_bank_soal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1797384287765,
+      "tag": "0013_hapus_adventure",
+      "breakpoints": true
     }
   ]
 }
