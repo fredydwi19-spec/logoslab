@@ -65,8 +65,8 @@ async function materiContentError(projectId: number, item: any, index: number): 
   return `${label}: file tidak ditemukan atau jenisnya tidak sesuai. Unggah ulang file tersebut.`;
 }
 
-// Teks notifikasi penugasan sesuai jenis proyek
-const projectKind = (type: string) => (type === "MATERI" ? "proyek materi" : "proyek game");
+// Teks notifikasi penugasan sesuai jenis proyek (proyek GAME = Paket Soal)
+const projectKind = (type: string) => (type === "MATERI" ? "proyek materi" : "Paket Soal");
 
 function parsePassPercentage(value: unknown, fallback: number): number | null {
   if (value === undefined || value === null || value === "") return fallback;
@@ -388,7 +388,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
         const table = project.gameType === "QUIZ" ? questionBank : gameFillTheBlank;
         const rows = await db.select({ level: table.level }).from(table).where(eq(table.projectId, projectId));
         if (rows.length === 0) {
-          return new Response(JSON.stringify({ error: "Minimal harus ada 1 soal sebelum dikirim." }), { status: 400 });
+          return new Response(JSON.stringify({ error: "Paket belum berisi soal. Tulis minimal 1 soal sebelum dikirim." }), { status: 400 });
         }
         const missingLevel = findMissingLevel(rows.map(r => r.level));
         if (missingLevel !== null) {
@@ -465,42 +465,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
 
     return { success: true, message: "Status updated and review recorded" };
   })
-  // Mulai menambah level baru pada game yang sudah terbit (Pembuat Soal pemilik proyek)
-  .post("/:id/new-level", async ({ params: { id }, user }) => {
-    const projectId = Number(id);
-    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
-    if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
-
-    if (user.role !== "PEMBUAT_GAME" || project.idPembuat !== user.id) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
-    }
-    if (project.type !== "GAME" || project.status !== "PUBLISHED") {
-      return new Response(JSON.stringify({ error: "Level baru hanya bisa ditambahkan pada game yang sudah terbit." }), { status: 400 });
-    }
-    if (project.levelReviewStatus) {
-      return new Response(JSON.stringify({ error: "Level baru untuk game ini sedang dikerjakan." }), { status: 400 });
-    }
-
-    await db.update(projects).set({ levelReviewStatus: "DRAFT" }).where(eq(projects.id, projectId));
-
-    const [ketuaTim] = await db.select().from(users).where(eq(users.role, "KETUA_TIM")).limit(1);
-    if (ketuaTim) {
-      await db.insert(notifications).values({
-        userId: ketuaTim.id,
-        message: `Pembuat Soal mulai menambah level baru pada game "${project.title}" (saat ini ${project.publishedLevelCount} level terbit).`,
-        projectId
-      });
-    }
-
-    await db.insert(reviewsHistory).values({
-      projectId,
-      reviewerId: user.id,
-      feedback: `Mulai menambah level baru (level terbit: ${project.publishedLevelCount})`,
-      statusGiven: "NEW_LEVEL"
-    });
-
-    return { success: true, message: "Silakan tambahkan level baru. Level yang sudah terbit dikunci." };
-  })
   // Save Question
   .post("/:id/questions", async ({ params: { id }, body, user }) => {
     const projectId = Number(id);
@@ -509,7 +473,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     // Check project status
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
-    // Level yang sudah terbit dikunci: hanya level mulai minLevel yang diganti
+    // Paket Soal tidak memakai level: semua soal disimpan sebagai Level 1. Paket yang terbit/sedang direview tidak bisa diubah.
     const minLevel = firstEditableLevel(project);
     if (minLevel === null) {
       return new Response(JSON.stringify({ error: "Project is read-only" }), { status: 403 });
@@ -518,7 +482,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
-    const editableQuestions = (questions || []).filter(q => toLevel(q.level) >= minLevel);
+    const editableQuestions = (questions || []).map(q => ({ ...q, level: 1 })).filter(q => toLevel(q.level) >= minLevel);
 
     if (project.gameType === "QUIZ") {
       // Delete existing and insert new (simple sync strategy for autosave)

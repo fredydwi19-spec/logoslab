@@ -1,13 +1,8 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
-import {
-  bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch,
-  questionBank, gameFillTheBlank,
-  projects
-} from "../db/schema";
-import { eq, sql, inArray } from "drizzle-orm";
+import { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch } from "../db/schema";
+import { eq, inArray } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
-import { toLevel, firstEditableLevel } from "../utils/level";
 import * as XLSX from "xlsx";
 import { checkWordSearchTheme } from "../utils/wordSearchBank";
 
@@ -600,139 +595,6 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
       return new Response(JSON.stringify({ error: "Gagal memproses file. Pastikan formatnya sesuai template." }), { status: 500 });
     }
   })
-
-  // ============================================================
-  // AUTO-GENERATE Soal ke Project
-  // ============================================================
-  .post("/auto-generate", async ({ body, user }) => {
-    const guard = guardBankSoal(user);
-    if (guard) return guard;
-
-    const { projectId, gameType, totalSoal, jumlahMudah, jumlahSedang, jumlahSulit, jumlahBonus } = body as any;
-
-    if (!projectId || !gameType) {
-      return new Response(JSON.stringify({ error: "projectId dan gameType wajib diisi" }), { status: 400 });
-    }
-
-    const total = Number(totalSoal);
-    const mudah = Number(jumlahMudah);
-    const sedang = Number(jumlahSedang);
-    const sulit = Number(jumlahSulit);
-    const bonus = Number(jumlahBonus || 0); // soal Bonus hanya ada di bank Quiz
-    if (![total, mudah, sedang, sulit, bonus].every(n => Number.isInteger(n) && n >= 0)) {
-      return new Response(JSON.stringify({ error: "Jumlah soal harus berupa angka bulat 0 atau lebih" }), { status: 400 });
-    }
-    if (bonus > 0 && gameType !== "QUIZ") {
-      return new Response(JSON.stringify({ error: "Soal Bonus hanya tersedia untuk game Quiz" }), { status: 400 });
-    }
-
-    // Validasi matematika
-    if (mudah + sedang + sulit + bonus !== total) {
-      return new Response(JSON.stringify({
-        error: `Validasi gagal: Mudah (${mudah}) + Sedang (${sedang}) + Sulit (${sulit})${bonus ? ` + Bonus (${bonus})` : ""} = ${mudah + sedang + sulit + bonus}, bukan ${total}. Jumlah harus sama dengan Total Soal.`
-      }), { status: 400 });
-    }
-
-    // Cek proyek ada
-    const [project] = await db.select().from(projects).where(eq(projects.id, Number(projectId)));
-    if (!project) return new Response(JSON.stringify({ error: "Proyek tidak ditemukan" }), { status: 404 });
-    const minLevel = firstEditableLevel(project);
-    if (minLevel === null) {
-      return new Response(JSON.stringify({ error: "Proyek tidak dalam status yang dapat diedit" }), { status: 403 });
-    }
-    // Pembuat Soal hanya boleh mengisi proyek yang ditugaskan kepadanya
-    if (user.role === "PEMBUAT_GAME" && project.idPembuat !== user.id) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
-    }
-
-    // Soal hasil generate masuk ke level yang sedang dibuka di editor (bawaan Level 1)
-    const level = toLevel((body as any).level);
-    if (level < minLevel) {
-      return new Response(JSON.stringify({ error: `Level ${level} sudah terbit dan dikunci.` }), { status: 403 });
-    }
-
-    try {
-      if (gameType === "QUIZ") {
-        // Tarik soal secara acak per kesulitan menggunakan ORDER BY RAND()
-        const pullRandom = async (diff: string, count: number) => {
-          if (count === 0) return [];
-          return db.select().from(bankSoalQuiz)
-            .where(eq(bankSoalQuiz.difficulty, diff as any))
-            .orderBy(sql`RAND()`)
-            .limit(count);
-        };
-
-        const [qMudah, qSedang, qSulit, qBonus] = await Promise.all([
-          pullRandom("MUDAH", mudah),
-          pullRandom("SEDANG", sedang),
-          pullRandom("SULIT", sulit),
-          pullRandom("BONUS", bonus)
-        ]);
-
-        if (qMudah.length < mudah || qSedang.length < sedang || qSulit.length < sulit || qBonus.length < bonus) {
-          return new Response(JSON.stringify({
-            error: `Stok Bank Soal Quiz tidak cukup. Tersedia: Mudah=${qMudah.length}, Sedang=${qSedang.length}, Sulit=${qSulit.length}, Bonus=${qBonus.length}. Diminta: Mudah=${mudah}, Sedang=${sedang}, Sulit=${sulit}, Bonus=${bonus}.`
-          }), { status: 400 });
-        }
-
-        const allSelected = [...qMudah, ...qSedang, ...qSulit, ...qBonus];
-        // Map difficulty → score untuk questionBank (sama dengan aturan skor editor game)
-        const diffToScore: Record<string, number> = { MUDAH: 10, SEDANG: 20, SULIT: 50, BONUS: 30 };
-        const valuesToInsert = allSelected.map(q => ({
-          projectId: Number(projectId),
-          question: q.question,
-          optionA: q.optionA, optionB: q.optionB, optionC: q.optionC, optionD: q.optionD,
-          correctAnswer: q.correctAnswer,
-          difficulty: q.difficulty as any,
-          score: diffToScore[q.difficulty] || 10,
-          explanation: q.explanation || "",
-          level
-        }));
-
-        await db.insert(questionBank).values(valuesToInsert as any);
-        return { success: true, message: `${total} soal Quiz berhasil di-generate ke proyek #${projectId}`, generated: total };
-
-      } else if (gameType === "FILL_THE_BLANK") {
-        const pullRandom = async (diff: string, count: number) => {
-          if (count === 0) return [];
-          return db.select().from(bankSoalFtb)
-            .where(eq(bankSoalFtb.difficulty, diff as any))
-            .orderBy(sql`RAND()`)
-            .limit(count);
-        };
-
-        const [fMudah, fSedang, fSulit] = await Promise.all([
-          pullRandom("MUDAH", mudah),
-          pullRandom("SEDANG", sedang),
-          pullRandom("SULIT", sulit)
-        ]);
-
-        if (fMudah.length < mudah || fSedang.length < sedang || fSulit.length < sulit) {
-          return new Response(JSON.stringify({
-            error: `Stok Bank Soal FTB tidak cukup. Tersedia: Mudah=${fMudah.length}, Sedang=${fSedang.length}, Sulit=${fSulit.length}. Diminta: Mudah=${mudah}, Sedang=${sedang}, Sulit=${sulit}.`
-          }), { status: 400 });
-        }
-
-        const diffToScore: Record<string, number> = { MUDAH: 10, SEDANG: 20, SULIT: 50 };
-        const allSelected = [...fMudah, ...fSedang, ...fSulit];
-
-        const valuesToInsert = allSelected.map(f => ({
-          projectId: Number(projectId),
-          fullText: f.fullText,
-          answers: f.answers,
-          difficulty: f.difficulty as any,
-          score: diffToScore[f.difficulty] || 10,
-          level
-        }));
-
-        await db.insert(gameFillTheBlank).values(valuesToInsert as any);
-        return { success: true, message: `${total} soal FTB berhasil di-generate ke proyek #${projectId}`, generated: total };
-
-      } else {
-        return new Response(JSON.stringify({ error: "Auto-generate saat ini hanya mendukung gameType QUIZ dan FILL_THE_BLANK" }), { status: 400 });
-      }
-    } catch (err: any) {
-      console.error("[bank-soal/auto-generate] Error:", err.message);
-      return new Response(JSON.stringify({ error: "Gagal membuat soal otomatis. Silakan coba lagi." }), { status: 500 });
-    }
-  });
+  // Ambil soal acak dari Bank ke proyek (auto-generate) dihapus 16 Des 2026: Paket Soal berisi soal baru tim;
+  // soal Bank yang disalin ke paket akan tercatat ganda saat paket terbit.
+  ;

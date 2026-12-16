@@ -45,55 +45,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             activeTab: 'DRAFT',
             searchActive: '',
             searchPublished: '',
-            openGenerateModal: false,
-            generateData: { totalSoal: 10, jumlahMudah: 5, jumlahSedang: 3, jumlahSulit: 2, jumlahBonus: 0 },
-            isGenerating: false,
-
-            // Soal Bonus (30 poin) hanya ada di bank soal Quiz
-            generateHasBonus() { return this.activeProject?.gameType === 'QUIZ'; },
-            generatedTotal() {
-               const d = this.generateData;
-               return Number(d.jumlahMudah) + Number(d.jumlahSedang) + Number(d.jumlahSulit) + (this.generateHasBonus() ? Number(d.jumlahBonus || 0) : 0);
-            },
-
-            async submitGenerate() {
-               const { totalSoal, jumlahMudah, jumlahSedang, jumlahSulit, jumlahBonus } = this.generateData;
-               if (Number(totalSoal) !== this.generatedTotal()) {
-                  alert(this.generateHasBonus() ? "Jumlah total soal harus sama dengan (Mudah + Sedang + Sulit + Bonus)" : "Jumlah total soal harus sama dengan (Mudah + Sedang + Sulit)");
-                  return;
-               }
-               
-               this.isGenerating = true;
-               try {
-                  const res = await fetch('/api/bank-soal/auto-generate', {
-                     method: 'POST',
-                     headers: { 'Content-Type': 'application/json' },
-                     body: JSON.stringify({
-                        projectId: this.activeProject.id,
-                        gameType: this.activeProject.gameType,
-                        totalSoal: Number(totalSoal),
-                        jumlahMudah: Number(jumlahMudah),
-                        jumlahSedang: Number(jumlahSedang),
-                        jumlahSulit: Number(jumlahSulit),
-                        jumlahBonus: this.generateHasBonus() ? Number(jumlahBonus || 0) : 0,
-                        level: this.activeLevel
-                     })
-                  });
-                  const json = await res.json();
-                  if (json.success) {
-                     alert(json.message);
-                     this.openGenerateModal = false;
-                     this.openProject(this.activeProject.id);
-                  } else {
-                     alert(json.error || "Gagal melakukan generate soal");
-                  }
-               } catch(err) {
-                  alert("Terjadi kesalahan sistem saat generate soal");
-               } finally {
-                  this.isGenerating = false;
-               }
-            },
-
             filterKey: '',
             filterValue: '',
             filterStart: '',
@@ -195,12 +146,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   this.questions = json.data.questions || [];
                   if (!sameProject) { this.levelCount = 1; this.activeLevel = 1; }
                   this.syncLevels();
-                  // Sedang menambah level: langsung buka level pertama yang boleh diisi
-                  if (!this.isReadOnly() && this.isLevelLocked(this.activeLevel)) {
-                    const firstNewLevel = (this.activeProject.publishedLevelCount || 0) + 1;
-                    this.levelCount = Math.max(this.levelCount, firstNewLevel);
-                    this.activeLevel = firstNewLevel;
-                  }
                   this.gameData = null;
                   this.showAuditLog = false;
                   if (this.activeProject.gameType === 'WORD_SEARCH') {
@@ -247,15 +192,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               return this.isReadOnly() || this.isLevelLocked(this.levelOf(q));
             },
 
-            async startNewLevel(p) {
-              if (!confirm('Tambah level baru untuk game "' + p.title + '"? Level yang sudah terbit tetap bisa dimainkan dan dikunci; level baru harus direview Pakar dan Ketua sebelum terbit.')) return;
-              const res = await fetch('/api/projects/' + p.id + '/new-level', { method: 'POST' });
-              const json = await res.json().catch(() => ({}));
-              if (!res.ok) { alert(json.error || 'Gagal memulai level baru.'); return; }
-              p.levelReviewStatus = 'DRAFT';
-              await this.openProject(p.id);
-            },
-
             updateSaveIndicator(text, classes) {
               const el = document.getElementById('saveStatus');
               if (!el) return;
@@ -263,7 +199,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               el.className = "text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-tighter shadow-inner transition-all duration-500 " + classes;
             },
 
-            // --- Level soal (Quiz & Fill the Blank) ---
+            // --- Level soal: Paket Soal tidak memakai level (semua Level 1); fungsi ini tetap untuk paket lama ---
             levelOf(q) {
               return Number(q.level) || 1;
             },
@@ -281,18 +217,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             questionNumberInLevel(idx) {
               const level = this.levelOf(this.questions[idx]);
               return this.questions.slice(0, idx + 1).filter(q => this.levelOf(q) === level).length;
-            },
-
-            addLevel() {
-              this.levelCount++;
-              this.activeLevel = this.levelCount;
-            },
-
-            removeLastLevel() {
-              if (this.levelCount > 1 && this.levelQuestionCount(this.levelCount) === 0) {
-                this.levelCount--;
-                this.activeLevel = this.levelCount;
-              }
             },
 
             addQuestion() {
@@ -360,11 +284,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             downloadTemplate() {
               let header = '', dummy = '';
               if (this.activeProject.gameType === 'QUIZ') {
-                header = "question,optionA,optionB,optionC,optionD,correctAnswer,difficulty,explanation,level\\n";
-                dummy = "Siapa Presiden pertama RI?,Soekarno,Hatta,Soedirman,Habibie,A,MUDAH,Soekarno adalah proklamator,1\\n";
+                header = "question,optionA,optionB,optionC,optionD,correctAnswer,difficulty,explanation\\n";
+                dummy = "Siapa yang membaptis Yesus?,Yohanes Pembaptis,Petrus,Andreas,Yakobus,A,MUDAH,Lihat Matius 3:13-17.\\n";
               } else {
-                header = "fullText,word1,explanation1,word2,explanation2,level\\n";
-                dummy = "Kalimat dengan [kata] kunci.,kata,Penjelasan kata tersebut,,,1\\n";
+                header = "fullText,word1,explanation1,word2,explanation2\\n";
+                dummy = "Pada mulanya adalah Firman.,Firman,Lihat Yohanes 1:1.,,\\n";
               }
               const blob = new Blob([header + dummy], { type: 'text/csv' });
               const url = window.URL.createObjectURL(blob);
@@ -385,9 +309,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 for (let row of rows) {
                   if (!row.trim()) continue;
                   const cols = row.split(',');
-                  // Kolom level boleh kosong: soal masuk ke level yang sedang dibuka
-                  const levelCol = parseInt(this.activeProject.gameType === 'QUIZ' ? cols[8] : cols[5]);
-                  const level = levelCol >= 1 ? levelCol : this.activeLevel;
+                  const level = 1; // Paket Soal tanpa level
                   if (this.activeProject.gameType === 'QUIZ') {
                     if (cols.length < 6) continue;
                     imported.push({ question: cols[0], optionA: cols[1], optionB: cols[2], optionC: cols[3], optionD: cols[4], correctAnswer: (cols[5] || 'A').trim().toUpperCase(), difficulty: (cols[6] || 'MUDAH').trim().toUpperCase(), explanation: cols[7] || '', level });
@@ -440,18 +362,15 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 await this.$nextTick();
                 this.gameData = json.success ? json.data : null;
               } else {
-                this.previewQuestions = this.questions.filter(q => (Number(q.level) || 1) === level);
+                this.previewQuestions = this.questions;
               }
             },
 
             async previewGame() {
-              // Game: buka di level baru jika sedang menambah level, selain itu Level 1
-              const firstNewLevel = (this.activeProject.publishedLevelCount || 0) + 1;
-              const startLevel = this.activeProject.status === 'PUBLISHED' && firstNewLevel <= this.previewLevelCount() ? firstNewLevel : 1;
-              await this.selectPreviewLevel(startLevel);
+              await this.selectPreviewLevel(1);
               const isGrid = ['WORD_SEARCH', 'CROSSWORD'].includes(this.activeProject?.gameType);
               if (isGrid ? !this.gameData : this.previewQuestions.length === 0) {
-                alert('Belum ada isi game untuk di-preview.');
+                alert('Paket belum berisi soal untuk dicoba.');
                 return;
               }
               this.currentQuestionIndex = 0;
@@ -525,20 +444,14 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             async submitForReview() {
               if (this.activeProject.gameType === 'WORD_SEARCH') {
-                if (!this.gameData || !this.gameData.words || this.gameData.words.length === 0) { alert("Minimal harus ada 1 kata di Word Search sebelum dikirim."); return; }
+                if (!this.gameData || !this.gameData.words || this.gameData.words.length === 0) { alert("Minimal harus ada 8 kata Word Search yang tersimpan sebelum dikirim."); return; }
               } else if (this.activeProject.gameType === 'CROSSWORD') {
-                if (!this.gameData || !this.gameData.clues || this.gameData.clues.length === 0) { alert("Minimal harus ada 1 clue di Crossword sebelum dikirim."); return; }
+                if (!this.gameData || !this.gameData.clues || this.gameData.clues.length === 0) { alert("Minimal harus ada 3 soal TTS yang tersimpan sebelum dikirim."); return; }
               } else {
-                for (let level = 1; level <= this.levelCount; level++) {
-                  if (this.levelQuestionCount(level) === 0) {
-                    this.activeLevel = level;
-                    alert('Level ' + level + ' belum berisi soal. Isi soalnya atau hapus level tersebut.');
-                    return;
-                  }
-                }
+                if (this.questions.length === 0) { alert('Paket belum berisi soal. Tulis minimal 1 soal sebelum dikirim.'); return; }
               }
               const target = this.workflowStatus(this.activeProject) === 'REVISI_KETUA' ? 'Ketua Tim' : 'Pakar';
-              if (!confirm('Kirim proyek ke ' + target + ' untuk di-review?')) return;
+              if (!confirm('Kirim paket ke ' + target + ' untuk di-review?')) return;
               const res = await fetch('/api/projects/' + this.activeProject.id + '/review', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -557,7 +470,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
     <div class="bg-white p-0 rounded-2xl border border-slate-200 shadow-2xl overflow-hidden" x-data="pembuatDashboard()">
       <div class="bg-primary p-6 border-b-4 border-highlight flex items-center justify-between">
         <div class="flex items-center gap-4">
-          <h2 class="text-lg md:text-xl font-bold text-white uppercase tracking-widest leading-tight" x-text="activeProject ? 'Workspace Produksi Game' : (menuTab === 'dashboard' ? 'Dashboard Analitik' : (viewMode === 'all' ? 'Semua Proyek Saya' : 'Manajemen Proyek'))"></h2>
+          <h2 class="text-lg md:text-xl font-bold text-white uppercase tracking-widest leading-tight" x-text="activeProject ? 'Workspace Paket Soal' : (menuTab === 'dashboard' ? 'Dashboard Analitik' : (viewMode === 'all' ? 'Semua Paket Saya' : 'Paket Soal Saya'))"></h2>
         </div>
         <div class="flex items-center gap-4">
            <span x-show="activeProject" id="saveStatus" class="text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-tighter shadow-inner transition-all duration-500">CLOUD SYNC ACTIVE</span>
@@ -575,14 +488,14 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="bg-gradient-to-r from-primary to-blue-600 rounded-2xl p-6 text-white shadow-xl flex items-center justify-between hover:scale-[1.02] transition-transform">
                 <div>
-                  <p class="text-xs font-bold uppercase tracking-widest text-blue-200 mb-1">Game Saya Dipublish</p>
+                  <p class="text-xs font-bold uppercase tracking-widest text-blue-200 mb-1">Paket Saya Terbit</p>
                   <h3 class="text-4xl font-black text-highlight" x-text="analytics.globalStats.myPublishedGames"></h3>
                 </div>
                 <div class="text-5xl opacity-80"><i class="bi bi-controller"></i></div>
               </div>
               <div class="bg-gradient-to-r from-accent to-orange-500 rounded-2xl p-6 text-white shadow-xl flex items-center justify-between hover:scale-[1.02] transition-transform">
                 <div>
-                  <p class="text-xs font-bold uppercase tracking-widest text-orange-200 mb-1">Total Game Dipublish di Platform</p>
+                  <p class="text-xs font-bold uppercase tracking-widest text-orange-200 mb-1">Total Paket Terbit di Platform</p>
                   <h3 class="text-4xl font-black" x-text="analytics.globalStats.totalPublishedGames"></h3>
                 </div>
                 <div class="text-5xl opacity-80"><i class="bi bi-globe"></i></div>
@@ -597,11 +510,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Game Dikerjakan</p>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Paket Dikerjakan</p>
                   <p class="text-2xl font-black text-primary" x-text="analytics.creatorKpi.totalAssignedGames"></p>
                 </div>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Game Sedang Dikerjakan</p>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Paket Sedang Dikerjakan</p>
                   <p class="text-2xl font-black text-accent" x-text="analytics.creatorKpi.activeGamesCount"></p>
                 </div>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
@@ -609,14 +522,14 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   <p class="text-sm font-black text-green-600 mt-2" x-text="analytics.creatorKpi.avgCompletionTimeFormatted"></p>
                 </div>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi per Proyek</p>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi per Paket</p>
                   <p class="text-2xl font-black text-purple-600" x-text="analytics.creatorKpi.avgRevisionCount"></p>
                 </div>
               </div>
               <!-- Tabel Peringkat Kecepatan Pengerjaan -->
               <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden" x-data="{ sortAsc: true }">
                 <div class="bg-slate-100 p-4 border-b border-slate-200 flex justify-between items-center">
-                  <h4 class="text-xs font-bold text-primary uppercase tracking-widest">Peringkat Kecepatan Pengerjaan Game</h4>
+                  <h4 class="text-xs font-bold text-primary uppercase tracking-widest">Peringkat Kecepatan Pengerjaan Paket</h4>
                   <button @click="sortAsc = !sortAsc; analytics.creatorKpi.speedRankedProjects.reverse()" class="text-[10px] bg-white border border-slate-300 px-3 py-1.5 rounded-lg font-black uppercase tracking-tighter text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-2">
                     <i class="bi" :class="sortAsc ? 'bi-sort-numeric-down' : 'bi-sort-numeric-up'"></i>
                     <span x-text="sortAsc ? 'Tercepat -> Terlambat' : 'Terlambat -> Tercepat'"></span>
@@ -624,7 +537,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 </div>
                 <div class="max-h-48 overflow-y-auto">
                   <template x-if="analytics.creatorKpi.speedRankedProjects.length === 0">
-                    <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada proyek yang diselesaikan.</div>
+                    <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada paket yang diselesaikan.</div>
                   </template>
                   <table class="w-full text-left border-collapse" x-show="analytics.creatorKpi.speedRankedProjects.length > 0">
                     <tbody>
@@ -677,9 +590,9 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <div>
               <h2 class="text-base md:text-lg font-semibold text-primary uppercase tracking-wider flex items-center gap-2">
                 <span class="h-5 w-1.5 bg-highlight rounded-full"></span>
-                Proyek Yang Sedang Dikerjakan
+                Paket Yang Sedang Dikerjakan
               </h2>
-              <p class="text-xs md:text-sm text-slate-400 font-medium mt-1">Proyek aktif yang ditugaskan kepada Anda</p>
+              <p class="text-xs md:text-sm text-slate-400 font-medium mt-1">Paket Soal yang ditugaskan kepada Anda</p>
             </div>
           </div>
 
@@ -692,8 +605,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Kriteria Filter</label>
                 <select x-model="filterKey" @change="filterValue=''; filterStart=''; filterEnd=''" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                   <option value="">-- Pilih Kriteria --</option>
-                  <option value="title_game">Judul Game</option>
-                  <option value="type_game">Jenis Game</option>
+                  <option value="title_game">Judul Paket</option>
+                  <option value="type_game">Bentuk Soal</option>
                   <option value="status">Status</option>
                   <option value="deadline">Tanggal Deadline</option>
                 </select>
@@ -707,7 +620,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
                 <template x-if="filterKey === 'type_game'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
-                    <option value="">-- Pilih Jenis Game --</option>
+                    <option value="">-- Pilih Bentuk Soal --</option>
                     <option value="QUIZ">QUIZ</option>
                     <option value="FILL_THE_BLANK">FILL THE BLANK</option>
                     <option value="WORD_SEARCH">WORD SEARCH</option>
@@ -758,7 +671,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <table class="w-full text-left">
               <thead class="bg-slate-50">
                 <tr class="text-slate-400 text-xs md:text-sm font-medium uppercase tracking-wider">
-                  <th class="px-6 py-4 font-black">Judul Game</th>
+                  <th class="px-6 py-4 font-black">Judul Paket</th>
                   <th class="px-6 py-4 font-black">Jenis</th>
                   <th class="px-6 py-4 font-black">Deadline</th>
                   <th class="px-6 py-4 font-black">PIC Pakar</th>
@@ -797,12 +710,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     </td>
                     <td class="px-6 py-5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
                         <button x-show="workflowStatus(p) === 'DRAFT' || workflowStatus(p) === 'UNPUBLISHED'" @click="openProject(p.id)" class="bg-primary text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-primary-dark transition-all shadow-md uppercase tracking-widest">KERJAKAN</button>
                         <button x-show="['REVISI_PAKAR', 'REVISI_KETUA'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-amber-500 text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-amber-600 transition-all shadow-md uppercase tracking-widest">PERBAIKI</button>
-                        <button x-show="p.type === 'GAME' && p.status === 'PUBLISHED' && !p.levelReviewStatus" @click="startNewLevel(p)" class="bg-white text-accent border-2 border-accent px-4 py-2 rounded-xl text-xs font-black hover:bg-accent hover:text-white transition-all shadow-sm uppercase tracking-widest whitespace-nowrap">+ Tambah Level</button>
                         <button x-show="['REVIEW_PAKAR', 'REVIEW_KETUA', 'ACCEPTED_PAKAR', 'PUBLISHED'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-slate-100 text-slate-700 border border-slate-300 px-5 py-2 rounded-xl text-xs font-black hover:bg-slate-200 transition-all shadow-sm uppercase tracking-widest">DETAIL</button>
                       </div>
                     </td>
@@ -811,7 +723,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <template x-if="filteredActiveProjects().length === 0">
                   <tr><td colspan="6" class="text-center py-16 text-slate-400 italic font-bold">
                     <div class="text-4xl mb-3 opacity-30">📭</div>
-                    <div class="text-xs uppercase tracking-widest">Tidak ada proyek dalam kategori ini.</div>
+                    <div class="text-xs uppercase tracking-widest">Tidak ada paket dalam kategori ini.</div>
                   </td></tr>
                 </template>
               </tbody>
@@ -826,9 +738,9 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <div>
               <h2 class="text-lg font-black text-primary uppercase tracking-wider flex items-center gap-2">
                 <span class="h-5 w-1.5 bg-green-500 rounded-full"></span>
-                Proyek Telah Dipublikasikan
+                Paket Telah Terbit
               </h2>
-              <p class="text-xs text-slate-400 font-bold mt-1">Game yang telah selesai dikerjakan dan sudah live (Read-Only)</p>
+              <p class="text-xs text-slate-400 font-bold mt-1">Paket yang sudah terbit; soalnya dimainkan di gedung Kota Logos (tidak bisa diubah)</p>
             </div>
           </div>
 
@@ -836,7 +748,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
           <div class="flex justify-end mb-6">
             <div class="relative w-full md:w-72">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-              <input type="text" x-model="searchPublished" placeholder="Cari judul game..." class="w-full border-2 border-slate-100 rounded-xl pl-9 pr-4 py-2 text-sm font-bold focus:border-green-400 outline-none shadow-inner">
+              <input type="text" x-model="searchPublished" placeholder="Cari judul paket..." class="w-full border-2 border-slate-100 rounded-xl pl-9 pr-4 py-2 text-sm font-bold focus:border-green-400 outline-none shadow-inner">
             </div>
           </div>
 
@@ -846,8 +758,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <table class="w-full text-left">
               <thead class="bg-slate-50">
                 <tr class="text-slate-400 text-xs uppercase tracking-widest">
-                  <th class="px-6 py-4 font-black">Judul Game</th>
-                  <th class="px-6 py-4 font-black">Jenis Game</th>
+                  <th class="px-6 py-4 font-black">Judul Paket</th>
+                  <th class="px-6 py-4 font-black">Bentuk Soal</th>
                   <th class="px-6 py-4 font-black">Deadline</th>
                   <th class="px-6 py-4 font-black">Tanggal Publish</th>
                   <th class="px-6 py-4 font-black text-right">Aksi</th>
@@ -874,10 +786,9 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     </td>
                     <td class="px-6 py-5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
-                        <button x-show="p.type === 'GAME' && !p.levelReviewStatus" @click="startNewLevel(p)" class="bg-white text-accent border-2 border-accent px-4 py-2 rounded-xl text-xs font-black hover:bg-accent hover:text-white transition-all shadow-sm uppercase tracking-widest whitespace-nowrap">+ Tambah Level</button>
                         <span x-show="p.levelReviewStatus" class="text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-1 rounded-lg font-black uppercase whitespace-nowrap" x-text="statusLabel(p)"></span>
                         <button @click="openProject(p.id)" class="bg-green-600 text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-green-700 transition-all shadow-md transform hover:scale-105 uppercase tracking-widest">LIHAT DETAIL</button>
                       </div>
@@ -887,7 +798,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <template x-if="filteredPublishedProjects().length === 0">
                   <tr><td colspan="5" class="text-center py-16 text-slate-400 italic font-bold">
                     <div class="text-4xl mb-3 opacity-30">🏆</div>
-                    <div class="text-xs uppercase tracking-widest">Belum ada game yang dipublikasikan.</div>
+                    <div class="text-xs uppercase tracking-widest">Belum ada paket yang terbit.</div>
                   </td></tr>
                 </template>
               </tbody>
@@ -937,11 +848,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                    Import CSV
                    <input type="file" accept=".csv" @change="importCSV" class="hidden">
                  </label>
-                 <button x-show="activeProject?.gameType === 'QUIZ' || activeProject?.gameType === 'FILL_THE_BLANK'" @click="openGenerateModal = true" class="text-[10px] font-black uppercase bg-accent text-white px-4 py-2 rounded-lg hover:bg-accent-hover transition-all flex items-center gap-2 shadow-md">
-                   Generate Soal
-                 </button>
                  <button @click="previewGame()" class="text-[10px] font-black uppercase bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-all flex items-center gap-2 shadow-md">
-                   Simulasi Game
+                   Coba Main
                  </button>
               </div>
             </div>
@@ -964,7 +872,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                         <div class="flex gap-4 opacity-60 font-black uppercase text-[8px]">
                            <span x-text="'TYPE: ' + (sq.question ? 'QUIZ' : 'FTB')"></span>
                            <span x-text="'DIFFICULTY: ' + (sq.difficulty || 'MUDAH')"></span>
-                           <span x-text="'LEVEL: ' + (sq.level || activeLevel)"></span>
                         </div>
                      </div>
                   </template>
@@ -974,80 +881,23 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
           <template x-if="isReadOnly()">
             <div class="bg-red-50 text-red-600 p-3 rounded text-sm mb-4 font-bold border border-red-200">
-               Proyek dalam status <span x-text="statusLabel(activeProject)"></span> dan bersifat Read-Only.
+               Paket dalam status <span x-text="statusLabel(activeProject)"></span> dan bersifat Read-Only.
             </div>
           </template>
 
-          <!-- Generate Modal -->
-          <div x-show="openGenerateModal" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" style="display: none;" x-transition>
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-              <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                <h3 class="text-lg font-bold text-primary">Auto-Generate Soal dari Bank</h3>
-                <button @click="openGenerateModal = false" class="text-slate-400 hover:text-red-500">&times;</button>
-              </div>
-              <div class="p-5 space-y-4">
-                <p class="text-xs text-slate-500 font-bold mb-4">Pastikan Total Soal = (Mudah + Sedang + Sulit<span x-show="generateHasBonus()"> + Bonus</span>). Auto-generate akan menarik soal secara acak dari Bank Soal global.</p>
-                <div>
-                  <label class="block text-sm font-semibold text-slate-700 mb-1">Total Soal</label>
-                  <input type="number" min="1" x-model.number="generateData.totalSoal" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                </div>
-                <div class="grid gap-2" :class="generateHasBonus() ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'">
-                  <div>
-                    <label class="block text-xs font-semibold text-green-700 mb-1">Mudah</label>
-                    <input type="number" min="0" x-model.number="generateData.jumlahMudah" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-yellow-700 mb-1">Sedang</label>
-                    <input type="number" min="0" x-model.number="generateData.jumlahSedang" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                  </div>
-                  <div>
-                    <label class="block text-xs font-semibold text-red-700 mb-1">Sulit</label>
-                    <input type="number" min="0" x-model.number="generateData.jumlahSulit" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                  </div>
-                  <div x-show="generateHasBonus()">
-                    <label class="block text-xs font-semibold text-primary mb-1">Bonus</label>
-                    <input type="number" min="0" x-model.number="generateData.jumlahBonus" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                  </div>
-                </div>
-                <div class="p-3 mt-4 bg-slate-50 rounded border border-slate-200 text-xs font-bold text-center">
-                  Total Terhitung: <span x-text="generatedTotal()" :class="Number(generateData.totalSoal) === generatedTotal() ? 'text-green-600' : 'text-red-600'"></span>
-                </div>
-              </div>
-              <div class="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
-                <button @click="openGenerateModal = false" class="px-4 py-2 text-slate-600 bg-slate-200 rounded-lg hover:bg-slate-300 font-semibold text-sm">Batal</button>
-                <button @click="submitGenerate()" :disabled="isGenerating || Number(generateData.totalSoal) !== generatedTotal()" class="px-4 py-2 text-white bg-primary rounded-lg hover:bg-blue-900 disabled:opacity-50 font-semibold text-sm">
-                  <span x-text="isGenerating ? 'Memproses...' : 'Generate'"></span>
-                </button>
-              </div>
-            </div>
-          </div>
-
           <div x-show="activeProject?.gameType !== 'WORD_SEARCH' && activeProject?.gameType !== 'CROSSWORD'" class="space-y-6">
-            <!-- Tab Level -->
             <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-4 rounded-2xl border-2 border-slate-200">
-              <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-1">Level</span>
-              <template x-for="level in levelCount" :key="level">
-                <button type="button" @click="activeLevel = level" class="px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all" :class="activeLevel === level ? 'bg-primary text-highlight shadow-md' : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-primary'">
-                  <span x-text="'Level ' + level"></span>
-                  <span class="ml-1 opacity-70" x-text="'(' + levelQuestionCount(level) + ')'"></span>
-                  <i class="bi bi-lock-fill ml-1" x-show="isLevelLocked(level)" title="Sudah terbit"></i>
-                </button>
-              </template>
-              <button type="button" x-show="!isReadOnly()" @click="addLevel()" class="px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest border-2 border-dashed border-accent text-accent hover:bg-accent hover:text-white transition-all">+ Tambah Level</button>
-              <button type="button" x-show="!isReadOnly() && levelCount > 1 && activeLevel === levelCount && levelQuestionCount(levelCount) === 0" @click="removeLastLevel()" class="px-3 py-2 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50">Hapus Level Kosong</button>
-              <span class="sm:ml-auto text-[10px] text-slate-400 font-bold" x-text="'Nilai minimal lulus tiap level: ' + (activeProject?.passPercentage ?? 70) + '%'"></span>
+              <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Isi Paket</span>
+              <span class="bg-primary text-highlight text-[10px] font-black px-2 py-0.5 rounded-full" x-text="questions.length + ' soal'"></span>
+              <span class="sm:ml-auto text-[10px] text-slate-400 font-bold">Tulis soal baru. Setiap soal punya tingkat sendiri (Mudah/Sedang/Sulit<span x-show="activeProject?.gameType === 'QUIZ'">/Bonus</span>).</span>
             </div>
-            <div x-show="isLevelLocked(activeLevel)" class="flex items-center gap-3 bg-green-50 border-2 border-green-200 text-green-800 p-4 rounded-2xl text-xs font-bold">
-              <i class="bi bi-lock-fill text-lg"></i>
-              <span x-text="'Level ' + activeLevel + ' sudah terbit dan sedang dimainkan, jadi tidak bisa diubah.' + (isReadOnly() ? '' : ' Isi soal di level baru.')"></span>
-            </div>
-            <div x-show="levelQuestionCount(activeLevel) === 0" class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold uppercase">
-              <span x-text="'Level ' + activeLevel + ' belum berisi soal.'"></span>
+            <div x-show="questions.length === 0" class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold uppercase">
+              Paket belum berisi soal.
             </div>
 
             <template x-for="(q, idx) in questions" :key="idx">
-              <div x-show="levelOf(q) === activeLevel" class="bg-white border-2 border-slate-100 rounded-[2.5rem] p-10 shadow-xl relative group transition-all hover:border-highlight">
-                <div class="absolute -left-4 top-10 bg-primary text-white h-10 w-10 rounded-xl flex items-center justify-center font-black shadow-lg" x-text="questionNumberInLevel(idx)"></div>
+              <div class="bg-white border-2 border-slate-100 rounded-[2.5rem] p-10 shadow-xl relative group transition-all hover:border-highlight">
+                <div class="absolute -left-4 top-10 bg-primary text-white h-10 w-10 rounded-xl flex items-center justify-center font-black shadow-lg" x-text="idx + 1"></div>
                 <button x-show="!isQuestionLocked(q)" @click="removeQuestion(idx)" class="absolute -right-3 -top-3 bg-red-500 text-white h-10 w-10 rounded-full flex items-center justify-center shadow-xl opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10">&times;</button>
                 
                 <!-- Quiz Editor -->
@@ -1126,11 +976,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </div>
             </template>
 
-            <button x-show="!isReadOnly() && !isLevelLocked(activeLevel)" @click="addQuestion()" class="w-full border-4 border-dashed border-slate-200 rounded-[2.5rem] p-10 text-slate-400 font-black uppercase tracking-[0.3em] hover:border-primary hover:text-primary transition-all flex flex-col items-center gap-4 group">
+            <button x-show="!isReadOnly()" @click="addQuestion()" class="w-full border-4 border-dashed border-slate-200 rounded-[2.5rem] p-10 text-slate-400 font-black uppercase tracking-[0.3em] hover:border-primary hover:text-primary transition-all flex flex-col items-center gap-4 group">
                <div class="h-16 w-16 rounded-full bg-slate-100 flex items-center justify-center group-hover:bg-primary group-hover:text-highlight transition-all transform group-hover:rotate-90">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4" /></svg>
                </div>
-               <span x-text="'Tambah butir soal baru ke Level ' + activeLevel"></span>
+               <span>Tambah butir soal baru</span>
             </button>
 
             <div x-show="!isReadOnly()" class="pt-10 flex flex-col items-center gap-3">
@@ -1139,7 +989,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
                </button>
                <p class="text-xs text-slate-400 font-bold"
-                  x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Hasil revisi dari Ketua diperiksa ulang oleh Pakar, lalu diteruskan ke Ketua Tim' : '→ Proyek akan dikirim ke Pakar yang ditugaskan untuk review konten'">
+                  x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Hasil revisi dari Ketua diperiksa ulang oleh Pakar, lalu diteruskan ke Ketua Tim' : '→ Paket akan dikirim ke Pakar yang ditugaskan untuk review isi'">
                </p>
             </div>
           </div>
@@ -1162,15 +1012,6 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               <div class="flex gap-4 text-[10px]">
                 <span class="bg-white/10 px-3 py-1 rounded-full text-white" x-text="activeProject?.gameType"></span>
               </div>
-            </div>
-            <div x-show="activeProject?.type === 'GAME' && previewLevelCount() > 1" class="flex flex-wrap items-center justify-center gap-2 bg-slate-100 px-4 py-3 border-b border-slate-200">
-              <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-1">Level</span>
-              <template x-for="l in previewLevelCount()" :key="l">
-                <button type="button" @click="selectPreviewLevel(l)" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all" :class="previewLevel === l ? 'bg-primary text-highlight' : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-primary'">
-                  <span x-text="'Level ' + l"></span>
-                  <span x-show="isNewPreviewLevel(l)" class="ml-1 bg-accent text-white px-1.5 py-0.5 rounded text-[9px]">Baru</span>
-                </button>
-              </template>
             </div>
             <div class="p-0 flex-1 overflow-y-auto bg-slate-50 relative flex flex-col">
                <template x-if="activeProject?.gameType !== 'WORD_SEARCH' && activeProject?.gameType !== 'CROSSWORD'">

@@ -17,13 +17,13 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
               <div class="bg-indigo-800 text-white rounded-full p-1 group-hover:scale-110 transition-transform">
                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
               </div>
-              <span>DISKUSI PROYEK</span>
+              <span x-text="${projectVar}?.type === 'MATERI' ? 'DISKUSI PROYEK' : 'DISKUSI PAKET'"></span>
             </button>
             <button @click="previewGame()" class="bg-highlight text-primary p-2 text-sm.5 text-sm rounded-lg rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-yellow-400 transition-all shadow-[0_4px_0_rgb(184,134,11)] active:shadow-none active:translate-y-1 flex items-center gap-2 group">
               <div class="bg-primary text-highlight rounded-full p-1 group-hover:scale-110 transition-transform">
                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
               </div>
-              <span x-text="${projectVar}?.type === 'MATERI' ? 'PREVIEW MATERI' : 'SIMULASI GAME'"></span>
+              <span x-text="${projectVar}?.type === 'MATERI' ? 'PREVIEW MATERI' : 'COBA MAIN'"></span>
             </button>
           </div>
         </div>

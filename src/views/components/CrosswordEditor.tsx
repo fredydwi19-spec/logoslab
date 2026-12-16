@@ -25,24 +25,19 @@ export const CrosswordEditorScript = () => `
           level: 1,
           levelCount: 1,
           savedSnapshot: '',
-          // Ambil soal acak dari Bank Soal TTS
-          showBank: false,
-          bankLoading: false,
-          bankError: '',
-          bankCount: { MUDAH: 3, SEDANG: 2, SULIT: 0 },
-          // Terbit bertahap: level <= publishedLevelCount dikunci saat game sudah terbit
+          // Paket Soal tanpa level: selalu Level 1. publishedLevelCount tetap dibaca untuk paket lama yang sudah terbit.
           projectStatus: project ? project.status : null,
           levelReviewStatus: project ? project.levelReviewStatus : null,
           publishedLevelCount: project && project.status === 'PUBLISHED' ? (project.publishedLevelCount || 0) : 0,
 
           async init() {
             if (!this.projectId) return;
-            await this.loadLevel(this.canEdit() && this.publishedLevelCount > 0 ? this.publishedLevelCount + 1 : 1);
+            await this.loadLevel(1);
             this.$watch('items', () => { this.saveError = ''; this.localSave(); this.refreshPreview(); });
             this.$watch('difficulty', () => this.localSave());
           },
 
-          // --- Level: satu TTS per level ---
+          // --- Paket hanya bisa diubah saat Draf atau Revisi ---
           canEdit() {
             const editable = ['DRAFT', 'REVISI_PAKAR', 'REVISI_KETUA'];
             return editable.includes(this.projectStatus) || (this.projectStatus === 'PUBLISHED' && editable.includes(this.levelReviewStatus));
@@ -85,7 +80,7 @@ export const CrosswordEditorScript = () => `
             } catch (e) {
               this.level = level;
               this.items = [];
-              this.saveError = 'Gagal memuat Level ' + level + '. Periksa koneksi lalu buka ulang.';
+              this.saveError = 'Gagal memuat soal paket. Periksa koneksi lalu buka ulang.';
             }
             while (this.items.length < MIN_CLUES) this.items.push(blankItem());
             this.savedSnapshot = this.snapshot();
@@ -96,7 +91,7 @@ export const CrosswordEditorScript = () => `
             if (saved) {
               try {
                 const data = JSON.parse(saved);
-                if (Array.isArray(data.items) && confirm('Ditemukan perubahan Level ' + level + ' yang belum tersimpan di cloud. Ingin memulihkan?')) {
+                if (Array.isArray(data.items) && confirm('Ditemukan perubahan paket yang belum tersimpan di cloud. Ingin memulihkan?')) {
                   this.items = data.items.map(it => ({ clue: it.clue || '', answer: it.answer || '', explanation: it.explanation || '' }));
                   this.difficulty = data.difficulty || this.difficulty;
                   while (this.items.length < MIN_CLUES) this.items.push(blankItem());
@@ -107,16 +102,6 @@ export const CrosswordEditorScript = () => `
               } catch (e) { localStorage.removeItem(this.draftKey()); }
             }
             this.refreshPreview();
-          },
-
-          async switchLevel(level) {
-            if (level === this.level) return;
-            if (this.isDirty() && !confirm('Perubahan Level ' + this.level + ' belum disimpan ke cloud (masih tersimpan sementara di browser). Tetap pindah level?')) return;
-            await this.loadLevel(level);
-          },
-
-          addLevel() {
-            this.switchLevel(this.levelCount + 1);
           },
 
           addItem() {
@@ -151,37 +136,8 @@ export const CrosswordEditorScript = () => `
             return item.answer.length >= 2 && this.unplaced.includes(item.answer) ? 'Tidak bisa disilangkan' : '';
           },
 
-          async takeFromBank() {
-            this.bankError = '';
-            const want = { MUDAH: Number(this.bankCount.MUDAH) || 0, SEDANG: Number(this.bankCount.SEDANG) || 0, SULIT: Number(this.bankCount.SULIT) || 0 };
-            const total = want.MUDAH + want.SEDANG + want.SULIT;
-            const kept = this.filledItems();
-            if (total < 1) { this.bankError = 'Isi jumlah soal yang ingin diambil.'; return; }
-            if (kept.length + total > MAX_CLUES) { this.bankError = 'Satu level paling banyak ' + MAX_CLUES + ' soal (sudah ada ' + kept.length + ').'; return; }
-            this.bankLoading = true;
-            try {
-              const res = await fetch('/api/bank-soal/tts');
-              const json = await res.json();
-              if (!json.success) throw new Error(json.error);
-              const used = new Set(kept.map(it => it.answer));
-              const picked = [];
-              for (const lv of ['MUDAH', 'SEDANG', 'SULIT']) {
-                const pool = json.data.filter(s => s.difficulty === lv && !used.has(String(s.answer).toUpperCase()));
-                if (pool.length < want[lv]) { this.bankError = 'Stok Bank TTS ' + lv.toLowerCase() + ' tidak cukup (tersedia ' + pool.length + ').'; return; }
-                for (let i = 0; i < want[lv]; i++) picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-              }
-              this.items = [...kept, ...picked.map(s => ({ clue: s.clue, answer: String(s.answer).toUpperCase().replace(/[^A-Z]/g, ''), explanation: s.explanation || '' }))];
-              while (this.items.length < MIN_CLUES) this.items.push(blankItem());
-              this.showBank = false;
-            } catch (e) {
-              this.bankError = 'Gagal memuat Bank Soal TTS.';
-            } finally {
-              this.bankLoading = false;
-            }
-          },
-
           async saveToServer() {
-            if (this.isLocked()) { alert('Level ini tidak bisa diubah.'); return; }
+            if (this.isLocked()) { alert('Paket ini tidak bisa diubah.'); return; }
             this.saveError = '';
             const items = this.filledItems();
             if (items.length < MIN_CLUES) { this.saveError = 'Isi minimal ' + MIN_CLUES + ' soal (sekarang ' + items.length + ').'; return; }
@@ -233,18 +189,9 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
   return `
     <div x-data="crosswordEditor(${projectVar})" class="space-y-10 animate-in fade-in duration-500">
       <div class="w-full">
-        <!-- Tab Level: satu TTS per level -->
-        <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 mb-8">
-          <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-1">Level</span>
-          <template x-for="l in levelCount" :key="l">
-            <button type="button" @click="switchLevel(l)" class="px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all" :class="level === l ? 'bg-primary text-highlight shadow-md' : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-primary'" x-text="'Level ' + l + (l <= publishedLevelCount ? ' · terbit' : '')"></button>
-          </template>
-          <button type="button" x-show="canEdit()" @click="addLevel()" class="px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest border-2 border-dashed border-accent text-accent hover:bg-accent hover:text-white transition-all">+ Tambah Level</button>
-          <span class="sm:ml-auto text-[10px] text-slate-400 font-bold">Setiap level punya soal TTS sendiri. Simpan ke cloud sebelum pindah level.</span>
-        </div>
         <div x-show="isLocked()" class="flex items-center gap-3 bg-green-50 border-2 border-green-200 text-green-800 p-4 rounded-2xl text-xs font-bold mb-8">
           <i class="bi bi-lock-fill text-lg"></i>
-          <span x-text="level <= publishedLevelCount ? 'Level ' + level + ' sudah terbit dan sedang dimainkan, jadi tidak bisa diubah.' : 'Proyek sedang direview atau sudah terbit, jadi soal tidak bisa diubah.'"></span>
+          <span>Paket sedang direview atau sudah terbit, jadi soal tidak bisa diubah.</span>
         </div>
 
         <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-8 gap-6">
@@ -264,9 +211,6 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
           </div>
 
           <div class="flex flex-wrap gap-3 w-full xl:w-auto">
-            <button type="button" x-show="!isLocked()" @click="showBank = true; bankError = ''" class="flex-1 xl:flex-none bg-white text-primary border-2 border-primary p-2 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
-               <i class="bi bi-bank"></i> Ambil dari Bank
-            </button>
             <button type="button" x-show="!isLocked()" @click="saveToServer()" :disabled="isSaving" class="flex-1 xl:flex-none bg-accent text-white p-2 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-accent-hover transition-all shadow-xl flex items-center justify-center gap-2 border-b-4 border-orange-950 active:border-b-0 active:translate-y-1 disabled:opacity-50">
                <i class="bi bi-cloud-upload" x-show="!isSaving"></i>
                <span x-text="isSaving ? 'MENGUNGGAH...' : 'SIMPAN KE CLOUD'"></span>
@@ -364,40 +308,15 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
              <div class="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-xl space-y-3">
                 <h4 class="text-xs font-black text-primary uppercase tracking-widest flex items-center gap-2"><i class="bi bi-info-circle text-accent"></i> Panduan</h4>
                 <ul class="text-[11px] font-bold text-slate-500 space-y-2 list-disc pl-4">
-                  <li>Satu level berisi 3-20 soal. Tidak perlu mengatur baris, kolom, atau arah.</li>
+                  <li>Satu paket berisi 3-20 soal baru. Tidak perlu mengatur baris, kolom, atau arah.</li>
                   <li>Nomor dan arah (Mendatar/Menurun) muncul otomatis di setiap soal.</li>
-                  <li>Pakai "Ambil dari Bank" untuk mengambil soal acak dari Bank Soal TTS.</li>
+                  <li>Setelah paket terbit, soalnya masuk Bank Soal dan dimainkan di Lingkaran Ahli Taurat.</li>
                 </ul>
              </div>
           </div>
         </div>
       </div>
 
-      <!-- Modal ambil soal dari bank -->
-      <div x-show="showBank" class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" style="display: none;" x-transition @keydown.escape.window="showBank = false">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" @click.outside="showBank = false">
-          <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <h3 class="text-lg font-bold text-primary">Ambil Soal dari Bank TTS</h3>
-            <button type="button" @click="showBank = false" class="text-slate-400 hover:text-red-500 text-xl">&times;</button>
-          </div>
-          <div class="p-5 space-y-4">
-            <p class="text-sm text-slate-600">Soal diambil acak dan ditambahkan ke daftar Level <span x-text="level"></span>. Jawaban yang sudah ada tidak diambil lagi.</p>
-            <div class="grid grid-cols-3 gap-3">
-              <template x-for="lv in ['MUDAH', 'SEDANG', 'SULIT']" :key="lv">
-                <label class="block">
-                  <span class="block text-xs font-semibold text-slate-600 mb-1" x-text="lv.charAt(0) + lv.slice(1).toLowerCase()"></span>
-                  <input type="number" min="0" max="20" x-model.number="bankCount[lv]" class="w-full border border-slate-200 rounded-lg p-2 text-sm focus:ring-2 focus:ring-highlight outline-none">
-                </label>
-              </template>
-            </div>
-            <p x-show="bankError" class="text-sm text-red-600 bg-red-50 rounded-lg p-2.5" x-text="bankError"></p>
-          </div>
-          <div class="p-5 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
-            <button type="button" @click="showBank = false" class="p-2 text-sm text-slate-600 bg-slate-200 rounded-lg hover:bg-slate-300 font-semibold">Batal</button>
-            <button type="button" @click="takeFromBank()" :disabled="bankLoading" class="p-2 text-sm text-white bg-primary rounded-lg hover:bg-blue-900 font-semibold disabled:opacity-50" x-text="bankLoading ? 'Mengambil...' : 'Ambil Soal'"></button>
-          </div>
-        </div>
-      </div>
     </div>
   `;
 };

@@ -224,7 +224,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               await this.$nextTick();
               this.gameData = json.success ? json.data : null;
             } else {
-              this.previewQuestions = this.questions.filter(q => (Number(q.level) || 1) === level);
+              this.previewQuestions = this.questions;
             }
           },
 
@@ -241,13 +241,10 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               return;
             }
 
-            // Game: buka di level baru jika sedang menambah level, selain itu Level 1
-            const firstNewLevel = (this.activeProject.publishedLevelCount || 0) + 1;
-            const startLevel = this.activeProject.status === 'PUBLISHED' && firstNewLevel <= this.previewLevelCount() ? firstNewLevel : 1;
-            await this.selectPreviewLevel(startLevel);
+            await this.selectPreviewLevel(1);
             const isGrid = ['WORD_SEARCH', 'CROSSWORD'].includes(this.activeProject?.gameType);
             if (isGrid ? !this.gameData : this.previewQuestions.length === 0) {
-              alert('Belum ada isi game untuk di-preview.');
+              alert('Paket belum berisi soal untuk dicoba.');
               return;
             }
             this.currentQuestionIndex = 0;
@@ -412,11 +409,11 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-primary p-4 md:p-6 rounded-xl shadow-lg border-b-4 border-highlight">
         <div class="flex items-center gap-4">
           <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="h-12 w-auto object-contain bg-white p-1 rounded shadow-sm" onerror="this.style.display='none'"/>
-          <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Manajemen Proyek Game</h2>
+          <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Manajemen Paket Soal & Materi</h2>
         </div>
         <div class="flex flex-wrap items-center gap-3 md:gap-4">
           <button @click="openCreateModal('GAME')" class="flex-1 md:flex-none bg-accent hover:bg-accent-hover text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all transform hover:scale-105 shadow-lg uppercase tracking-widest">
-            + TAMBAH PROYEK GAME
+            + TUGASKAN PAKET SOAL
           </button>
           <button @click="openCreateModal('MATERI')" class="flex-1 md:flex-none bg-accent hover:bg-accent-hover text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all transform hover:scale-105 shadow-lg uppercase tracking-widest">
             + TUGASKAN MATERI
@@ -445,7 +442,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Kriteria Filter</label>
               <select x-model="filterKey" @change="filterValue=''; filterStart=''; filterEnd=''" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                 <option value="">-- Pilih Kriteria --</option>
-                <option value="title_game">Judul Game/Materi</option>
+                <option value="title_game">Judul Paket/Materi</option>
                 <option value="type_game">Jenis</option>
                 <option value="status">Status</option>
                 <option value="deadline">Tanggal Deadline</option>
@@ -514,7 +511,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           <table class="w-full text-left">
             <thead class="bg-slate-50">
               <tr class="text-slate-400 text-xs md:text-sm font-medium uppercase tracking-wider">
-                <th class="px-6 py-4 font-black">Judul Game/Materi</th>
+                <th class="px-6 py-4 font-black">Judul Paket/Materi</th>
                 <th class="px-6 py-4 font-black">Jenis</th>
                 <th class="px-6 py-4 font-black">Deadline</th>
                 <th class="px-6 py-4 font-black">PIC Pakar</th>
@@ -608,16 +605,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
         <div class="bg-white rounded-3xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden relative shadow-2xl border-4 border-primary">
           <button @click="showPreview = false" class="absolute top-6 right-6 text-slate-400 hover:text-red-500 z-10 text-3xl font-black">&times;</button>
           <div class="bg-primary p-6 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight">
-            <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'SIMULASI GAME: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
-          </div>
-          <div x-show="activeProject?.type === 'GAME' && previewLevelCount() > 1" class="flex flex-wrap items-center justify-center gap-2 bg-slate-100 px-4 py-3 border-b border-slate-200">
-            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-1">Level</span>
-            <template x-for="l in previewLevelCount()" :key="l">
-              <button type="button" @click="selectPreviewLevel(l)" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all" :class="previewLevel === l ? 'bg-primary text-highlight' : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-primary'">
-                <span x-text="'Level ' + l"></span>
-                <span x-show="isNewPreviewLevel(l)" class="ml-1 bg-accent text-white px-1.5 py-0.5 rounded text-[9px]">Baru</span>
-              </button>
-            </template>
+            <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'COBA MAIN PAKET: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
           </div>
           <div class="p-8 flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center">
             
@@ -783,18 +771,18 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
       <div id="createGameModal" class="fixed inset-0 bg-primary/40 backdrop-blur-sm hidden flex items-center justify-center z-[150] p-4">
         <div class="bg-white rounded-[2rem] w-full max-w-xl max-h-[90vh] shadow-2xl border-4 border-primary flex flex-col overflow-hidden">
           <div class="bg-primary p-6 text-white flex justify-between items-center border-b-4 border-highlight">
-            <h3 class="font-black uppercase tracking-widest" x-text="(editMode ? 'Edit Proyek' : 'Penugasan Proyek Baru') + (modalType === 'MATERI' ? ' (Materi)' : ' (Game)')"></h3>
+            <h3 class="font-black uppercase tracking-widest" x-text="modalType === 'MATERI' ? (editMode ? 'Edit Proyek Materi' : 'Penugasan Materi Baru') : (editMode ? 'Edit Paket Soal' : 'Penugasan Paket Soal Baru')"></h3>
             <button onclick="closeCreateGameModal()" class="text-white/50 hover:text-white text-2xl">&times;</button>
           </div>
           <div class="overflow-y-auto flex-1 p-8">
             <form id="createGameForm" class="space-y-5">
               <input type="hidden" name="id" :value="editProjectData?.id">
               <div>
-                <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'Judul Materi' : 'Judul Permainan'"></label>
+                <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'Judul Materi' : 'Judul Paket (Tema)'"></label>
                 <input type="text" name="title" :value="editProjectData?.title" required class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold text-slate-700">
               </div>
               <div>
-                <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'Deskripsi Materi' : 'Deskripsi Game'"></label>
+                <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'Deskripsi Materi' : 'Deskripsi Paket'"></label>
                 <textarea name="description" :value="editProjectData?.description" class="w-full border-2 border-slate-100 rounded-xl p-4 h-24 focus:border-primary outline-none font-medium text-slate-600 resize-none"></textarea>
               </div>
               <div>
@@ -803,18 +791,18 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               </div>
               <div class="grid grid-cols-2 gap-4">
                 <div x-show="modalType === 'GAME'">
-                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Jenis Game</label>
+                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Bentuk Soal</label>
                   <select name="gameType" :value="editProjectData?.gameType" :required="modalType === 'GAME'" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                     <option value="QUIZ">Quiz</option>
                     <option value="FILL_THE_BLANK">Fill The Blank</option>
                     <option value="WORD_SEARCH">Word Search</option>
-                    <option value="CROSSWORD">Crossword</option>
+                    <option value="CROSSWORD">Teka-Teki Silang (TTS)</option>
                   </select>
                 </div>
-                <div x-show="modalType === 'GAME'">
-                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Nilai Minimal Lulus Level (%)</label>
-                  <input type="number" name="passPercentage" min="1" max="100" step="1" value="70" :value="editProjectData?.passPercentage ?? 70" :required="modalType === 'GAME'" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold text-slate-700">
-                  <p class="text-[10px] text-slate-400 mt-1">Pemain harus mencapai nilai ini untuk membuka level berikutnya.</p>
+                <!-- Paket Soal tidak memakai level; nilai lulus disimpan tetap (bawaan 70) -->
+                <input type="hidden" name="passPercentage" :value="editProjectData?.passPercentage ?? 70">
+                <div x-show="modalType === 'GAME'" class="flex items-end">
+                  <p class="text-[11px] text-slate-500 leading-snug">Satu paket = satu tema dan satu bentuk soal. Setelah terbit, soalnya masuk Bank Soal dan dimainkan di gedung Kota Logos.</p>
                 </div>
                 <div x-show="modalType === 'MATERI'">
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Jenis Materi</label>

@@ -316,7 +316,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               await this.$nextTick();
               this.gameData = json.success ? json.data : null;
             } else {
-              this.previewQuestions = this.questions.filter(q => (Number(q.level) || 1) === level);
+              this.previewQuestions = this.questions;
             }
           },
 
@@ -333,13 +333,10 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               return;
             }
 
-            // Game: buka di level baru jika sedang menambah level, selain itu Level 1
-            const firstNewLevel = (this.activeProject.publishedLevelCount || 0) + 1;
-            const startLevel = this.activeProject.status === 'PUBLISHED' && firstNewLevel <= this.previewLevelCount() ? firstNewLevel : 1;
-            await this.selectPreviewLevel(startLevel);
+            await this.selectPreviewLevel(1);
             const isGrid = ['WORD_SEARCH', 'CROSSWORD'].includes(this.activeProject?.gameType);
             if (isGrid ? !this.gameData : this.previewQuestions.length === 0) {
-              alert('Belum ada isi game untuk di-preview.');
+              alert('Paket belum berisi soal untuk dicoba.');
               return;
             }
             this.currentQuestionIndex = 0;
@@ -452,7 +449,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-gradient-to-r from-primary to-blue-600 rounded-2xl p-6 text-white shadow-xl flex items-center justify-between hover:scale-[1.02] transition-transform">
               <div>
-                <p class="text-xs font-bold uppercase tracking-widest text-blue-200 mb-1">Total Proyek Game Dipublish</p>
+                <p class="text-xs font-bold uppercase tracking-widest text-blue-200 mb-1">Total Paket Soal Terbit</p>
                 <h3 class="text-4xl font-black text-highlight" x-text="analytics.globalMetrics.totalPublishedGames"></h3>
               </div>
               <div class="text-5xl opacity-80"><i class="bi bi-controller"></i></div>
@@ -526,7 +523,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
             <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
               <div class="flex items-center gap-3 mb-4">
                 <span class="h-6 w-1.5 bg-highlight rounded-full"></span>
-                <h3 class="text-sm font-bold text-primary uppercase tracking-widest">Proyek Game Paling Sering Dimainkan</h3>
+                <h3 class="text-sm font-bold text-primary uppercase tracking-widest">Paket Soal Paling Sering Dimainkan</h3>
               </div>
               <div class="space-y-3">
                 <template x-if="analytics.popularityMetrics.topPlayedGames.length === 0">
@@ -594,8 +591,8 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <select x-model="filterKey" @change="filterValue=''; filterStart=''; filterEnd=''" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                   <option value="">-- Pilih Kriteria --</option>
                   <option value="title_game">Judul Proyek</option>
-                  <option value="type_project">Tipe Proyek (Game/Materi)</option>
-                  <option value="type_game">Jenis Game</option>
+                  <option value="type_project">Tipe (Paket Soal/Materi)</option>
+                  <option value="type_game">Bentuk Soal</option>
                   <option value="type_materi">Jenis Materi</option>
                   <option value="deadline">Tanggal Deadline</option>
                   <option value="pembuat">PIC Pembuat</option>
@@ -612,14 +609,14 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <template x-if="filterKey === 'type_project'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                     <option value="">-- Pilih Tipe --</option>
-                    <option value="GAME">Game</option>
+                    <option value="GAME">Paket Soal</option>
                     <option value="MATERI">Materi</option>
                   </select>
                 </template>
 
                 <template x-if="filterKey === 'type_game'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
-                    <option value="">-- Pilih Jenis Game --</option>
+                    <option value="">-- Pilih Bentuk Soal --</option>
                     <option value="QUIZ">QUIZ</option>
                 <option value="FILL_THE_BLANK">FILL THE BLANK</option>
                 <option value="WORD_SEARCH">WORD SEARCH</option>
@@ -754,7 +751,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               <span class="h-5 w-1 bg-green-500 rounded-full"></span>
               Proyek Telah Dipublikasikan
             </h2>
-            <p class="text-xs text-slate-400 font-bold mt-1">Game yang sudah live dan pernah Anda review (Read-Only)</p>
+            <p class="text-xs text-slate-400 font-bold mt-1">Paket soal dan materi yang sudah terbit dan pernah Anda review (tidak bisa diubah)</p>
           </div>
 
           <div class="flex justify-end mb-6">
@@ -769,8 +766,8 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <select x-model="filterKey" @change="filterValue=''; filterStart=''; filterEnd=''" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                   <option value="">-- Pilih Kriteria --</option>
                   <option value="title_game">Judul Proyek</option>
-                  <option value="type_project">Tipe Proyek (Game/Materi)</option>
-                  <option value="type_game">Jenis Game</option>
+                  <option value="type_project">Tipe (Paket Soal/Materi)</option>
+                  <option value="type_game">Bentuk Soal</option>
                   <option value="type_materi">Jenis Materi</option>
                   <option value="deadline">Tanggal Deadline</option>
                   <option value="pembuat">PIC Pembuat</option>
@@ -787,14 +784,14 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <template x-if="filterKey === 'type_project'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                     <option value="">-- Pilih Tipe --</option>
-                    <option value="GAME">Game</option>
+                    <option value="GAME">Paket Soal</option>
                     <option value="MATERI">Materi</option>
                   </select>
                 </template>
 
                 <template x-if="filterKey === 'type_game'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
-                    <option value="">-- Pilih Jenis Game --</option>
+                    <option value="">-- Pilih Bentuk Soal --</option>
                     <option value="QUIZ">QUIZ</option>
                     <option value="FILL_THE_BLANK">FILL THE BLANK</option>
                     <option value="WORD_SEARCH">WORD SEARCH</option>
@@ -859,8 +856,8 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
             <table class="w-full table-auto text-left">
               <thead class="bg-slate-50">
                 <tr class="text-slate-400 text-xs uppercase tracking-widest">
-                  <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Judul Game</th>
-                  <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Jenis Game</th>
+                  <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Judul Paket</th>
+                  <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Bentuk Soal</th>
                   <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Deadline</th>
                   <th class="p-2 text-sm.5 text-sm rounded-lg font-black">Tanggal Publish</th>
                   <th class="p-2 text-sm.5 text-sm rounded-lg font-black text-right">Aksi</th>
@@ -943,15 +940,6 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
           <button @click="showPreview = false" class="absolute top-6 right-6 text-slate-400 hover:text-red-500 z-10 text-base font-black">&times;</button>
           <div class="bg-primary p-6 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight">
             <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'SIMULASI GAME: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
-          </div>
-          <div x-show="activeProject?.type === 'GAME' && previewLevelCount() > 1" class="flex flex-wrap items-center justify-center gap-2 bg-slate-100 px-4 py-3 border-b border-slate-200">
-            <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mr-1">Level</span>
-            <template x-for="l in previewLevelCount()" :key="l">
-              <button type="button" @click="selectPreviewLevel(l)" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all" :class="previewLevel === l ? 'bg-primary text-highlight' : 'bg-white text-slate-600 border-2 border-slate-200 hover:border-primary'">
-                <span x-text="'Level ' + l"></span>
-                <span x-show="isNewPreviewLevel(l)" class="ml-1 bg-accent text-white px-1.5 py-0.5 rounded text-[9px]">Baru</span>
-              </button>
-            </template>
           </div>
           <div class="p-5 flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center">
             

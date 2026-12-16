@@ -114,7 +114,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit
 
 Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru tahap 5–8):
 - [x] 1. Dasar data: kolom `paket_id` dan `reviewed_by` di keempat tabel Bank Soal (migrasi `0019_paket_soal`, hanya menambah kolom). Soal dengan `paket_id` kosong = soal lama yang belum ditinjau.
-- [ ] 2. Membuat dan mengisi paket (editor tanpa level, impor Excel dan ambil-dari-Bank di dalam paket).
+- [x] 2. Membuat dan mengisi paket: form Ketua "Penugasan Paket Soal Baru" (judul/tema, bentuk soal, Pembuat Soal, Pakar), editor tanpa level (setiap soal punya tingkat sendiri), impor CSV tetap di editor. Fitur "Tambah Level Baru", "Generate Soal dari Bank", dan "Ambil dari Bank" dihapus supaya paket berisi soal baru dan Bank tidak berisi soal ganda. Menu dan judul halaman tim memakai kata "Paket".
 - [ ] 3. Pedoman dan pengecekan soal per bentuk soal di editor.
 - [ ] 4. Terbit → soal masuk Bank (dengan penyusun dan peninjau); tarik → soal keluar; halaman Bank Soal menjadi katalog soal terbit.
 - [ ] 5. Gedung Kota memakai soal terbit, pilihan paket di gedung, tulisan "Disusun oleh … · Ditinjau oleh …".

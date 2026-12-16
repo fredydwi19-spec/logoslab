@@ -101,8 +101,8 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
       return new Response(JSON.stringify({ error: "Project is read-only in current status" }), { status: 403 });
     }
 
-    // Upsert per level: satu grid untuk setiap level
-    const level = toLevel((body as any).level);
+    // Simpan (upsert) daftar paket
+    const level = 1; // Paket Soal tanpa level: satu daftar per paket
     if (level < minLevel) {
         return new Response(JSON.stringify({ error: `Level ${level} sudah terbit dan dikunci.` }), { status: 403 });
     }
