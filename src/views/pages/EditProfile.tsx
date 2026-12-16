@@ -1,17 +1,6 @@
 import { escapeHtml } from "../../utils/html";
 
 export const ProfilePage = ({ user }: { user: any }) => {
-  const isUser = user.role === "USER";
-  const userInterests = user.interests ? user.interests.split(",") : [];
-  
-  const allInterests = [
-    "Biblical Knowledge",
-    "Eksegesis & Hermeneutik",
-    "Biblical Theory",
-    "Homiletika",
-    "Apologetika"
-  ];
-
   return `
       <style>
         :root {
@@ -47,19 +36,6 @@ export const ProfilePage = ({ user }: { user: any }) => {
           object-fit: cover;
         }
         
-        .interest-chip {
-          transition: all 0.2s ease;
-          cursor: pointer;
-        }
-        .interest-chip:hover {
-          transform: translateY(-2px);
-        }
-        .interest-checkbox:checked + .interest-label {
-          background-color: #FF5722;
-          color: white;
-          border-color: #FF5722;
-          box-shadow: 0 4px 10px rgba(255, 87, 34, 0.3);
-        }
       </style>
 
       <main class="max-w-4xl mx-auto mt-6 px-6 pb-20">
@@ -119,32 +95,6 @@ export const ProfilePage = ({ user }: { user: any }) => {
                     </div>
                   </div>
                 </div>
-
-                <!-- Bagian 2: Minat (Hanya untuk USER) -->
-                ${isUser ? `
-                  <div class="space-y-6">
-                    <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-3">
-                      Minat Belajar
-                      <div class="h-px bg-slate-100 flex-1"></div>
-                    </h3>
-                    
-                    <p class="text-sm text-slate-500">Pilih kategori yang ingin kamu prioritaskan di beranda.</p>
-                    
-                    <div class="flex flex-wrap gap-3">
-                      ${allInterests.map(interest => {
-                        const checked = userInterests.includes(interest) ? 'checked' : '';
-                        return `
-                          <label class="interest-chip">
-                            <input type="checkbox" name="interests" value="${interest}" class="interest-checkbox hidden" ${checked}>
-                            <div class="interest-label p-2 text-sm.5 text-sm rounded-lg rounded-2xl border border-slate-200 text-sm font-semibold text-slate-600 transition-all">
-                              ${interest}
-                            </div>
-                          </label>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-                ` : ''}
 
                 <div class="pt-6">
                   <button type="submit" id="save-btn" class="w-full bg-accent hover:bg-accent-hover text-white font-bold py-2.5 rounded-2xl shadow-lg shadow-accent/20 transition-all transform hover:-translate-y-1">

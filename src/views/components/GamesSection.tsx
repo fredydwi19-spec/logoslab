@@ -22,7 +22,7 @@ export const GamesSection = ({ allGames, popularGames }: { allGames: any[], popu
                     </div>
                     <div class="game-card-mini__info">
                       <h3>${escapeHtml(game.title)}</h3>
-                      <span>${escapeHtml(game.category || 'General')}</span>
+                      <span>${'Game Alkitab'}</span>
                     </div>
                   </div>
                 </a>
@@ -47,7 +47,7 @@ export const GamesSection = ({ allGames, popularGames }: { allGames: any[], popu
                     </div>
                     <div class="popular-item__info">
                       <h4>${escapeHtml(game.title)}</h4>
-                      <p>${escapeHtml(game.category || 'Edukasi')}</p>
+                      <p>${'Game Alkitab'}</p>
                     </div>
                   </div>
                 </a>

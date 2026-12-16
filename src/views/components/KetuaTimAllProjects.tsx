@@ -158,15 +158,11 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           },
 
           modalType: 'GAME',
-          // Klasifikasi minat proyek (sama dengan kategori di tabel game_interests)
-          availableCategories: ['Biblical Knowledge', 'Eksegesis & Hermeneutik', 'Biblical Theory', 'Homiletika', 'Apologetika', 'Lainnya'],
-          selectedCategories: [],
 
           openCreateModal(type = 'GAME') {
             this.editMode = false;
             this.editProjectData = null;
             this.modalType = type;
-            this.selectedCategories = [];
             const form = document.getElementById('createGameForm');
             if (form) form.reset();
             document.getElementById('createGameModal').classList.remove('hidden');
@@ -176,18 +172,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             this.editMode = true;
             this.editProjectData = p;
             this.modalType = p.type;
-            this.selectedCategories = p.category ? p.category.split(',').map(s=>s.trim()).filter(s=>s) : [];
             document.getElementById('createGameModal').classList.remove('hidden');
-          },
-
-          addCategory(val) {
-            if (val && !this.selectedCategories.includes(val)) {
-              this.selectedCategories.push(val);
-            }
-          },
-
-          removeCategory(val) {
-            this.selectedCategories = this.selectedCategories.filter(c => c !== val);
           },
 
           async deleteProject(id) {
@@ -858,24 +843,6 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                     <option value="VIDEO">Video</option>
                     <option value="MANUAL">Materi Teks Manual (Sub-Bab + Glosarium)</option>
                   </select>
-                </div>
-                <div>
-                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Klasifikasi Minat</label>
-                  <div class="flex flex-wrap gap-2 mb-2">
-                    <template x-for="cat in selectedCategories" :key="cat">
-                      <span class="bg-primary text-white px-3 py-1 rounded-xl text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 shadow-sm border border-highlight/30">
-                        <span x-text="cat"></span>
-                        <button type="button" @click="removeCategory(cat)" class="hover:text-highlight transition-colors focus:outline-none text-sm">&times;</button>
-                      </span>
-                    </template>
-                  </div>
-                  <select @change="addCategory($event.target.value); $event.target.value=''" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white text-slate-700">
-                    <option value="">+ Tambah Minat...</option>
-                    <template x-for="avail in availableCategories" :key="avail">
-                      <option :value="avail" x-text="avail" x-show="!selectedCategories.includes(avail)"></option>
-                    </template>
-                  </select>
-                  <input type="hidden" name="category" :value="selectedCategories.join(',')">
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-4">

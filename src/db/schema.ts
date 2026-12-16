@@ -12,7 +12,7 @@ export const users = mysqlTable("users", {
   profilePicture: varchar("profile_picture", { length: 255 }),
   avatarUrl: text("avatar_url"),
   hasOnboarded: boolean("has_onboarded").default(false),
-  interests: varchar("interests", { length: 500 }), // Store as comma-separated or JSON string
+  interests: varchar("interests", { length: 500 }), // Tidak dipakai lagi (klasifikasi minat dihapus 16 Des 2026); kolom dibiarkan agar data lama tidak hilang
   totalXp: int("total_xp").default(0),
   currentStreak: int("current_streak").default(0),
   lastActiveAt: timestamp("last_active_at").defaultNow(),
@@ -35,7 +35,7 @@ export const projects = mysqlTable("projects", {
   gameType: mysqlEnum("game_type", ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD", "ADVENTURE"]),
   type: mysqlEnum("type", ["GAME", "MATERI"]).notNull(),
   materiType: mysqlEnum("materi_type", ["TEKS", "VIDEO", "MANUAL"]),
-  category: varchar("category", { length: 100 }), // Matching user interests
+  category: varchar("category", { length: 100 }), // Tidak dipakai lagi (klasifikasi minat dihapus 16 Des 2026)
   status: mysqlEnum("status", ["DRAFT", "REVIEW_PAKAR", "REVISI_PAKAR", "ACCEPTED_PAKAR", "REVIEW_KETUA", "REVISI_KETUA", "PUBLISHED", "UNPUBLISHED"]).default("DRAFT").notNull(),
   revisionCount: int("revision_count").default(0),
   passPercentage: int("pass_percentage").default(70).notNull(), // Nilai minimal (%) untuk membuka level berikutnya, ditentukan Ketua Tim
@@ -51,6 +51,7 @@ export const projects = mysqlTable("projects", {
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
 
+// Klasifikasi minat: tidak dipakai lagi sejak 16 Des 2026 (konten fokus isi Alkitab PB). Tabel dibiarkan (kosong).
 export const interestCategoryEnum = mysqlEnum("interest_category", [
   "Biblical Knowledge",
   "Eksegesis & Hermeneutik",

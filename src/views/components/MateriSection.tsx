@@ -22,7 +22,7 @@ export const MateriSection = ({ allMateris }: { allMateris: any[] }) => {
                 </div>
                 <div class="materi-card__info">
                   <h3>${escapeHtml(materi.title)}</h3>
-                  <p class="category">${escapeHtml(materi.category || 'Edukasi')}</p>
+                  <p class="category">${'Materi Alkitab'}</p>
                 </div>
               </div>
             </a>

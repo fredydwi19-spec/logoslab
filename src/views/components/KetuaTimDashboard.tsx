@@ -40,7 +40,7 @@ export const KetuaTimDashboard = () => {
                 var canvas = document.getElementById('kpiSpiderCanvas');
                 if (!canvas) return;
                 if (this._chart) { this._chart.destroy(); this._chart = null; }
-                var labels = sd.labels || ['Content Velocity','Expert Responsiveness','User Engagement','Passing Rate','Category Coverage'];
+                var labels = sd.labels || ['Content Velocity','Expert Responsiveness','User Engagement','Passing Rate','Game Variety'];
                 var data   = sd.data   || [0,0,0,0,0];
                 // Di layar HP label panjang dipecah per kata agar tidak terpotong di tepi grafik
                 var isNarrow = window.innerWidth < 640;

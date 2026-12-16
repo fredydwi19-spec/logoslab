@@ -107,7 +107,6 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       id: projects.id,
       title: projects.title,
       type: projects.type,
-      category: projects.category,
       thumbnailUrl: projects.thumbnailUrl
     })
     .from(projects)

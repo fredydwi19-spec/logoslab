@@ -124,7 +124,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
 
-    const { title, description, instructions, gameType, type, materiType, deadline, idPembuat, idPakar, category, thumbnailUrl } = body as any;
+    const { title, description, instructions, gameType, type, materiType, deadline, idPembuat, idPakar, thumbnailUrl } = body as any;
     const projectType = type || "GAME";
 
     const invalid = await validateProjectInput({ title, type: projectType, gameType, materiType, idPembuat, idPakar });
@@ -144,7 +144,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       gameType: projectType === "GAME" ? gameType : null,
       type: projectType,
       materiType: projectType === "MATERI" ? materiType : null,
-      category: category || null,
       thumbnailUrl: thumbnailUrl || null,
       deadline: deadline ? new Date(deadline) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       idPembuat: Number(idPembuat),
@@ -727,7 +726,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
   .patch("/:id", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     const projectId = Number(id);
-    const { title, description, instructions, deadline, idPembuat, idPakar, gameType, thumbnailUrl, category } = body as any;
+    const { title, description, instructions, deadline, idPembuat, idPakar, gameType, thumbnailUrl } = body as any;
 
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
@@ -762,7 +761,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       gameType: projectType === "GAME" ? (gameType || project.gameType) : null,
       type: projectType,
       materiType: projectType === "MATERI" ? (materiType || project.materiType) : null,
-      category: category || project.category,
       thumbnailUrl: thumbnailUrl || project.thumbnailUrl,
       deadline: deadline ? new Date(deadline) : project.deadline,
       idPembuat: newPembuat,

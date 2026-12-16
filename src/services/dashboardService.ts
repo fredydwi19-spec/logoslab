@@ -189,26 +189,15 @@ export async function getDashboardKpiSummary() {
     ? Math.min(100, Math.round((achievementUsers / totalUsers) * 100))
     : 0;
 
-  // Sumbu 5: Category Coverage — persentase kategori teologi yang sudah punya proyek published
-  const theologyCategories = [
-    "Biblical Knowledge",
-    "Eksegesis & Hermeneutik",
-    "Biblical Theory",
-    "Homiletika",
-    "Apologetika",
-  ];
-  const publishedCategoryResult = await db
-    .select({ category: projects.category })
+  // Sumbu 5: Game Variety — persentase jenis game (Quiz, Fill the Blank, Word Search, Crossword, Adventure)
+  // yang sudah punya minimal satu game terbit
+  const gameTypes = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD", "ADVENTURE"];
+  const publishedTypeResult = await db
+    .selectDistinct({ gameType: projects.gameType })
     .from(projects)
-    .where(eq(projects.status, "PUBLISHED"));
-  const coveredCategories = new Set(
-    publishedCategoryResult
-      .flatMap(r => (r.category ? r.category.split(",").map(c => c.trim()) : []))
-      .filter(c => theologyCategories.includes(c))
-  );
-  const categoryCoverageScore = Math.round(
-    (coveredCategories.size / theologyCategories.length) * 100
-  );
+    .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME")));
+  const coveredTypes = publishedTypeResult.filter(r => r.gameType && gameTypes.includes(r.gameType)).length;
+  const gameVarietyScore = Math.round((coveredTypes / gameTypes.length) * 100);
 
   // === MIDDLE ROW: Funnel Chart (konversi aktivitas user) ===
   // Stage 1: Membuka Materi (punya record di materiReadProgress)
@@ -281,14 +270,14 @@ export async function getDashboardKpiSummary() {
         "Expert Responsiveness",
         "User Engagement",
         "Passing Rate",
-        "Category Coverage",
+        "Game Variety",
       ],
       data: [
         contentVelocityScore,
         expertResponsivenessScore,
         userEngagementScore,
         passingRateScore,
-        categoryCoverageScore,
+        gameVarietyScore,
       ],
     },
     funnelChart: funnelData,

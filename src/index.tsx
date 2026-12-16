@@ -26,8 +26,6 @@ import { adventureRoutes } from "./routes/adventure";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
 import { Navbar } from "./views/components/Navbar";
-import { OnboardingModal } from "./views/components/OnboardingModal";
-import { PersonalizedGames } from "./views/components/PersonalizedGames";
 import { GamesSection } from "./views/components/GamesSection";
 import { PublicGamePlayer } from "./views/components/PublicGamePlayer";
 import { ProfilePage } from "./views/pages/EditProfile";
@@ -236,7 +234,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       .get("/profil", async ({ user }) => {
         if (!user) return Response.redirect("/", 302);
         
-        // Fetch full user data to get interests, etc.
+        // Ambil data lengkap pengguna (nama, foto, email) dari database
         const [fullUser] = await db.select().from(users).where(eq(users.id, Number((user as any).id)));
         
         return new Response(ProfilePage({ user: fullUser }), {
@@ -365,7 +363,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           gameType: projects.gameType,
           materiType: projects.materiType,
           type: projects.type,
-          category: projects.category,
           status: projects.status,
           publishedLevelCount: projects.publishedLevelCount,
           levelReviewStatus: projects.levelReviewStatus,
@@ -435,7 +432,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           gameType: projects.gameType,
           materiType: projects.materiType,
           type: projects.type,
-          category: projects.category,
           status: projects.status,
           publishedLevelCount: projects.publishedLevelCount,
           levelReviewStatus: projects.levelReviewStatus,
@@ -749,7 +745,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const payload: any = await jwt.verify(auth.value as string);
     if (!payload) return new Response("Unauthorized", { status: 401 });
     
-    const { name, interests, profile_picture } = body as any;
+    const { name, profile_picture } = body as any;
     let avatarUrl = payload.avatarUrl;
     
     if (profile_picture && profile_picture.size > 0) {
@@ -768,12 +764,9 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       avatarUrl = `/public/uploads/avatars/${fileName}`;
     }
     
-    const interestsString = interests ? (Array.isArray(interests) ? interests.join(",") : interests) : "";
-    
     await db.update(users)
       .set({ 
         name, 
-        interests: interestsString,
         ...(avatarUrl !== payload.avatarUrl ? { avatarUrl } : {})
       })
       .where(eq(users.id, payload.id));
@@ -1073,17 +1066,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         return new Response(htmlResponse, {
           headers: { "Content-Type": "text/html; charset=utf-8" }
         });
-      })
-      .post("/onboarding", async ({ body, jwt, cookie }) => {
-        const payload: any = await jwt.verify(cookie.auth!.value as string);
-        const { interests } = body as { interests: string[] };
-
-        await db.update(users).set({
-          interests: interests.join(","),
-          hasOnboarded: true
-        }).where(eq(users.id, payload.id));
-
-        return { success: true, message: "Onboarding berhasil" };
       })
   )
   .listen(Number(process.env.PORT) || 8000);
