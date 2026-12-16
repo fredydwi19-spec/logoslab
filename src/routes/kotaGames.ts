@@ -1,5 +1,6 @@
 // Gedung permainan Kota Logos yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
 // - Gulungan Rusak (TTS) di Rumah Penyalin Gulungan: /api/kota/gulungan/*
+// - Lantai Huruf (Word Search sambil berjalan) di Halaman Para Penyalin: /api/kota/lantai/*
 // - Kamus Kata: kata yang sudah dikumpulkan pemain: /api/kota/kamus
 // Sesi permainan disimpan di memori server (hilang jika server dimulai ulang; permainan cukup dimulai lagi).
 // Kunci jawaban dan kata rahasia tidak pernah dikirim ke browser sebelum terjawab atau permainan selesai.
@@ -7,7 +8,7 @@ import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { and, desc, eq, gte, gt, inArray, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { bankSoalTts, kamusKata, kotaGameResults } from "../db/schema";
+import { bankSoalTts, bankSoalWordSearch, kamusKata, kotaGameResults } from "../db/schema";
 import { addXp } from "../services/xpService";
 import { recordActivity } from "../services/streakService";
 import {
@@ -15,6 +16,8 @@ import {
   HINT_COST, MAX_HINTS, SECRET_BASE, SECRET_PER_EMPTY, WRONG_SECRET_COST, MAX_SECRET_GUESSES,
 } from "../utils/gulungan";
 import { cleanAnswer } from "../../public/js/puzzle-grid.js";
+import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIME_LIMIT_SEC, type LantaiFloor, type LantaiTheme } from "../utils/lantaiHuruf";
+import { missionDay } from "../utils/dailyMissions";
 
 export const KAMUS_XP_PER_WORD = 5;   // XP untuk setiap kata baru di Kamus Kata
 export const COMPLETE_BONUS_XP = 10;  // gulungan pulih sempurna (semua soal + kata rahasia)
@@ -30,9 +33,49 @@ type GulunganSession = {
 };
 const gulunganSessions = new Map<string, GulunganSession>();
 
+type LantaiSession = {
+  id: string; userId: number; createdAt: number; floor: LantaiFloor;
+  found: Set<number>; marks: number; finished: boolean;
+};
+const lantaiSessions = new Map<string, LantaiSession>();
+const MAX_MARKS = 300;      // batas tandai per permainan (mencegah menebak semua garis secara otomatis)
+const LATE_GRACE_MS = 3000; // tandai yang terkirim sesaat setelah waktu habis masih diterima
+
 function sweepSessions() {
   const now = Date.now();
-  for (const [id, s] of gulunganSessions) if (now - s.createdAt > SESSION_TTL_MS) gulunganSessions.delete(id);
+  for (const map of [gulunganSessions, lantaiSessions] as Map<string, { createdAt: number }>[])
+    for (const [id, s] of map) if (now - s.createdAt > SESSION_TTL_MS) map.delete(id);
+}
+
+// ---------- Lantai Huruf: tema dari Bank Word Search ----------
+async function loadThemes(): Promise<LantaiTheme[]> {
+  return db.select({ id: bankSoalWordSearch.id, theme: bankSoalWordSearch.theme, description: bankSoalWordSearch.description, difficulty: bankSoalWordSearch.difficulty, words: bankSoalWordSearch.words })
+    .from(bankSoalWordSearch).orderBy(bankSoalWordSearch.id);
+}
+// Lantai hari ini sama untuk semua pemain; disimpan sebentar supaya tidak disusun ulang di setiap kunjungan Kota
+let todayCache: { key: string; at: number; floor: LantaiFloor | null; themes: { id: number; theme: string; difficulty: string; count: number }[] } | null = null;
+async function todayFloor() {
+  const day = missionDay();
+  if (todayCache && todayCache.key === day && Date.now() - todayCache.at < 5 * 60 * 1000) return todayCache;
+  const themes = await loadThemes();
+  const start = todayThemeIndex(themes.length, day);
+  let floor: LantaiFloor | null = null;
+  for (let i = 0; i < themes.length && !floor; i++) floor = makeFloor(themes[(start + i) % themes.length]!);
+  const list = themes.map((t) => {
+    let count = 0;
+    try { count = (JSON.parse(t.words) as unknown[]).length; } catch { /* abaikan */ }
+    return { id: t.id, theme: t.theme, difficulty: t.difficulty, count };
+  });
+  todayCache = { key: day, at: Date.now(), floor, themes: list };
+  return todayCache;
+}
+
+function lantaiTimeLeft(s: LantaiSession) {
+  return TIME_LIMIT_SEC[s.floor.level] - (Date.now() - s.createdAt) / 1000;
+}
+function lantaiState(s: LantaiSession) {
+  const left = Math.max(0, lantaiTimeLeft(s));
+  return { found: s.found.size, total: s.floor.words.length, score: lantaiScore(s.floor, s.found.size, left).score, timeLeft: Math.ceil(left) };
 }
 
 function sessionScore(s: GulunganSession) {
@@ -58,7 +101,7 @@ function sessionState(s: GulunganSession) {
 }
 
 /** Menambah kata ke Kamus Kata (kata yang sudah ada dilewati). Mengembalikan kata yang benar-benar baru. */
-export async function addToKamus(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], userId: number,
+export async function addToKamus(tx: Tx, userId: number,
   entries: { word: string; explanation: string; source: "TTS" | "WORD_SEARCH"; sourceTitle: string }[]) {
   if (!entries.length) return [] as string[];
   const words = [...new Set(entries.map(e => e.word))];
@@ -74,6 +117,12 @@ export async function addToKamus(tx: Parameters<Parameters<typeof db.transaction
 
 export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
+  // Papan Lantai Huruf terbuka untuk tamu juga: semua pengunjung Kota melihat huruf lantai hari ini
+  // (hanya huruf dan daftar kata; letak kata dan penjelasan tidak dikirim)
+  .get("/lantai/papan", async () => {
+    const today = await todayFloor();
+    return { success: true, today: today.floor ? publicFloor(today.floor) : null, themes: today.themes };
+  })
   .derive(async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     return { user: payload ? { id: Number((payload as any).id) } : null };
@@ -101,7 +150,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   })
 
   .post("/gulungan/jawab", ({ body, user, set }) => {
-    const s = openSession(body, user!.id, set);
+    const s = openSession(gulunganSessions, body, user!.id, set);
     if ("error" in s) return s;
     const index = Number((body as any).clueIndex);
     const clue = s.puzzle.clues[index];
@@ -117,7 +166,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
 
   // Tanya Ahli Taurat: membuka satu huruf yang belum diketahui pada soal pilihan
   .post("/gulungan/bantuan", ({ body, user, set }) => {
-    const s = openSession(body, user!.id, set);
+    const s = openSession(gulunganSessions, body, user!.id, set);
     if ("error" in s) return s;
     if (s.hints >= MAX_HINTS) { set.status = 400; return { error: "Bantuan Ahli Taurat sudah habis." }; }
     const clue = s.puzzle.clues[Number((body as any).clueIndex)];
@@ -133,7 +182,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   })
 
   .post("/gulungan/rahasia", ({ body, user, set }) => {
-    const s = openSession(body, user!.id, set);
+    const s = openSession(gulunganSessions, body, user!.id, set);
     if ("error" in s) return s;
     if (s.secretSolved) return { success: true, correct: true, state: sessionState(s) };
     if (s.secretGuesses >= MAX_SECRET_GUESSES) { set.status = 400; return { error: "Kesempatan menebak kata rahasia sudah habis." }; }
@@ -152,7 +201,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
 
   // Selesai: simpan hasil, masukkan kata ke Kamus Kata, beri XP, lalu buka semua jawaban
   .post("/gulungan/selesai", async ({ body, user, set }) => {
-    const s = openSession(body, user!.id, set);
+    const s = openSession(gulunganSessions, body, user!.id, set);
     if ("error" in s) return s;
     s.finished = true;
     gulunganSessions.delete(s.id);
@@ -169,12 +218,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const result = await db.transaction(async (tx) => {
       const newWords = await addToKamus(tx, user!.id, entries);
       let bonusXp = 0;
-      if (perfect) {
-        const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(kotaGameResults)
-          .where(and(eq(kotaGameResults.userId, user!.id), gte(kotaGameResults.createdAt, since), gt(kotaGameResults.bonusXp, 0)));
-        if (Number(row?.n ?? 0) < BONUS_PER_DAY) bonusXp = COMPLETE_BONUS_XP;
-      }
+      if (perfect) bonusXp = await dailyBonus(tx, user!.id);
       const xp = newWords.length * KAMUS_XP_PER_WORD + bonusXp;
       await tx.insert(kotaGameResults).values({
         userId: user!.id, game: "GULUNGAN", title, difficulty: p.level, score, maxScore: max, stars,
@@ -190,6 +234,71 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
       clues: p.clues.map((c, i) => ({ number: c.number, direction: c.direction, clue: c.clue, answer: c.answer, explanation: c.explanation, solved: s.solved.has(i) })),
       grid: p.grid.map(row => row.map(cell => cell.letter)),
       secret: { word: p.secret.word, clue: p.secret.clue, explanation: p.secret.explanation, solved: s.secretSolved },
+    };
+  })
+
+  // ---------- Lantai Huruf ----------
+  // Mulai: tema pilihan pemain (themeId) atau tema hari ini
+  .post("/lantai/mulai", async ({ body, user, set }) => {
+    const themeId = Number((body as any)?.themeId ?? 0);
+    let floor: LantaiFloor | null;
+    if (themeId) {
+      const [theme] = (await loadThemes()).filter((t) => t.id === themeId);
+      if (!theme) { set.status = 404; return { error: "Tema tidak ditemukan." }; }
+      floor = makeFloor(theme);
+    } else floor = (await todayFloor()).floor;
+    if (!floor) { set.status = 503; return { error: "Bank Word Search belum berisi tema yang bisa dipakai." }; }
+    sweepSessions();
+    for (const [id, s] of lantaiSessions) if (s.userId === user!.id) lantaiSessions.delete(id);
+    const session: LantaiSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), floor, found: new Set(), marks: 0, finished: false };
+    lantaiSessions.set(session.id, session);
+    return { success: true, sessionId: session.id, floor: publicFloor(floor), state: lantaiState(session) };
+  })
+
+  // Tandai: huruf pertama (r1,c1) sampai huruf terakhir (r2,c2)
+  .post("/lantai/tandai", ({ body, user, set }) => {
+    const s = openSession(lantaiSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    if (lantaiTimeLeft(s) * 1000 < -LATE_GRACE_MS) { set.status = 400; return { error: "Waktu sudah habis.", state: lantaiState(s) }; }
+    if (++s.marks > MAX_MARKS) { set.status = 429; return { error: "Terlalu banyak tanda. Selesaikan permainan ini dulu." }; }
+    const b = body as any;
+    const { index, cells } = matchSegment(s.floor, s.found, Number(b.r1), Number(b.c1), Number(b.r2), Number(b.c2));
+    if (!cells) return { success: true, correct: false, reason: "Huruf pertama dan terakhir harus segaris: mendatar, menurun, atau miring.", state: lantaiState(s) };
+    if (index < 0) return { success: true, correct: false, reason: "Bukan kata yang dicari.", state: lantaiState(s) };
+    s.found.add(index);
+    const w = s.floor.words[index]!;
+    return { success: true, correct: true, index, word: w.word, explanation: w.explanation, cells, state: lantaiState(s) };
+  })
+
+  .post("/lantai/selesai", async ({ body, user, set }) => {
+    const s = openSession(lantaiSessions, body, user!.id, set);
+    if ("error" in s) return s;
+    s.finished = true;
+    lantaiSessions.delete(s.id);
+    const f = s.floor;
+    const left = Math.max(0, lantaiTimeLeft(s));
+    const { score, timeBonus, maxScore: max } = lantaiScore(f, s.found.size, left);
+    const stars = starsFor(s.found.size, f.words.length);
+    const perfect = s.found.size === f.words.length;
+    const entries = f.words.filter((_, i) => s.found.has(i))
+      .map((w) => ({ word: w.word, explanation: w.explanation, source: "WORD_SEARCH" as const, sourceTitle: f.theme }));
+    const result = await db.transaction(async (tx) => {
+      const newWords = await addToKamus(tx, user!.id, entries);
+      let bonusXp = 0;
+      if (perfect) bonusXp = await dailyBonus(tx, user!.id);
+      const xp = newWords.length * KAMUS_XP_PER_WORD + bonusXp;
+      await tx.insert(kotaGameResults).values({
+        userId: user!.id, game: "LANTAI", title: f.theme.slice(0, 255), difficulty: f.level, score, maxScore: max, stars,
+        wordsFound: s.found.size, wordsTotal: f.words.length, secretWord: null, secretSolved: false, xp, bonusXp,
+      });
+      await addXp(tx, user!.id, xp, "GAME", `Lantai Huruf · ${f.theme}`.slice(0, 255));
+      return { newWords, xp, bonusXp };
+    });
+    await recordActivity(user!.id);
+    return {
+      success: true, score, maxScore: max, timeBonus, stars, perfect,
+      xp: result.xp, bonusXp: result.bonusXp, newWords: result.newWords,
+      words: f.words.map((w, i) => ({ word: w.word, explanation: w.explanation, cells: w.cells, found: s.found.has(i) })),
     };
   })
 
@@ -210,11 +319,22 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     };
   });
 
-function openSession(body: unknown, userId: number, set: { status?: number | string }) {
-  const s = gulunganSessions.get(String((body as any)?.sessionId ?? ""));
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Bonus penyelesaian (Gulungan dan Lantai bersama) paling banyak BONUS_PER_DAY kali per 24 jam
+async function dailyBonus(tx: Tx, userId: number) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [row] = await tx.select({ n: sql<number>`COUNT(*)` }).from(kotaGameResults)
+    .where(and(eq(kotaGameResults.userId, userId), gte(kotaGameResults.createdAt, since), gt(kotaGameResults.bonusXp, 0)));
+  return Number(row?.n ?? 0) < BONUS_PER_DAY ? COMPLETE_BONUS_XP : 0;
+}
+
+function openSession<T extends { userId: number; finished: boolean; createdAt: number }>(
+  map: Map<string, T>, body: unknown, userId: number, set: { status?: number | string }) {
+  const s = map.get(String((body as any)?.sessionId ?? ""));
   if (!s || s.userId !== userId || s.finished || Date.now() - s.createdAt > SESSION_TTL_MS) {
     set.status = 404;
-    return { error: "Gulungan tidak ditemukan atau sudah berakhir. Mulai gulungan baru." } as const;
+    return { error: map === (gulunganSessions as Map<string, unknown>) ? "Gulungan tidak ditemukan atau sudah berakhir. Mulai gulungan baru." : "Permainan tidak ditemukan atau sudah berakhir. Mulai lagi dari papan Lantai Huruf." } as const;
   }
   return s;
 }

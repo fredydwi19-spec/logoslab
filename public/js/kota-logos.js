@@ -9,7 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=5';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HOUSE, LETTER_FLOOR, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=5';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=2';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -38,6 +39,8 @@ const KIND = {
   MEJA: { color: C.white, label: 'Pejabat Rumah Ibadat', icon: '?', verb: 'Bicara', bi: 'bi-chat-quote-fill' },
   BATU: { color: C.success, label: 'Taman Getsemani', icon: '·', verb: 'Baca', bi: 'bi-book-half' },
   GULUNGAN: { color: C.highlight, label: 'Rumah Penyalin', icon: '#', verb: 'Masuk', bi: 'bi-puzzle-fill' },
+  LANTAI: { color: C.success, label: 'Cari Kata · Word Search', icon: 'Aa', verb: 'Buka', bi: 'bi-grid-3x3-gap-fill' },
+  TANDAI: { color: C.highlight, label: 'Lantai Huruf', icon: 'Aa', verb: 'Tandai', bi: 'bi-cursor-fill' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -333,7 +336,7 @@ const PATHS = {
   air: [[50, 62], [70, 62], [79, 65], [96, 68], [108, 40], [114, -26], [ST_E.x2, ST_E.z2]],
   lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]],
   ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR],
-  penyalin: [[-11.3, -66], [PENYALIN.x + PENYALIN.r - 4, -66]]
+  penyalin: [[-11.3, -66], [LETTER_FLOOR.x + MAX_SIDE / 2 + 0.6, -66]] // berhenti di tepi Lantai Huruf
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
@@ -769,6 +772,9 @@ REGIONS.forEach((r, ri) => {
 tower();
 ibadat();
 scribeYard();
+// Lantai Huruf (Word Search sambil berjalan) di halaman yang sama; logikanya di kota-lantai.js
+const lantai = createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn });
+doors.push(lantai.door);
 
 // ---------- Halaman Para Penyalin ----------
 // Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di sisi barat berdiri Rumah Penyalin Gulungan:
@@ -1411,7 +1417,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
   if (e.code === 'Escape' && cityMap.open) closeMap();
-  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); ui.batu.classList.add('hidden'); }
+  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); ui.batu.classList.add('hidden'); lantai.closeDialog(); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1492,6 +1498,7 @@ function placeUrl(place) {
   return '/play/' + place.id;
 }
 function enterDoor() {
+  if (lantai.dialogOpen()) return; // jendela Lantai Huruf sedang terbuka
   if (state.npc) { startTalk(state.npc); return; }
   const door = state.door;
   if (!door) return;
@@ -1502,6 +1509,8 @@ function enterDoor() {
   if (door.place.kind === 'MEJA') { openAsk(); return; }
   if (door.place.kind === 'BATU') { ui.batu.classList.remove('hidden'); return; }
   if (door.place.kind === 'GULUNGAN') { window.location.href = '/kota/gulungan'; return; }
+  if (door.place.kind === 'LANTAI') { lantai.openBoard(); return; }
+  if (door.place.kind === 'TANDAI') { lantai.mark(door); return; }
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
@@ -1892,6 +1901,9 @@ function update(dt, t) {
   let nearNpc = null, bestNpc = 2.6;
   npcs.forEach((n) => { if (!n.talk) return; const p = n.person.group.position; const dd = Math.hypot(p.x - state.x, p.z - state.z); if (dd < bestNpc) { bestNpc = dd; nearNpc = n; } });
   if (nearNpc && near) { if (best <= bestNpc) nearNpc = null; else near = null; }
+  // Saat bermain Lantai Huruf dan berdiri di atas lantai: tombol Tandai untuk kotak di bawah kaki
+  const tile = lantai.tileDoor(state.x, state.z);
+  if (tile) { near = tile; nearNpc = null; }
   if (talk.open) { near = null; nearNpc = null; } // kartu disembunyikan selama bercakap
   if (nearNpc !== state.npc) {
     state.npc = nearNpc;
@@ -1917,7 +1929,7 @@ function update(dt, t) {
       ui.enterProgress.textContent = extra;
       ui.enterProgress.classList.toggle('hidden', !extra);
       ui.enter.classList.remove('hidden');
-      if (navigator.vibrate && coarse) navigator.vibrate(15); // getar singkat di HP saat sampai di pintu
+      if (navigator.vibrate && coarse && near.place.kind !== 'TANDAI') navigator.vibrate(15); // getar singkat di HP saat sampai di pintu
     } else ui.enter.classList.add('hidden');
   }
   signs.forEach((sp) => { sp.visible = camera.position.distanceTo(sp.position) > 7; });
@@ -2397,6 +2409,7 @@ function buildBaseMap() {
   // Pasar kota
   g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(PLAZA.x, PLAZA.z, PLAZA.r, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#EFE3C8'; g.beginPath(); g.arc(PENYALIN.x, PENYALIN.z, PENYALIN.r - 3, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#D8C79C'; g.fillRect(LETTER_FLOOR.x - MAX_SIDE / 2, LETTER_FLOOR.z - MAX_SIDE / 2, MAX_SIDE, MAX_SIDE); // Lantai Huruf
   // Pelataran Bait Allah dan tangga
   g.fillStyle = '#EFE6D2'; g.strokeStyle = '#8C7B5A'; g.lineWidth = 1.6;
   g.fillRect(TEMPLE.x - TEMPLE.w / 2, TEMPLE.z - TEMPLE.d / 2, TEMPLE.w, TEMPLE.d);
@@ -2532,7 +2545,7 @@ setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
 
 connectLive();
 
-window.__kota = { state, map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { state, lantai: () => lantai.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();
@@ -2540,6 +2553,7 @@ let first = true;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   update(dt, clock.elapsedTime);
+  lantai.update();
   updateLive(dt, clock.elapsedTime);
   renderer.render(scene, camera);
   if (first) { first = false; ui.loading.classList.add('hidden'); }
