@@ -1,4 +1,4 @@
-// Lantai Huruf: Word Search sambil berjalan di dalam Rumah Penyalin (Kota Logos).
+// Gulungan Rusak (dulu Lantai Huruf): Word Search sambil berjalan di dalam Rumah Penyalin (Kota Logos).
 // Grid huruf dilukis di lantai ruang penyalin (satu kanvas sebagai tekstur). Semua pengunjung melihat lantai "tema hari ini".
 // Di dinding barat tergantung gulungan besar yang rusak: setiap baris = penjelasan sebuah kata, dengan kata itu robek.
 // Jika semua kata ditemukan, kata-kata terbang dari lantai dan tersalin ke bagian yang robek sehingga gulungan utuh lagi.
@@ -65,9 +65,9 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
   plank.position.set(board.x, by + 1.9, board.z); plank.castShadow = true; scene.add(plank);
   let sign = null;
 
-  const place = { kind: 'LANTAI', title: 'Lantai Huruf', region: 'Halaman Para Penyalin' };
+  const place = { kind: 'LANTAI', title: 'Gulungan Rusak', region: 'Halaman Para Penyalin' };
   // Berdiri di depan papan, menghadap ke timur (kamera di barat)
-  const door = { x: board.x - 1.2, z: board.z, yaw: -Math.PI / 2, place, region: place.region, inner: true };
+  const door = { x: board.x - 1.2, z: board.z, yaw: -Math.PI / 2, place, region: place.region };
 
   // ---------- Gulungan rusak besar di dinding barat ----------
   // Kanvas: judul tema lalu satu baris per kata. Bagian robek = kata yang dicari; terisi tinta saat gulungan dipulihkan.
@@ -210,7 +210,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
     const b = boardCv.getContext('2d');
     b.fillStyle = '#5C4330'; b.fillRect(0, 0, 512, 320);
     b.fillStyle = '#EFE3C8'; b.fillRect(14, 14, 484, 292);
-    b.textAlign = 'center'; b.fillStyle = '#1A237E'; b.font = '900 54px Poppins, Inter, sans-serif'; b.fillText('LANTAI HURUF', 256, 88);
+    b.textAlign = 'center'; b.fillStyle = '#1A237E'; b.font = '900 46px Poppins, Inter, sans-serif'; b.fillText('GULUNGAN RUSAK', 256, 86);
     b.fillStyle = '#4A3520'; b.font = '700 30px Inter, sans-serif';
     lines.forEach((t, i) => {
       let size = 30; b.font = '700 ' + size + 'px Inter, sans-serif';
@@ -223,7 +223,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
   function setSign(theme) {
     const hidden = sign && !sign.parent;
     if (sign) scene.remove(sign);
-    sign = label(['LANTAI HURUF · Cari Kata', theme || 'Rumah Penyalin'], { width: 600 });
+    sign = label(['GULUNGAN RUSAK · Cari Kata', theme || 'Rumah Penyalin'], { width: 600 });
     sign.position.set(board.x - 0.4, by + 4.6, board.z); sign.scale.multiplyScalar(0.6); // di dalam ruangan: lebih kecil
     if (!hidden) scene.add(sign);
   }
@@ -236,7 +236,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
       if (!res.ok) throw new Error();
       s.papan = await res.json();
     } catch (e) {
-      s.papanError = 'Papan Lantai Huruf tidak bisa dimuat. Periksa koneksi lalu coba lagi.';
+      s.papanError = 'Papan Gulungan Rusak tidak bisa dimuat. Periksa koneksi lalu coba lagi.';
     }
     const today = s.papan && s.papan.today;
     if (!s.session) setFloor(today || null);
@@ -312,7 +312,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
       ui.hud.classList.remove('hidden');
       ui.hudTheme.textContent = data.floor.theme;
       renderHud();
-      toast('Lantai siap! Cari ' + data.floor.words.length + ' kata untuk memulihkan gulungan yang rusak.');
+      toast('Lantai huruf siap! Cari ' + data.floor.words.length + ' kata untuk memulihkan gulungan yang rusak.');
     } catch (e) {
       renderMessage(e.message, true);
     }
@@ -515,7 +515,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
     return b;
   }
   function renderBoard() {
-    ui.title.textContent = 'Lantai Huruf';
+    ui.title.textContent = 'Gulungan Rusak';
     ui.body.textContent = '';
     if (s.papanError) { renderMessage(s.papanError, false); const r = el('button', 'w-full rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-sm font-bold', 'Coba lagi'); r.type = 'button'; r.addEventListener('click', () => { renderMessage('Memuat papan…'); loadPapan(); }); ui.body.appendChild(r); return; }
     if (!s.papan) { renderMessage('Memuat papan…'); return; }
@@ -564,7 +564,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
   }
   function openResult() {
     const r = s.result;
-    ui.title.textContent = 'Hasil Lantai Huruf';
+    ui.title.textContent = 'Hasil Gulungan Rusak';
     ui.body.textContent = '';
     const top = el('div', 'text-center');
     const starRow = el('div', 'text-3xl text-highlight space-x-1');

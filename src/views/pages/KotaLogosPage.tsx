@@ -41,7 +41,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     /* Peta kecil: kanan bawah di layar dengan mouse; kiri atas (di bawah pil kemajuan) di HP, supaya tidak menutupi joystick dan tombol Lompat */
     .kota-mini { right: 0.75rem; bottom: 0.75rem; width: 11rem; height: 11rem; }
     @media (pointer: coarse) { .kota-mini { right: auto; bottom: auto; left: 0.75rem; top: calc(max(0.75rem, env(safe-area-inset-top)) + 8.5rem); width: 6.5rem; height: 6.5rem; } }
-    /* Saat bermain Lantai Huruf di HP, peta kecil disembunyikan supaya daftar kata terlihat */
+    /* Saat bermain Gulungan Rusak di HP, peta kecil disembunyikan supaya daftar kata terlihat */
     @media (pointer: coarse) { body.lantai-on .kota-mini { display: none; } }
     @media (pointer: coarse) and (max-height: 500px) { .kota-mini { top: calc(max(0.75rem, env(safe-area-inset-top)) + 3rem); width: 5.25rem; height: 5.25rem; } }
   </style>
@@ -155,12 +155,12 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
-  <!-- Lantai Huruf (Word Search sambil berjalan; isi dari public/js/kota-lantai.js lewat textContent) -->
-  <section id="kota-lantai-hud" class="hidden fixed z-10 left-3 right-3 top-28 sm:right-auto sm:top-20 sm:w-72 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl p-3" aria-label="Lantai Huruf">
+  <!-- Gulungan Rusak (Word Search sambil berjalan; isi dari public/js/kota-lantai.js lewat textContent) -->
+  <section id="kota-lantai-hud" class="hidden fixed z-10 left-3 right-3 top-28 sm:right-auto sm:top-20 sm:w-72 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl p-3" aria-label="Gulungan Rusak">
     <div class="flex items-center gap-2">
       <i class="bi bi-grid-3x3-gap-fill text-highlight"></i>
       <div class="flex-1 min-w-0">
-        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Lantai Huruf</p>
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Gulungan Rusak</p>
         <p id="kota-lantai-hud-theme" class="font-heading font-extrabold text-sm leading-tight truncate"></p>
       </div>
       <span id="kota-lantai-hud-time" class="shrink-0 rounded-lg bg-white/10 px-2 py-1 font-black tabular-nums" aria-label="Sisa waktu"></span>
@@ -179,7 +179,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       <div class="flex items-center gap-2 p-4 border-b border-white/10">
         <i class="bi bi-grid-3x3-gap-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
-          <h2 id="kota-lantai-title" class="font-heading font-extrabold text-lg leading-tight">Lantai Huruf</h2>
+          <h2 id="kota-lantai-title" class="font-heading font-extrabold text-lg leading-tight">Gulungan Rusak</h2>
           <p class="text-[11px] uppercase tracking-widest text-highlight">Rumah Penyalin</p>
         </div>
         <button type="button" id="kota-lantai-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
@@ -438,7 +438,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=47"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=48"></script>
 </body>
 </html>`;
 }

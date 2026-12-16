@@ -10,7 +10,7 @@ import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // 
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
 import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=9';
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=8';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=9';
 import { createNehemiahWall } from './kota-tembok.js?v=9';
 import { createGatekeepers } from './kota-gerbang.js?v=4';
 import { createScholarCircle } from './kota-alim.js?v=1';
@@ -46,7 +46,7 @@ const KIND = {
   TEMBOK: { color: C.primary, label: 'Isi Kata · Fill the Blank', icon: '_', verb: 'Bangun', bi: 'bi-bricks' },
   GERBANG: { color: C.accent, label: 'Ujian Quiz · cap surat jalan', icon: '?', verb: 'Hadap', bi: 'bi-shield-check' },
   LANTAI: { color: C.success, label: 'Cari Kata · Word Search', icon: 'Aa', verb: 'Buka', bi: 'bi-grid-3x3-gap-fill' },
-  TANDAI: { color: C.highlight, label: 'Lantai Huruf', icon: 'Aa', verb: 'Tandai', bi: 'bi-cursor-fill' },
+  TANDAI: { color: C.highlight, label: 'Gulungan Rusak', icon: 'Aa', verb: 'Tandai', bi: 'bi-cursor-fill' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -782,7 +782,7 @@ ibadat();
 const SCRIBE_SPOTS = []; // letak para penyalin (diisi scribeHall)
 const scribeQuills = []; // pena bulu yang bergerak di meja tulis
 scribeHall();
-// Lantai Huruf (Word Search sambil berjalan) di halaman yang sama; logikanya di kota-lantai.js
+// lantai huruf Gulungan Rusak (Word Search sambil berjalan) di halaman yang sama; logikanya di kota-lantai.js
 const lantai = createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn,
   // Selama animasi gulungan pulih: kamera diputar menghadap gulungan besar di dinding barat
   look: (x, z) => { state.yaw = Math.atan2(state.x - x, state.z - z); state.pitch = 0.3; } });
@@ -794,7 +794,7 @@ doors.push(tembok.door);
 // ---------- Halaman Para Penyalin dan Rumah Penyalin ----------
 // Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di tengahnya Rumah Penyalin: ruang kerja besar para
 // penyalin gulungan (Matius 13:52). Pintu lebar di sisi timur; atap hanya menutupi tepi ruangan (lubang besar di tengah
-// supaya Lantai Huruf terang). Di dalam: empat penyalin bekerja di meja tulis (sisi utara dan selatan), rak gulungan dan
+// supaya lantai huruf Gulungan Rusak terang). Di dalam: empat penyalin bekerja di meja tulis (sisi utara dan selatan), rak gulungan dan
 // gulungan rusak besar di dinding barat (dibuat kota-lantai.js), dan meja kepala penyalin.
 // Letak orang-orangnya (dibuat bersama warga lain) disimpan di SCRIBE_SPOTS; pena bulu yang bergerak di scribeQuills.
 function scribeHall() {
@@ -821,7 +821,7 @@ function scribeHall() {
   [-1, 1].forEach((side) => part(H - t / 2, side * (DH + eastLen / 2), t, h, eastLen, plaster));
   part(H - t / 2, 0, t, h - 4.4, 2 * DH, plaster, 4.4, false);
   g.add(solid(boxGeo(0.5, 0.45, 2 * DH + 1, 1.2), stone, H + 0.05, 4.6, 0)); // ambang batu
-  // Atap datar di tepi ruangan (lubang di atas Lantai Huruf), balok kayu, dan tembok pembatas di atas dinding
+  // Atap datar di tepi ruangan (lubang di atas lantai huruf Gulungan Rusak), balok kayu, dan tembok pembatas di atas dinding
   const roof = { w: 3.5, e: 2.3, ns: 3.2 }; // lebar atap: sisi barat, timur, utara/selatan
   [[-H + roof.w / 2, 0, roof.w, 2 * H], [H - roof.e / 2, 0, roof.e, 2 * H], [0, -H + roof.ns / 2, 2 * H, roof.ns], [0, H - roof.ns / 2, 2 * H, roof.ns]]
     .forEach(([lx, lz, sx, sz]) => g.add(solid(boxGeo(sx, 0.3, sz, 2.5), trim, lx, h + 0.15, lz)));
@@ -910,7 +910,7 @@ function scribeHall() {
     colliders.push({ x: X0 + lx, z: Z0 + lz, r: 0.45 });
   });
 
-  const sign = label(['RUMAH PENYALIN', 'Lantai Huruf · Gulungan Rusak'], { width: 600 });
+  const sign = label(['RUMAH PENYALIN', 'Gulungan Rusak · Cari Kata'], { width: 600 });
   sign.position.set(X0 + H + 1, y + h + 3.2, Z0);
   scene.add(sign);
 }
@@ -2012,7 +2012,7 @@ function update(dt, t) {
   let nearNpc = null, bestNpc = 2.6;
   npcs.forEach((n) => { if (!n.talk) return; const p = n.person.group.position; const dd = Math.hypot(p.x - state.x, p.z - state.z); if (dd < bestNpc) { bestNpc = dd; nearNpc = n; } });
   if (nearNpc && near) { if (best <= bestNpc) nearNpc = null; else near = null; }
-  // Saat bermain Lantai Huruf dan berdiri di atas lantai: tombol Tandai untuk kotak di bawah kaki
+  // Saat bermain lantai huruf Gulungan Rusak dan berdiri di atas lantai: tombol Tandai untuk kotak di bawah kaki
   const tile = lantai.tileDoor(state.x, state.z);
   if (tile) { near = tile; nearNpc = null; }
   if (talk.open) { near = null; nearNpc = null; } // kartu disembunyikan selama bercakap
@@ -2520,7 +2520,7 @@ function buildBaseMap() {
   // Pasar kota
   g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(PLAZA.x, PLAZA.z, PLAZA.r, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#EFE3C8'; g.beginPath(); g.arc(PENYALIN.x, PENYALIN.z, PENYALIN.r - 3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#D8C79C'; g.fillRect(LETTER_FLOOR.x - MAX_SIDE / 2, LETTER_FLOOR.z - MAX_SIDE / 2, MAX_SIDE, MAX_SIDE); // Lantai Huruf
+  g.fillStyle = '#D8C79C'; g.fillRect(LETTER_FLOOR.x - MAX_SIDE / 2, LETTER_FLOOR.z - MAX_SIDE / 2, MAX_SIDE, MAX_SIDE); // lantai huruf Gulungan Rusak
   // Pelataran Bait Allah dan tangga
   g.fillStyle = '#EFE6D2'; g.strokeStyle = '#8C7B5A'; g.lineWidth = 1.6;
   g.fillRect(TEMPLE.x - TEMPLE.w / 2, TEMPLE.z - TEMPLE.d / 2, TEMPLE.w, TEMPLE.d);

@@ -1,6 +1,6 @@
 // Gedung permainan Kota Logos yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
 // - Lingkaran Ahli Taurat (TTS) di serambi Bait Allah: /api/kota/gulungan/* (nama jalur lama tetap dipakai)
-// - Lantai Huruf (Word Search sambil berjalan) di Halaman Para Penyalin: /api/kota/lantai/*
+// - Gulungan Rusak (Word Search sambil berjalan, dulu Lantai Huruf) di dalam Rumah Penyalin: /api/kota/lantai/*
 // - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*
 // - Penjaga Gerbang (Quiz, cap di surat jalan) di keempat gerbang kota: /api/kota/gerbang/*
 // - Kamus Kata: kata yang sudah dikumpulkan pemain: /api/kota/kamus
@@ -115,7 +115,7 @@ function sweepSessions() {
     for (const [id, s] of map) if (now - s.createdAt > SESSION_TTL_MS) map.delete(id);
 }
 
-// ---------- Lantai Huruf: tema dari Bank Word Search ----------
+// ---------- Gulungan Rusak: tema dari Bank Word Search ----------
 async function loadThemes(): Promise<LantaiTheme[]> {
   return db.select({ id: bankSoalWordSearch.id, theme: bankSoalWordSearch.theme, description: bankSoalWordSearch.description, difficulty: bankSoalWordSearch.difficulty, words: bankSoalWordSearch.words })
     .from(bankSoalWordSearch).orderBy(bankSoalWordSearch.id);
@@ -185,7 +185,7 @@ export async function addToKamus(tx: Tx, userId: number,
 
 export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
-  // Papan Lantai Huruf terbuka untuk tamu juga: semua pengunjung Kota melihat huruf lantai hari ini
+  // Papan Gulungan Rusak terbuka untuk tamu juga: semua pengunjung Kota melihat huruf lantai hari ini
   // (hanya huruf dan daftar kata; letak kata dan penjelasan tidak dikirim)
   // Papan Tembok Nehemia juga terbuka untuk tamu: tinggi tembok bersama dan tukang terbaik minggu ini
   .get("/tembok/papan", async () => ({ success: true, ...(await tembokState()) }))
@@ -307,7 +307,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     };
   })
 
-  // ---------- Lantai Huruf ----------
+  // ---------- Gulungan Rusak (Word Search) ----------
   // Mulai: tema pilihan pemain (themeId) atau tema hari ini
   .post("/lantai/mulai", async ({ body, user, set }) => {
     const themeId = Number((body as any)?.themeId ?? 0);
@@ -361,7 +361,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
         userId: user!.id, game: "LANTAI", title: f.theme.slice(0, 255), difficulty: f.level, score, maxScore: max, stars,
         wordsFound: s.found.size, wordsTotal: f.words.length, secretWord: null, secretSolved: false, xp, bonusXp,
       });
-      await addXp(tx, user!.id, xp, "GAME", `Lantai Huruf · ${f.theme}`.slice(0, 255));
+      await addXp(tx, user!.id, xp, "GAME", `Gulungan Rusak · ${f.theme}`.slice(0, 255));
       return { newWords, xp, bonusXp };
     });
     await recordActivity(user!.id);

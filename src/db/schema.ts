@@ -280,7 +280,7 @@ export const kamusKata = mysqlTable("kamus_kata", {
   userWord: unique("kamus_kata_user_word").on(table.userId, table.word),
 }));
 
-// Hasil permainan gedung Kota Logos yang memakai Bank Soal (Gulungan Rusak = TTS, Lantai Huruf = Word Search).
+// Hasil permainan gedung Kota Logos yang memakai Bank Soal (GULUNGAN = TTS Lingkaran Ahli Taurat, LANTAI = Word Search Gulungan Rusak).
 export const kotaGameResults = mysqlTable("kota_game_results", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),

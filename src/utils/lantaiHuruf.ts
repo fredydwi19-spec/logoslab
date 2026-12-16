@@ -1,4 +1,4 @@
-// Aturan permainan "Lantai Huruf" (Word Search sambil berjalan di Halaman Para Penyalin, Kota Logos).
+// Aturan permainan "Gulungan Rusak" (dulu Lantai Huruf; Word Search sambil berjalan di dalam Rumah Penyalin, Kota Logos).
 // Grid huruf raksasa dilukis di lantai halaman. Pemain berdiri di huruf pertama sebuah kata, menekan E,
 // berjalan ke huruf terakhir, lalu menekan E lagi. Fungsi di sini murni (tanpa database) supaya bisa dites.
 import { buildWordSearchGrid, cleanAnswer } from "../../public/js/puzzle-grid.js";

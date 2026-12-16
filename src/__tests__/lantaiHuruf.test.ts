@@ -1,4 +1,4 @@
-// Tes permainan Lantai Huruf (src/utils/lantaiHuruf.ts) dan API /api/kota/lantai.
+// Tes permainan Gulungan Rusak (Word Search) (src/utils/lantaiHuruf.ts) dan API /api/kota/lantai.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
 import { makeFloor, publicFloor, scrollLine, matchSegment, segmentCells, lantaiScore, todayThemeIndex, findWordCells, WORD_POINTS, TIME_BONUS_MAX, type LantaiTheme } from "../utils/lantaiHuruf";
@@ -103,7 +103,7 @@ describe("skor dan tema hari ini", () => {
   });
 });
 
-describe("API Lantai Huruf", () => {
+describe("API Gulungan Rusak (Word Search)", () => {
   const BASE_URL = `http://127.0.0.1:${Number(process.env.PORT) || 8000}`;
   async function cookieFor(role: string) {
     const enc = (d: string | Uint8Array) => Buffer.from(d).toString("base64url");

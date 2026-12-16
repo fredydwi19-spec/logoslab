@@ -1,5 +1,5 @@
 // Kamus Kata (alamat /kota/kamus, wajib login): semua kata yang sudah dikumpulkan pemain di gedung permainan Kota Logos
-// (Lingkaran Ahli Taurat dan Lantai Huruf), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
+// (Lingkaran Ahli Taurat dan Gulungan Rusak), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
 // Data dari GET /api/kota/kamus; semua teks ditampilkan lewat x-text.
 export const KamusKataView = () => `
   <div x-data="kamusKata()" class="h-full overflow-y-auto">
@@ -10,12 +10,12 @@ export const KamusKataView = () => `
       </div>
       <p class="text-highlight text-xs font-black uppercase tracking-[0.3em]">Koleksi Pribadi</p>
       <h1 class="font-poppins font-bold text-3xl mt-1">Kamus Kata</h1>
-      <p class="text-white/75 text-sm mt-2">Setiap kata yang kamu temukan di Lantai Huruf atau kamu jawab bersama para Ahli Taurat tersimpan di sini bersama penjelasan dan ayatnya.</p>
+      <p class="text-white/75 text-sm mt-2">Setiap kata yang kamu temukan di Gulungan Rusak atau kamu jawab bersama para Ahli Taurat tersimpan di sini bersama penjelasan dan ayatnya.</p>
 
       <div class="grid grid-cols-3 gap-3 mt-6">
         <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="words.length"></p><p class="text-xs text-white/70">kata terkumpul</p></div>
         <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="restoredScrolls"></p><p class="text-xs text-white/70">diskusi tuntas</p></div>
-        <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="clearedFloors"></p><p class="text-xs text-white/70">lantai huruf tuntas</p></div>
+        <div class="rounded-2xl bg-white/10 p-4"><p class="text-2xl font-black text-highlight" x-text="clearedFloors"></p><p class="text-xs text-white/70">gulungan pulih</p></div>
       </div>
 
       <div class="mt-6 flex flex-col sm:flex-row gap-3">
@@ -45,7 +45,7 @@ export const KamusKataView = () => `
               <p class="font-black tracking-widest text-primary" x-text="w.word"></p>
               <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase whitespace-nowrap"
                     :class="w.source === 'TTS' ? 'bg-highlight/30 text-primary' : 'bg-blue-100 text-blue-800'"
-                    x-text="w.source === 'TTS' ? 'Ahli Taurat' : 'Lantai Huruf'"></span>
+                    x-text="w.source === 'TTS' ? 'Ahli Taurat' : 'Gulungan Rusak'"></span>
             </div>
             <p class="text-xs text-slate-500 mt-1" x-text="w.sourceTitle"></p>
             <p class="text-sm text-slate-700 mt-2" x-text="w.explanation"></p>
@@ -72,7 +72,7 @@ export const KamusKataView = () => `
     function kamusKata() {
       return {
         loading: true, error: '', words: [], recent: [], restoredScrolls: 0, clearedFloors: 0, query: '', source: 'SEMUA',
-        filters: [{ key: 'SEMUA', label: 'Semua' }, { key: 'TTS', label: 'Ahli Taurat' }, { key: 'WORD_SEARCH', label: 'Lantai Huruf' }],
+        filters: [{ key: 'SEMUA', label: 'Semua' }, { key: 'TTS', label: 'Ahli Taurat' }, { key: 'WORD_SEARCH', label: 'Gulungan Rusak' }],
         async init() {
           try {
             const res = await fetch('/api/kota/kamus');

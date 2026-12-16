@@ -46,8 +46,8 @@ export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di
 export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 // Halaman Para Penyalin: lapangan datar antara Pasar Kota dan Pasar Domba. Di tengahnya berdiri Rumah Penyalin, ruang
 // kerja para penyalin gulungan (26 x 26 m, pintu di sisi timur, atap berlubang di tengah supaya terang). Di dalamnya:
-// Lantai Huruf (Word Search berjalan kaki) di tengah ruangan, gulungan rusak besar di dinding barat, dan meja kepala
-// penyalin untuk "Gulungan Rusak" (TTS). half = setengah lebar, h = tinggi dinding, door = setengah lebar pintu.
+// lantai huruf permainan "Gulungan Rusak" (Word Search berjalan kaki) di tengah ruangan, gulungan rusak besar di
+// dinding barat, dan meja kepala penyalin (hiasan). half = setengah lebar, h = tinggi dinding, door = setengah lebar pintu.
 // Lingkaran Ahli Taurat (permainan TTS): serambi beratap di sisi tenggara pelataran Bait Allah, tempat para ahli Taurat
 // duduk melingkar dan bertukar pemahaman (Lukas 2:46-47). r = jari-jari lingkaran tempat mereka berdiri.
 export const SCHOLARS = { x: 79, z: -12, r: 3.6 };
