@@ -1,5 +1,9 @@
 import { FAVICON_TAGS } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
+import { ASK_MAX_LENGTH } from "../../utils/ibadatAi";
+
+// Pertanyaan cepat untuk Asaf di Rumah Ibadat (teks tetap, aman dimasukkan ke HTML)
+const ASK_QUICK = ["Apa itu rumah ibadat?", "Gulungan apa saja di lemari?", "Ceritakan Yesus di rumah ibadat Nazaret", "Siapa 12 murid Yesus?"];
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
@@ -250,6 +254,35 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
+  <!-- Bertanya kepada Asaf, pejabat Rumah Ibadat (dijawab AI, hanya tentang rumah ibadat, gulungan, dan isi Alkitab) -->
+  <div id="kota-ask" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-ask-title">
+    <div class="w-full sm:max-w-md h-[80dvh] sm:h-[70vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+        <i class="bi bi-chat-quote-fill text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-ask-title" class="font-heading font-extrabold text-lg leading-tight">Asaf</h2>
+          <p class="text-[11px] uppercase tracking-widest text-highlight">Pejabat Rumah Ibadat</p>
+        </div>
+        <button type="button" id="kota-ask-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-ask-log" class="flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite">
+        <div class="max-w-[85%] rounded-2xl rounded-tl-sm bg-white/10 px-3 py-2 text-sm">Syalom! Aku Asaf, penjaga rumah ibadat ini. Tanyakan kepadaku tentang rumah ibadat, gulungan kitab di lemari, atau isi Alkitab.</div>
+      </div>
+      <div id="kota-ask-chips" class="flex gap-2 overflow-x-auto px-4 pb-2">
+${ASK_QUICK.map((q) => `
+        <button type="button" data-ask="${q}" class="shrink-0 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold"${loggedIn ? "" : " disabled"}>${q}</button>`).join("")}
+      </div>
+      ${loggedIn ? `
+        <form id="kota-ask-form" class="flex gap-2 px-4 pb-2">
+          <label for="kota-ask-input" class="sr-only">Pertanyaan untuk Asaf</label>
+          <input id="kota-ask-input" type="text" maxlength="${ASK_MAX_LENGTH}" autocomplete="off" placeholder="Ketik pertanyaan..." class="flex-1 min-w-0 rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-sm placeholder-white/40 focus:outline-none focus:border-highlight">
+          <button type="submit" id="kota-ask-send" class="shrink-0 rounded-xl bg-accent hover:bg-accent-hover px-4 font-black disabled:opacity-50" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+        </form>` : `
+        <p class="px-4 pb-2 text-sm text-white/80"><a href="/?auth=masuk&kembali=%2Fkota" class="font-bold text-highlight underline">Masuk akun</a> dulu untuk bertanya kepada Asaf.</p>`}
+      <p class="px-4 pb-4 text-[11px] text-white/50">Asaf hanya menjawab tentang rumah ibadat, gulungan, dan isi Alkitab. Jawabannya dibuat AI dan bisa keliru: periksa kembali ayatnya di Alkitab.</p>
+    </div>
+  </div>
+
   <!-- Pilihan Quiz untuk Menara Pantau -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
@@ -302,7 +335,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=28"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=29"></script>
 </body>
 </html>`;
 }

@@ -33,6 +33,8 @@ const KIND = {
   MATERI: { color: C.white, label: 'Materi', icon: '¶' },
   TANGGA: { color: C.highlight, label: 'Menara Pantau', icon: '▲' },
   IBADAT: { color: C.white, label: 'Rumah Ibadat', icon: '¶' },
+  RAK: { color: C.white, label: 'Lemari Gulungan', icon: '¶', verb: 'Buka', bi: 'bi-book-half' },
+  MEJA: { color: C.white, label: 'Pejabat Rumah Ibadat', icon: '?', verb: 'Bicara', bi: 'bi-chat-quote-fill' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -44,7 +46,7 @@ const ui = {
   enter: $('kota-enter'), enterTitle: $('kota-enter-title'), enterKind: $('kota-enter-kind'), enterBtn: $('kota-enter-btn'),
   enterIcon: $('kota-enter-icon'), enterLabel: $('kota-enter-label'),
   list: $('kota-list'), listBody: $('kota-list-body'), quality: $('kota-quality'), joy: $('kota-joy'), knob: $('kota-knob'),
-  jump: $('kota-jump'), tangga: $('kota-tangga'), ibadat: $('kota-ibadat'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
+  jump: $('kota-jump'), tangga: $('kota-tangga'), ibadat: $('kota-ibadat'), ask: $('kota-ask'), enterProgress: $('kota-enter-progress'), online: $('kota-online'), onlineText: $('kota-online-text')
 };
 
 // ---------- Renderer ----------
@@ -511,67 +513,144 @@ function tower() {
 }
 
 // ---------- Rumah Ibadat (sinagoge) ----------
-// Gedung tetap untuk materi: setiap materi terbit menjadi satu gulungan kitab di dalamnya (Lukas 4:16-20).
-// Aula batu kapur beratap datar, serambi bertiang di depan pintu, dan lambang kaki dian (menora) di atas pintu.
+// Gedung tetap untuk materi: setiap materi terbit menjadi satu gulungan kitab di lemari gulungan (Lukas 4:16-20).
+// Luar: aula batu kapur beratap datar, serambi bertiang, lambang kaki dian di atas pintu.
+// Dalam (bisa dijelajahi): bangku batu bertingkat di sepanjang dinding seperti rumah ibadat abad pertama, mimbar dengan meja baca,
+// lemari gulungan di dinding belakang, kaki dian bercahaya, dan meja Asaf (pejabat rumah ibadat) di dekat pintu.
 const materials = data.places.filter((p) => p.kind === 'MATERI');
+const IB = { w: 13, d: 10, h: 6.2, t: 0.4, rot: Math.atan2(IB_DIR[0], IB_DIR[1]) };
+// Titik di dalam gedung (lx ke kanan bila menghadap pintu dari luar, lz ke arah pintu) ke koordinat dunia
+function ibWorld(lx, lz) {
+  const c = Math.cos(IB.rot), s = Math.sin(IB.rot);
+  return [IBADAT.x + lx * c + lz * s, IBADAT.z - lx * s + lz * c];
+}
+const IB_SPOT = { rak: ibWorld(0, -2.9), meja: ibWorld(3.0, 2.6), asaf: ibWorld(5.45, 2.6), masuk: ibWorld(0, IB.d / 2 - 1.8) };
+let ibPlace = null;
 function ibadat() {
   const { x, z } = IBADAT;
-  const w = 13, d = 10, h = 6.2;
+  const { w, d, h, t } = IB;
   const g = new THREE.Group();
-  const plaster = surf('plester', LIME), stone = surf('batu-bait');
-  houseShell(g, w, h, d, plaster, { windows: [-4.6, 4.6] });
-  g.add(solid(boxGeo(w + 0.8, 0.5, d + 0.8, 2), stone, 0, 0.25, 0)); // alas batu
-  // Serambi: lantai bertangga, empat tiang batu, balok, dan atap datar
+  const plaster = surf('plester', LIME), stone = surf('batu-bait'), wood = surf('kayu');
   const front = d / 2;
-  g.add(solid(boxGeo(w, 0.45, 3.4, 2), stone, 0, 0.22, front + 1.7));
-  g.add(solid(boxGeo(w, 0.22, 0.8, 2), stone, 0, 0.11, front + 3.8));
+  // Kotak dalam gedung; block = pemain tidak bisa menembusnya
+  const part = (lx, lz, sx, sy, sz, material, y0 = 0, block = true) => {
+    g.add(solid(boxGeo(sx, sy, sz, 2), material, lx, y0 + sy / 2, lz));
+    if (block) { const [wx, wz] = ibWorld(lx, lz); addBox(wx, wz, sx / 2, sz / 2, IB.rot); }
+  };
+  // Dinding (pintu terbuka selebar 2,6 m di tengah dinding depan) dan atap datar bertembok pembatas
+  part(0, -front + t / 2, w, h, t, plaster);
+  part(-w / 2 + t / 2, 0, t, h, d, plaster);
+  part(w / 2 - t / 2, 0, t, h, d, plaster);
+  part(-3.9, front - t / 2, 5.2, h, t, plaster);
+  part(3.9, front - t / 2, 5.2, h, t, plaster);
+  part(0, front - t / 2, 2.6, h - 3.4, t, plaster, 3.4, false);
+  g.add(solid(boxGeo(w + 0.2, 0.3, d + 0.2, 2.5), surf('plester2', LIME_DIM), 0, h + 0.15, 0));
+  [[0, front + 0.05, w + 0.2, 0.22], [0, -front - 0.05, w + 0.2, 0.22], [w / 2 + 0.05, 0, 0.22, d + 0.2], [-w / 2 - 0.05, 0, 0.22, d + 0.2]]
+    .forEach(([px, pz, sx, sz]) => g.add(solid(boxGeo(sx, 0.55, sz, 2.5), plaster, px, h + 0.57, pz)));
+  // Jendela (menembus dinding, terlihat dari luar dan dalam)
+  const dark = mat(0x2B2118);
+  [-4.6, 4.6].forEach((wx) => g.add(solid(new THREE.BoxGeometry(0.6, 0.8, t + 0.1), dark, wx, h * 0.68, front - t / 2)));
+  [-2.5, 1.5].forEach((wz) => [-1, 1].forEach((side) => g.add(solid(new THREE.BoxGeometry(t + 0.1, 0.8, 0.6), dark, side * (w / 2 - t / 2), 4.6, wz))));
+  // Lantai batu di dalam, alas serambi, empat tiang, balok, dan atap serambi
+  const floor = new THREE.Mesh(boxGeo(w - 2 * t, 0.06, d - 2 * t, 2), surf('jalan', 0xEFE4CF));
+  floor.position.y = 0.03; floor.receiveShadow = true; g.add(floor);
+  g.add(solid(boxGeo(w, 0.12, 3.4, 2), stone, 0, 0.06, front + 1.7));
   [-4.5, -1.5, 1.5, 4.5].forEach((cx) => {
-    g.add(solid(worldUV(new THREE.CylinderGeometry(0.32, 0.36, 4.6, 14), 1.5), stone, cx, 0.45 + 2.3, front + 2.7));
+    g.add(solid(worldUV(new THREE.CylinderGeometry(0.32, 0.36, 4.95, 14), 1.5), stone, cx, 0.12 + 2.48, front + 2.7));
     g.add(solid(boxGeo(0.9, 0.3, 0.9, 1), stone, cx, 5.2, front + 2.7));
+    const [cxw, czw] = ibWorld(cx, front + 2.7); colliders.push({ x: cxw, z: czw, r: 0.4 });
   });
   g.add(solid(boxGeo(w + 0.2, 0.55, 0.9, 2), stone, 0, 5.62, front + 2.7));
   g.add(solid(boxGeo(w + 0.2, 0.22, 3.1, 2), surf('plester2', LIME_DIM), 0, 6.0, front + 1.5));
-  // Pintu kayu ganda dengan ambang batu
-  g.add(solid(boxGeo(2.4, 3.3, 0.14, 1.2), surf('kayu'), 0, 0.45 + 1.65, front + 0.04));
-  g.add(solid(boxGeo(0.06, 3.3, 0.18, 1), mat(0x2B2118), 0, 0.45 + 1.65, front + 0.08));
-  g.add(solid(boxGeo(3.1, 0.4, 0.3, 1.2), surf('tembok'), 0, 4.1, front + 0.1));
+  // Ambang pintu dan dua daun pintu kayu yang terbuka ke dalam (menempel di dinding)
+  g.add(solid(boxGeo(3.1, 0.4, 0.3, 1.2), surf('tembok'), 0, 3.6, front + 0.1));
+  [-1, 1].forEach((side) => g.add(solid(boxGeo(1.3, 3.3, 0.1, 1.2), wood, side * 1.95, 1.65, front - t - 0.06)));
   // Lambang kaki dian bercabang tujuh di atas pintu
   const gold = mat(C.highlight, { emissive: C.highlight, emissiveIntensity: 0.5 });
-  const my = 4.9, mz = front + 0.1;
+  const my = 4.75, mz = front + 0.1;
   g.add(mesh(new THREE.BoxGeometry(0.1, 0.7, 0.06), C.highlight, 0, my - 0.35, mz));
   g.add(mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), C.highlight, 0, my - 0.72, mz));
   g.add(mesh(new THREE.BoxGeometry(1.4, 0.08, 0.06), C.highlight, 0, my, mz));
   for (let i = -3; i <= 3; i++) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, 0.06), gold);
-    arm.position.set(i * 0.22, my + 0.16, mz); g.add(arm);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), gold);
-    flame.position.set(i * 0.22, my + 0.38, mz); g.add(flame);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.32, 0.06), gold); arm.position.set(i * 0.22, my + 0.16, mz); g.add(arm);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), gold); flame.position.set(i * 0.22, my + 0.38, mz); g.add(flame);
   }
-  // Pelita minyak bercahaya di dinding kiri dan kanan pintu
-  [-2.6, 2.6].forEach((cx) => {
-    g.add(solid(boxGeo(0.14, 0.14, 0.4, 1), surf('kayu'), cx, 3.0, front + 0.2));
-    g.add(solid(new THREE.SphereGeometry(0.16, 10, 8), gold, cx, 3.18, front + 0.36));
+  // Pelita minyak di dinding luar (kiri-kanan pintu) dan di dinding dalam
+  const lamp = (lx, ly, lz, alongX) => {
+    g.add(solid(boxGeo(alongX ? 0.4 : 0.14, 0.14, alongX ? 0.14 : 0.4, 1), wood, lx, ly, lz));
+    g.add(solid(new THREE.SphereGeometry(0.16, 10, 8), gold, lx + (alongX ? 0 : 0), ly + 0.18, lz));
+  };
+  [-2.6, 2.6].forEach((cx) => lamp(cx, 3.0, front + 0.2, false));
+  [[-w / 2 + t + 0.2, 3.2, -2.5], [w / 2 - t - 0.2, 3.2, -2.5], [-w / 2 + t + 0.2, 3.2, 2.2]].forEach(([lx, ly, lz]) => lamp(lx, ly, lz, true));
+  // Bangku batu bertingkat (tingkat bawah di depan, tingkat atas menempel dinding)
+  const bench = (lx, lz, len, alongX, dir) => {
+    const [sx, sz] = alongX ? [len, 0.7] : [0.7, len];
+    const off = 0.65 * dir;
+    part(alongX ? lx : lx + off, alongX ? lz + off : lz, sx, 0.45, sz, stone);
+    part(lx, lz, alongX ? len : 0.6, 0.9, alongX ? 0.6 : len, stone);
+  };
+  bench(-w / 2 + t + 0.3, -0.4, 8.2, false, 1);   // dinding kiri
+  bench(w / 2 - t - 0.3, -2.4, 4.2, false, -1);   // dinding kanan (bagian belakang; bagian depan untuk meja Asaf)
+  bench(-3.3, -front + t + 0.3, 2.6, true, 1);    // dinding belakang, kiri lemari
+  bench(3.3, -front + t + 0.3, 2.6, true, 1);     // dinding belakang, kanan lemari
+  // Lemari gulungan di dinding belakang: rak bertingkat berisi satu gulungan untuk setiap materi
+  const arkZ = -front + t + 0.45;
+  part(0, arkZ, 3.0, 2.9, 0.9, wood);
+  g.add(solid(boxGeo(3.3, 0.25, 1.1, 1), wood, 0, 3.0, arkZ));
+  g.add(mesh(new THREE.BoxGeometry(2.7, 2.3, 0.04), 0x3A2A1C, 0, 1.5, arkZ + 0.46));
+  const parchment = mat(0xEBDDBA), handle = mat(0x5A3E26);
+  const shelves = [0.75, 1.5, 2.25];
+  shelves.forEach((sy) => g.add(solid(boxGeo(2.8, 0.06, 0.32, 1), wood, 0, sy - 0.03, arkZ + 0.6)));
+  materials.slice(0, 15).forEach((m, i) => {
+    const row = Math.floor(i / 5), col = i % 5;
+    const sc = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 12), parchment); body.rotation.z = Math.PI / 2; sc.add(body);
+    [-0.25, 0.25].forEach((hx) => { const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 8), handle); hd.rotation.z = Math.PI / 2; hd.position.x = hx; sc.add(hd); });
+    sc.position.set(-1.1 + col * 0.55, shelves[row] + 0.1, arkZ + 0.62);
+    g.add(sc);
   });
-  const y = groundHeight(x, z);
-  g.add(solid(boxGeo(w + 0.8, 4, d + 4.6, 2.5), stone, 0, -2, 1.8)); // fondasi, menutupi tanah yang sedikit miring
-  g.position.set(x, y, z);
-  g.rotation.y = Math.atan2(IB_DIR[0], IB_DIR[1]);
+  // Mimbar dengan meja baca dan gulungan yang terbuka
+  part(0, -0.2, 3.2, 0.25, 2.2, stone);
+  g.add(solid(boxGeo(1.4, 0.9, 0.7, 1), wood, 0, 0.25 + 0.45, -0.2));
+  const open = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.45), parchment); open.position.set(0, 1.17, -0.2); g.add(open);
+  [-0.47, 0.47].forEach((sx) => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 10), parchment); r.rotation.x = Math.PI / 2; r.position.set(sx, 1.21, -0.2); g.add(r); });
+  // Kaki dian berdiri di samping mimbar
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.7, 8), C.highlight, 2.1, 0.85, -0.2));
+  g.add(mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.12, 12), C.highlight, 2.1, 0.06, -0.2));
+  g.add(mesh(new THREE.BoxGeometry(1.0, 0.06, 0.06), C.highlight, 2.1, 1.7, -0.2));
+  for (let i = -3; i <= 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), gold); f.position.set(2.1 + i * 0.15, 1.8, -0.2); g.add(f); }
+  { const [mx, mz2] = ibWorld(2.1, -0.2); colliders.push({ x: mx, z: mz2, r: 0.35 }); }
+  // Meja Asaf (pejabat rumah ibadat) di sebelah kanan pintu, menghadap ruangan
+  part(4.4, 2.6, 0.8, 1.0, 2.6, wood);
+  g.add(solid(boxGeo(1.0, 0.08, 2.8, 1), surf('kayu', 0xD9C3A0), 4.4, 1.04, 2.6));
+  const deskScroll = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.4, 10), parchment); deskScroll.rotation.x = Math.PI / 2; deskScroll.position.set(4.4, 1.16, 1.9); g.add(deskScroll);
+  g.add(solid(new THREE.SphereGeometry(0.1, 10, 8), gold, 4.4, 1.2, 3.5));
+  // Cahaya hangat di dalam ruangan (atap menutupi sinar matahari)
+  const glow = new THREE.PointLight(0xFFD9A0, 14, 16, 1.2); glow.position.set(0, 4.3, -0.5); g.add(glow);
+  // Fondasi, menutupi tanah yang sedikit miring di bawah gedung dan serambi
+  g.add(solid(boxGeo(w + 0.8, 4, d + 4.6, 2.5), stone, 0, -2.001, 1.8));
+  g.position.set(x, groundHeight(x, z), z);
+  g.rotation.y = IB.rot;
   scene.add(g); solids.push(g);
-  addBox(x + IB_DIR[0] * 1.6, z + IB_DIR[1] * 1.6, w / 2 + 0.4, d / 2 + 2.2, g.rotation.y);
-  const place = {
+  const y = g.position.y;
+  ibPlace = {
     kind: 'IBADAT', title: 'Rumah Ibadat', materials,
     progress: materials.length && materials.every((m) => m.progress) ? { done: materials.filter(isDone).length, total: materials.length } : null
   };
-  const extra = progressText(place);
-  const sign = label([materials.length ? 'GULUNGAN KITAB · ' + extra.toUpperCase() : 'BELUM ADA GULUNGAN', 'Rumah Ibadat'], { width: 600, progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
+  const extra = progressText(ibPlace);
+  const sign = label([materials.length ? 'GULUNGAN KITAB · ' + extra.toUpperCase() : 'BELUM ADA GULUNGAN', 'Rumah Ibadat'], { width: 600, progress: progressRatio(ibPlace), sub: isDone(ibPlace) ? '#86EFAC' : '#FFC107' });
   sign.position.set(x, y + h + 2.8, z);
   scene.add(sign);
-  if (isDone(place)) {
+  if (isDone(ibPlace)) {
     const star = starMesh();
     star.position.set(x, y + h + 5, z);
     scene.add(star); stars.push(star);
   }
-  doors.push({ x: IB_DOOR[0], z: IB_DOOR[1], yaw: Math.atan2(IB_DIR[0], IB_DIR[1]), place, region: 'Selatan Pasar Kota' });
+  const faceOut = IB.rot, faceIn = IB.rot + Math.PI;
+  doors.push({ x: IB_DOOR[0], z: IB_DOOR[1], yaw: faceOut, place: ibPlace, region: 'Selatan Pasar Kota' });
+  // Titik di dalam gedung: depan lemari gulungan dan depan meja Asaf (tidak masuk Daftar Gedung)
+  doors.push({ x: IB_SPOT.rak[0], z: IB_SPOT.rak[1], yaw: faceOut, place: { kind: 'RAK', title: 'Gulungan Kitab', ib: ibPlace }, region: 'Rumah Ibadat', inner: true });
+  doors.push({ x: IB_SPOT.meja[0], z: IB_SPOT.meja[1], yaw: faceIn + Math.PI / 2, place: { kind: 'MEJA', title: 'Asaf' }, region: 'Rumah Ibadat', inner: true });
 }
 
 // Bagi proyek game terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir".
@@ -1001,6 +1080,11 @@ function addStander(person, x, z, heading, talk = null) {
   person.group.position.set(x, heightAt(x, z), z); person.group.rotation.y = heading;
   scene.add(person.group); npcs.push({ person, still: true, heading, talk, talking: false });
 }
+// Asaf, pejabat rumah ibadat, berdiri di balik meja dekat pintu Rumah Ibadat (diajak bicara lewat meja)
+{
+  const c = Math.cos(IB.rot), s = Math.sin(IB.rot);
+  addStander(makePerson({ model: 'pria', tunic: C.linen, sash: C.indigo, headCloth: C.white, skin: SKINS[2], name: 'Asaf' }), IB_SPOT.asaf[0], IB_SPOT.asaf[1], Math.atan2(-c, s));
+}
 const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
 if (models.pria || models.wanita) {
   // Jalur jalan warga (urutan sama dengan WALKERS di kota-warga.js), mengikuti jalan batu
@@ -1120,7 +1204,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
   if (e.code === 'Escape' && cityMap.open) closeMap();
-  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); }
+  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1206,7 +1290,9 @@ function enterDoor() {
   if (!door) return;
   savePosition();
   if (door.place.kind === 'TANGGA') { openTangga(door.place.quizzes); return; }
-  if (door.place.kind === 'IBADAT') { openIbadat(door.place); return; }
+  if (door.place.kind === 'IBADAT') { goInside(); return; }
+  if (door.place.kind === 'RAK') { openIbadat(door.place.ib); return; }
+  if (door.place.kind === 'MEJA') { openAsk(); return; }
   window.location.href = placeUrl(door.place);
 }
 function savePosition() {
@@ -1259,6 +1345,58 @@ function openIbadat(place) {
   $('kota-ibadat-close').focus({ preventScroll: true });
 }
 $('kota-ibadat-close').addEventListener('click', () => ui.ibadat.classList.add('hidden'));
+
+// ---------- Bertanya kepada Asaf (meja pejabat Rumah Ibadat) ----------
+// Pertanyaan dikirim ke server, dijawab AI yang hanya membahas rumah ibadat, gulungan, dan isi Alkitab.
+// Percakapan baru dimulai setiap kali panel dibuka (fresh), supaya jawaban lama tidak terbawa.
+const ask = { busy: false, fresh: true };
+const askUi = { log: $('kota-ask-log'), form: $('kota-ask-form'), input: $('kota-ask-input'), send: $('kota-ask-send'), chips: document.querySelectorAll('#kota-ask-chips [data-ask]') };
+function openAsk() {
+  ask.fresh = true;
+  ui.ask.classList.remove('hidden');
+  if (askUi.input && !coarse) askUi.input.focus({ preventScroll: true });
+}
+function closeAsk() { ui.ask.classList.add('hidden'); }
+function askBubble(text, who) {
+  const b = document.createElement('div');
+  b.className = 'max-w-[85%] rounded-2xl px-3 py-2 text-sm whitespace-pre-line ' + (who === 'me' ? 'ml-auto rounded-tr-sm bg-accent' : who === 'error' ? 'rounded-tl-sm bg-red-500/20 text-red-100' : 'rounded-tl-sm bg-white/10');
+  b.textContent = text;
+  askUi.log.appendChild(b);
+  askUi.log.scrollTop = askUi.log.scrollHeight;
+  return b;
+}
+function setAskBusy(busy) {
+  ask.busy = busy;
+  if (askUi.send) askUi.send.disabled = busy;
+  askUi.chips.forEach((c) => { c.disabled = busy || !data.loggedIn; });
+}
+async function sendAsk(question) {
+  question = question.trim();
+  if (!question || ask.busy || !data.loggedIn) return;
+  askBubble(question, 'me');
+  const wait = askBubble('Asaf sedang berpikir…', 'asaf');
+  wait.classList.add('animate-pulse');
+  setAskBusy(true);
+  try {
+    const res = await fetch('/api/ai/rumah-ibadat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, fresh: ask.fresh }) });
+    const body = await res.json().catch(() => ({}));
+    wait.remove();
+    if (res.ok && body.success) { ask.fresh = false; askBubble(body.answer, 'asaf'); }
+    else askBubble(body.error || 'Asaf sedang tidak bisa menjawab. Coba lagi sebentar lagi.', 'error');
+  } catch (e) {
+    wait.remove();
+    askBubble('Koneksi terputus. Periksa internet lalu coba lagi.', 'error');
+  } finally {
+    setAskBusy(false);
+  }
+}
+$('kota-ask-close').addEventListener('click', closeAsk);
+if (askUi.form) {
+  askUi.form.addEventListener('submit', (e) => { e.preventDefault(); const q = askUi.input.value; askUi.input.value = ''; sendAsk(q); });
+  // Saat mengetik, tombol huruf (W A S D, E, T, M) tidak menggerakkan tokoh; Escape tetap menutup panel
+  askUi.input.addEventListener('keydown', (e) => { if (e.code === 'Escape') { closeAsk(); askUi.input.blur(); } e.stopPropagation(); });
+}
+askUi.chips.forEach((c) => c.addEventListener('click', () => sendAsk(c.dataset.ask)));
 // Gabung ruang Menara Pantau bersama dengan kode dari teman
 $('kota-tangga-join').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1272,6 +1410,8 @@ $('kota-tangga-join').addEventListener('submit', (e) => {
 // Saat mengetik kode, tombol huruf (W A S D, E) tidak menggerakkan tokoh
 $('kota-tangga-code').addEventListener('keydown', (e) => e.stopPropagation());
 
+// Masuk Rumah Ibadat: pemain melangkah melewati pintu dan menghadap ke dalam ruangan
+function goInside() { state.x = state.px = IB_SPOT.masuk[0]; state.z = state.pz = IB_SPOT.masuk[1]; state.yaw = IB.rot; state.heading = IB.rot + Math.PI; }
 function goToDoor(d) { state.x = state.px = d.x; state.z = state.pz = d.z; state.yaw = d.yaw; state.heading = d.yaw + Math.PI; }
 
 // ---------- Bicara dengan warga ----------
@@ -1285,7 +1425,7 @@ const talkUi = {
   go: $('kota-talk-go'), enter: $('kota-talk-enter')
 };
 function suggestDoor(n) {
-  const items = doors.filter((d) => d.place.kind !== 'TANGGA' && !(d.place.kind === 'IBADAT' && !d.place.materials.length));
+  const items = doors.filter((d) => !d.inner && d.place.kind !== 'TANGGA' && !(d.place.kind === 'IBADAT' && !d.place.materials.length));
   if (!items.length) return null;
   const open = items.filter((d) => !isDone(d.place));
   const pool = open.length ? open : items;
@@ -1352,7 +1492,7 @@ talkUi.enter.addEventListener('click', (e) => {
 // Daftar gedung (cara lain tanpa berjalan, juga untuk pembaca layar)
 function buildList() {
   ui.listBody.textContent = '';
-  const items = doors.filter((d) => d.place.kind !== 'TANGGA');
+  const items = doors.filter((d) => !d.inner && d.place.kind !== 'TANGGA');
   if (!items.length) {
     const p = document.createElement('p'); p.className = 'text-sm text-white/70'; p.textContent = 'Belum ada game atau materi yang terbit.';
     ui.listBody.appendChild(p);
@@ -1418,7 +1558,7 @@ const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden');
+  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
@@ -1531,11 +1671,12 @@ function update(dt, t) {
   if (!nearNpc && near !== state.door) {
     state.door = near;
     if (near) {
-      ui.enterIcon.className = 'bi bi-door-open-fill';
-      ui.enterLabel.textContent = 'Masuk';
+      const kind = KIND[near.place.kind] || KIND.SOON;
+      ui.enterIcon.className = 'bi ' + (kind.bi || 'bi-door-open-fill');
+      ui.enterLabel.textContent = kind.verb || 'Masuk';
       ui.enterTitle.textContent = near.place.title;
       ui.enterKind.textContent = (KIND[near.place.kind] || KIND.SOON).label;
-      const extra = near.place.kind === 'TANGGA' ? '' : progressText(near.place);
+      const extra = near.place.kind === 'TANGGA' || near.inner ? '' : progressText(near.place);
       ui.enterProgress.textContent = extra;
       ui.enterProgress.classList.toggle('hidden', !extra);
       ui.enter.classList.remove('hidden');
@@ -2039,6 +2180,7 @@ function buildBaseMap() {
   for (let i = 1; i < ring.length; i++) splitLine(ring[i - 1], ring[i], GATE_GAPS).forEach(([a, b]) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
   // Rumah game/materi: titik berwarna jenis di depan pintu (Menara Pantau: kuning)
   doors.forEach((d) => {
+    if (d.inner) return;
     const kind = KIND[d.place.kind] || KIND.SOON;
     g.fillStyle = hex(kind.color); g.strokeStyle = kind.color === C.white ? hex(C.primaryDark) : '#FFFFFF'; g.lineWidth = 0.7;
     g.beginPath(); g.arc(d.x, d.z, 2.2, 0, Math.PI * 2); g.fill(); g.stroke();
