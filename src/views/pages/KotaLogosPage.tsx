@@ -8,9 +8,9 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 
 // Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
-export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPlace[]; playerName: string; loggedIn: boolean }) {
+export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -55,6 +55,9 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     <a href="/" aria-label="Keluar dari Kota Logos" class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-sm font-bold hover:bg-primary-dark">
       <i class="bi bi-box-arrow-left"></i><span class="hidden sm:inline">Keluar</span>
     </a>
+    <button type="button" id="kota-panduan-open" aria-label="Panduan bermain" aria-controls="kota-panduan" class="pointer-events-auto inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-dark/80 backdrop-blur text-sm font-bold hover:bg-primary-dark">
+      <i class="bi bi-question-lg"></i>
+    </button>
     <div class="flex-1 flex flex-col items-center">
       <div class="rounded-xl bg-primary-dark/80 backdrop-blur px-4 py-2 text-center">
         <div class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Kota Logos</div>
@@ -130,6 +133,31 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     <a href="/?auth=masuk&kembali=%2Fkota" class="block px-3 pb-2 text-xs font-bold text-highlight hover:underline"><i class="bi bi-person-circle"></i> Masuk akun agar misi tercatat dan mendapat XP</a>`}
     <p class="px-3 pb-2.5 text-[10px] text-white/50">Setiap misi +<span id="kota-missions-xp">30</span> XP. Selesaikan ketiganya untuk bonus +<span id="kota-missions-bonus">60</span> XP. Misi berganti setiap hari.</p>
   </section>
+
+  <!-- Panduan pemain baru (public/js/kota-panduan.js): muncul sekali saat pertama masuk kota, bisa dibuka lagi lewat tombol ? -->
+  <div id="kota-panduan" class="hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-labelledby="kota-panduan-title" aria-describedby="kota-panduan-text">
+    <div id="kota-panduan-dim" class="absolute inset-0 bg-primary-dark/70"></div>
+    <div id="kota-panduan-spot" class="hidden absolute rounded-2xl ring-4 ring-highlight pointer-events-none transition-all duration-300 motion-reduce:transition-none" style="box-shadow: 0 0 0 9999px rgba(18, 24, 88, 0.7)"></div>
+    <div class="absolute inset-x-3 top-1/2 -translate-y-1/2 mx-auto max-w-md rounded-3xl bg-white text-primary-dark shadow-2xl p-5 select-text">
+      <div class="flex items-center gap-2">
+        <span id="kota-panduan-step" class="text-[10px] font-black uppercase tracking-[0.2em] text-accent"></span>
+        <button type="button" id="kota-panduan-skip" class="ml-auto text-xs font-bold text-slate-500 hover:text-primary px-2 py-1">Lewati</button>
+      </div>
+      <div class="mt-3 flex items-start gap-3">
+        <div class="h-12 w-12 shrink-0 rounded-2xl bg-highlight text-primary flex items-center justify-center text-2xl"><i id="kota-panduan-icon" class="bi bi-buildings"></i></div>
+        <div class="min-w-0">
+          <h2 id="kota-panduan-title" class="font-heading font-extrabold text-lg leading-tight text-primary"></h2>
+          <p id="kota-panduan-text" class="mt-1 text-sm text-slate-600 leading-relaxed"></p>
+        </div>
+      </div>
+      <div id="kota-panduan-dots" class="mt-4 flex justify-center gap-1.5" aria-hidden="true"></div>
+      <div class="mt-4 flex gap-2">
+        <button type="button" id="kota-panduan-back" class="rounded-xl bg-slate-100 hover:bg-slate-200 text-primary px-4 py-3 text-sm font-bold"><i class="bi bi-arrow-left"></i> Kembali</button>
+        <button type="button" id="kota-panduan-next" class="flex-1 rounded-xl bg-accent hover:bg-accent-hover text-white px-4 py-3 text-sm font-black inline-flex items-center justify-center gap-2"><span>Lanjut</span> <i class="bi bi-arrow-right"></i></button>
+      </div>
+      <button type="button" id="kota-panduan-free" class="hidden mt-2 w-full rounded-xl py-2 text-sm font-bold text-slate-500 hover:text-primary">Jelajah sendiri dulu</button>
+    </div>
+  </div>
 
   <!-- Pesan singkat saat masuk wilayah baru -->
   <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-32 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
@@ -448,7 +476,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=57"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=58"></script>
 </body>
 </html>`;
 }

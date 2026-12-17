@@ -750,9 +750,10 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     let playerName = "Tamu";
     let userId: number | null = null;
+    let panduanSelesai = false; // panduan pemain baru sudah pernah dilihat (users.has_onboarded)
     if (payload) {
-      const [me] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
-      if (me) { userId = me.id; playerName = me.name || playerName; }
+      const [me] = await db.select({ id: users.id, name: users.name, panduan: users.hasOnboarded }).from(users).where(eq(users.id, Number((payload as any).id)));
+      if (me) { userId = me.id; playerName = me.name || playerName; panduanSelesai = !!me.panduan; }
     }
     // Materi terbit = gulungan di Rumah Ibadat. Gedung permainan mengambil soal sendiri dari Bank Soal (/api/kota/*).
     const published = await db.select().from(projects).where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "MATERI"))).orderBy(projects.id);
@@ -766,7 +767,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       const percent = done ? 100 : Math.max(0, ...rows.map((r) => Math.max(r.scrollPercentage ?? 0, r.videoWatchedPercentage ?? 0)));
       return { id: p.id, title: p.title, kind: "MATERI", progress: userId ? { done: done ? 1 : 0, total: 1, percent } : null };
     });
-    return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null, panduanSelesai }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // TTS kini dimainkan langsung di Kota (Lingkaran Ahli Taurat, public/js/kota-alim.js); alamat lama diarahkan ke Kota
   .get("/kota/gulungan", ({ set }) => {

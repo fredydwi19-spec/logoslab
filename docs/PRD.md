@@ -158,6 +158,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Bila Pakar meminta revisi, Ketua membuka **Edit** paket itu (kini bisa saat Revisi; bentuk soal dikunci) dan memilih Pembuat Soal yang akan memperbaikinya. Pembuat memperbaiki di editor lalu mengirim ulang seperti biasa.
   - Saat paket awal terbit, soal lama yang masih ada di paket **diperbarui di tempat** (nomor soal tetap, sehingga catatan jawaban pemain tetap tersambung) dan diberi tanda paket, penyusun, dan peninjau; soal lama yang dikeluarkan dari paket keluar dari Bank; soal tambahan masuk sebagai soal baru. Paket awal yang ditarik: soalnya keluar dari Bank seperti paket lain.
   - Dashboard Ketua: kotak Paket Soal menampilkan "Termasuk N paket awal dari soal Bank lama (M terbit)". Paket awal **tidak dihitung** untuk target "10 paket soal dan materi terbit", grafik terbit per bulan, rata-rata penyusunan, dan rata-rata lama sampai terbit (karena tidak disusun tim). CSV per paket punya kolom `asal` ("Baru" atau "Paket awal (soal lama)").
+- [x] 9. Panduan pemain baru di Kota Logos (keputusan pemilik 18 Des 2026, untuk target pemain aktif per minggu):
+  - Saat pertama kali masuk Kota, muncul tur singkat **5 langkah**: selamat datang, cara berjalan (di komputer menyorot petunjuk tombol kiri bawah; di HP menyorot joystick), cara masuk gedung (tombol Masuk / E), **Daftar Gedung** (tombolnya disorot), dan **Misi harian** (tombolnya disorot; tamu diajak masuk akun).
+  - Langkah terakhir punya tombol **"Antar ke Penjaga Gerbang"** (pemain diantar ke depan penjaga Gerbang Domba, ujian Quiz tingkat Mudah) dan "Jelajah sendiri dulu". Setiap langkah bisa "Kembali" atau "Lewati".
+  - Panduan hanya muncul sekali: untuk pemain yang login tercatat di akunnya (tidak muncul lagi di HP/laptop lain), untuk tamu tercatat di browser. Panduan tidak muncul otomatis saat membuka tautan tantangan duel. Tombol **?** di kiri atas (di samping Keluar) membuka panduan lagi kapan saja.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

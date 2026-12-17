@@ -217,6 +217,12 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (!user) { set.status = 401; return { error: "Masuk dulu untuk bermain di gedung ini." }; }
   })
 
+  // ---------- Panduan pemain baru: tandai sudah dilihat (hanya akun sendiri, id dari token) ----------
+  .post("/panduan/selesai", async ({ user }) => {
+    await db.update(users).set({ hasOnboarded: true }).where(eq(users.id, user!.id));
+    return { success: true };
+  })
+
   // ---------- Paket Soal terbit per bentuk soal (pilihan "Main per tema") ----------
   .get("/paket", async () => ({ success: true, minSoal: PAKET_MIN, paket: await paketKota() }))
 

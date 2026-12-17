@@ -15,6 +15,7 @@ import { createNehemiahWall } from './kota-tembok.js?v=10';
 import { createGatekeepers } from './kota-gerbang.js?v=5';
 import { createScholarCircle } from './kota-alim.js?v=2';
 import { createDuelArena } from './kota-duel.js?v=1';
+import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -1525,6 +1526,14 @@ if (!duelParam && keParam) {
   if (keDoor) goToDoor(keDoor);
   history.replaceState(null, '', '/kota');
 }
+// Panduan pemain baru. Langkah terakhir bisa mengantar pemain ke Penjaga Gerbang Domba (ujian tingkat Mudah).
+const panduan = createPanduan({
+  loggedIn: !!data.loggedIn, selesai: !!data.panduanSelesai,
+  onAntar: () => {
+    const d = doors.find((x) => x.place.kind === 'GERBANG' && x.place.gate === 'DOMBA') || doors.find((x) => x.place.kind === 'GERBANG');
+    if (d) goToDoor(d);
+  },
+});
 state.px = state.x; state.pz = state.z; // posisi sebelumnya (untuk penghalang garis)
 
 // ---------- Masukan (keyboard, joystick, geser kamera) ----------
@@ -2744,5 +2753,5 @@ renderer.setAnimationLoop(() => {
   scribeQuills.forEach((q) => { const k = clock.elapsedTime * 2.4 + q.phase; q.m.position.x = q.x0 + Math.sin(k) * 0.12; q.m.rotation.z = 0.5 + Math.sin(k * 1.7) * 0.18; });
   updateLive(dt, clock.elapsedTime);
   renderer.render(scene, camera);
-  if (first) { first = false; ui.loading.classList.add('hidden'); }
+  if (first) { first = false; ui.loading.classList.add('hidden'); panduan.autoStart({ lewati: !!duelParam }); }
 });
