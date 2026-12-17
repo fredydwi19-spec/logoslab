@@ -13,6 +13,7 @@ import { recordActivity } from "../services/streakService";
 import { readPilihan, soalUntukPilihan, soalDariId, type SoalQuizKota } from "../utils/kotaQuiz";
 import { ANSWER_SEC, isLate } from "../utils/gerbang";
 import { duelWinner, DUEL_SIZE, DUEL_WIN_XP } from "../utils/duel";
+import { catatJawaban } from "../services/jawabanSoalService";
 
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -137,6 +138,7 @@ export const quizDuelsRoutes = new Elysia({ prefix: "/api/duels" })
     const picked = String((body as any)?.jawaban ?? "").toUpperCase();
     const correct = !timeUp && picked === q.correct;
     if (correct) s.correct++;
+    void catatJawaban([{ userId: user!.id, bentuk: "QUIZ", soalId: q.id, gedung: "DUEL", benar: correct, detik: Math.min(now - s.askedAt, ANSWER_SEC * 1000) / 1000 }]);
     s.timeMs += Math.min(now - s.askedAt, ANSWER_SEC * 1000);
     const feedback = { correct, timeUp, answer: q.correct, explanation: q.explanation };
     s.index++;

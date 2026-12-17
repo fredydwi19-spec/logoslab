@@ -71,7 +71,7 @@ describe("Hak akses", () => {
   });
 
   it("unduhan data kolaborasi hanya untuk Ketua Tim", async () => {
-    for (const jenis of ["paket", "riwayat"]) {
+    for (const jenis of ["paket", "riwayat", "soal", "jawaban"]) {
       expect((await fetch(`${BASE_URL}/api/dashboard/kolaborasi.csv?jenis=${jenis}`)).status).toBe(403);
       for (const role of ["USER", "PEMBUAT_GAME", "PAKAR"]) {
         const res = await fetch(`${BASE_URL}/api/dashboard/kolaborasi.csv?jenis=${jenis}`, { headers: { cookie: await loginCookie(role) } });

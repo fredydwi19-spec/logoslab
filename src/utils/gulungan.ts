@@ -11,6 +11,7 @@ export type GulunganClue = {
   number: number; direction: "ACROSS" | "DOWN"; clue: string; answer: string;
   startRow: number; startCol: number; explanation: string; points: number;
   paketId: number | null; // Paket Soal asal (untuk tulisan "Disusun oleh … · Ditinjau oleh …"); null = soal lama
+  bankId: number;         // id soal di bank_soal_tts (catatan jawaban per soal)
 };
 export type GulunganPuzzle = {
   level: BankLevel;
@@ -105,7 +106,7 @@ function withSecret(picked: BankTts[], candidatesPool: BankTts[], level: BankLev
       level,
       gridSize: layout.gridSize,
       grid: layout.gridData,
-      clues: layout.clues.map(c => ({ ...c, points: CLUE_POINTS[byAnswer.get(c.answer)!.difficulty], paketId: byAnswer.get(c.answer)!.paketId ?? null })),
+      clues: layout.clues.map(c => ({ ...c, points: CLUE_POINTS[byAnswer.get(c.answer)!.difficulty], paketId: byAnswer.get(c.answer)!.paketId ?? null, bankId: byAnswer.get(c.answer)!.id })),
       secret: { word: cand.answer, clue: cand.clue, explanation: cleanText(cand.explanation), cells },
     };
   }
@@ -123,7 +124,7 @@ export function publicGulungan(p: GulunganPuzzle) {
     level: p.level,
     gridSize: p.gridSize,
     grid: p.grid.map((row, r) => row.map((cell, c) => ({ isBlack: cell.isBlack, number: cell.number, slot: slotAt.get(r + "," + c) ?? null }))),
-    clues: p.clues.map(({ answer, explanation, paketId, ...rest }) => ({ ...rest, length: answer.length })),
+    clues: p.clues.map(({ answer, explanation, paketId, bankId, ...rest }) => ({ ...rest, length: answer.length })),
     secret: { length: p.secret.word.length, clue: p.secret.clue },
     maxScore: maxScore(p),
   };

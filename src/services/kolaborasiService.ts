@@ -5,6 +5,7 @@ import { projects, users, reviewsHistory, projectChats, bankSoalQuiz, bankSoalFt
 import { asc, eq, sql, isNotNull, isNull, and } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { APP_TIME_ZONE } from "../utils/timezone";
+import { statistikPerBentuk, soalTeratas, type BentukSoal } from "./jawabanSoalService";
 import {
   ringkasKolaborasi, jenisLangkah, rataRata, teksLama, buatCsv, LABEL_LANGKAH,
   type RingkasanKolaborasi, type LangkahReview,
@@ -93,8 +94,11 @@ function rataTahap(data: DataProyek[]) {
   };
 }
 
-// Soal terbit di Bank per bentuk (dari Paket Soal) dan soal lama yang belum dikelompokkan
+// Soal terbit di Bank per bentuk (dari Paket Soal) dan soal lama yang belum dikelompokkan, ditambah jawaban pemain
+// (catatan jawaban_soal; untuk Pembuat/Pakar hanya jawaban atas soal dari paket miliknya/tinjauannya)
+const BENTUK_JAWABAN: Record<string, BentukSoal> = { QUIZ: "QUIZ", FILL_THE_BLANK: "FTB", CROSSWORD: "TTS", WORD_SEARCH: "WS" };
 async function soalBank(filter: { createdBy?: number; reviewedBy?: number } = {}) {
+  const jawaban = await statistikPerBentuk(filter.createdBy ? { idPembuat: filter.createdBy } : filter.reviewedBy ? { idPakar: filter.reviewedBy } : {});
   const tables = [
     { bentuk: "QUIZ", table: bankSoalQuiz, satuan: "soal" },
     { bentuk: "FILL_THE_BLANK", table: bankSoalFtb, satuan: "soal" },
@@ -107,7 +111,8 @@ async function soalBank(filter: { createdBy?: number; reviewedBy?: number } = {}
     const own = filter.createdBy ? eq(t.createdBy, filter.createdBy) : filter.reviewedBy ? eq(t.reviewedBy, filter.reviewedBy) : undefined;
     const [terbit] = await db.select({ n: sql<number>`count(*)` }).from(t).where(and(isNotNull(t.paketId), own));
     const [lama] = filter.createdBy || filter.reviewedBy ? [{ n: 0 }] : await db.select({ n: sql<number>`count(*)` }).from(t).where(isNull(t.paketId));
-    out.push({ bentuk, label: BENTUK_SOAL[bentuk], satuan, terbit: Number(terbit?.n ?? 0), lama: Number(lama?.n ?? 0) });
+    const j = jawaban.find((x) => x.bentuk === BENTUK_JAWABAN[bentuk])!;
+    out.push({ bentuk, label: BENTUK_SOAL[bentuk], satuan, terbit: Number(terbit?.n ?? 0), lama: Number(lama?.n ?? 0), dijawab: j.dijawab, persenBenar: j.persenBenar, pemain: j.pemain });
   }
   return out;
 }
@@ -187,6 +192,7 @@ export async function kinerjaPembuat(userId: number, type: "GAME" | "MATERI") {
       .map((d) => ({ id: d.id, title: d.title, durationMins: Math.round(d.ringkasan.hariSampaiTerbit! * 1440), durationFormatted: teksLama(d.ringkasan.hariSampaiTerbit! * 24) }))
       .sort((a, b) => a.durationMins - b.durationMins),
     soal: type === "GAME" ? await soalBank({ createdBy: userId }) : [],
+    soalTeratas: type === "GAME" ? await soalTeratas({ idPembuat: userId }) : [],
   };
 }
 
@@ -205,6 +211,7 @@ export async function kinerjaPakar(userId: number) {
       })
       .sort((a, b) => a.durationMins - b.durationMins),
     soal: await soalBank({ reviewedBy: userId }),
+    soalTeratas: await soalTeratas({ idPakar: userId }),
   };
 }
 

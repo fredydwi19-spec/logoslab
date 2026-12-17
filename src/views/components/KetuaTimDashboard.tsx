@@ -357,9 +357,11 @@ export const KetuaTimDashboard = () => {
               <div class="flex flex-wrap gap-2">
                 <a href="/api/dashboard/kolaborasi.csv?jenis=paket" download class="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV per paket</a>
                 <a href="/api/dashboard/kolaborasi.csv?jenis=riwayat" download class="inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV riwayat review</a>
+                <a href="/api/dashboard/kolaborasi.csv?jenis=soal" download class="inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV statistik soal</a>
+                <a href="/api/dashboard/kolaborasi.csv?jenis=jawaban" download class="inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV jawaban pemain</a>
               </div>
             </div>
-            <p class="text-xs text-slate-500 mb-5">Dihitung dari riwayat review (kirim, revisi, setuju, terbit). File CSV bisa dibuka di Excel atau Google Spreadsheet untuk bahan penelitian.</p>
+            <p class="text-xs text-slate-500 mb-5">Dihitung dari riwayat review (kirim, revisi, setuju, terbit) dan jawaban pemain di gedung Kota. File CSV bisa dibuka di Excel atau Google Spreadsheet untuk bahan penelitian; di CSV jawaban pemain, nama pemain diganti kode.</p>
 
             <!-- Status paket dan materi -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -386,6 +388,7 @@ export const KetuaTimDashboard = () => {
                   <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="b.label"></p>
                   <p class="text-xl font-black text-primary leading-tight"><span x-text="b.terbit"></span> <span class="text-xs font-bold text-slate-400" x-text="b.satuan"></span></p>
                   <p class="text-[10px] text-slate-400 mt-1">+ <span x-text="b.lama"></span> <span x-text="b.satuan"></span> lama, belum ditinjau</p>
+                  <p class="text-[10px] font-bold text-primary mt-1"><i class="bi bi-controller"></i> <span x-text="b.dijawab ? 'Dijawab ' + b.dijawab + ' kali · ' + b.persenBenar + '% benar' : 'Belum dijawab pemain'"></span></p>
                 </div>
               </template>
             </div>

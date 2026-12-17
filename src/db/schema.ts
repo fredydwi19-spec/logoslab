@@ -510,3 +510,25 @@ export const kotaBadges = mysqlTable("kota_badges", {
 }, (table) => ({
   unq: unique("kota_badges_user_badge").on(table.userId, table.badge),
 }));
+
+// Catatan jawaban per soal di gedung Kota (sejak 17 Des 2026, tahap 7b; bahan penelitian dan statistik soal untuk tim).
+// Satu baris = satu soal Bank yang dijawab seorang pemain. Quiz & FTB dicatat saat dijawab (jawaban pertama);
+// TTS per pertanyaan dan Word Search per kata dicatat saat permainan selesai. soal_id = id di tabel Bank sesuai `bentuk`
+// (Word Search: id tema, `kata` = kata dalam tema). paket_id disalin saat menjawab (tanpa relasi) supaya catatan tetap ada
+// walau paket ditarik dan soalnya keluar dari Bank. detik = lama menjawab bila diukur server (Penjaga Gerbang, Arena Duel).
+export const jawabanSoal = mysqlTable("jawaban_soal", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  bentuk: mysqlEnum("bentuk", ["QUIZ", "FTB", "TTS", "WS"]).notNull(),
+  soalId: bigint("soal_id", { mode: 'number', unsigned: true }).notNull(),
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }),
+  gedung: mysqlEnum("gedung", ["GERBANG", "MENARA", "DUEL", "TEMBOK", "AHLI_TAURAT", "GULUNGAN_RUSAK"]).notNull(),
+  benar: boolean("benar").notNull(),
+  detik: int("detik"),
+  kata: varchar("kata", { length: 40 }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  soalIdx: index("jawaban_soal_bentuk_soal_idx").on(table.bentuk, table.soalId),
+  paketIdx: index("jawaban_soal_paket_idx").on(table.paketId),
+  userIdx: index("jawaban_soal_user_idx").on(table.userId, table.createdAt),
+}));

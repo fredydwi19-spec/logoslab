@@ -6,6 +6,7 @@ import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { planBots, isDoor, MAX_TOWER, START_LIVES } from "../utils/tangga";
 import { readPilihan, soalUntukPilihan, type SoalQuizKota } from "../utils/kotaQuiz";
+import { catatJawaban } from "../services/jawabanSoalService";
 
 export const MENARA_MAX_SOAL = MAX_TOWER + START_LIVES - 1; // cukup untuk sampai puncak walau dua kali salah
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
@@ -55,7 +56,10 @@ export const menaraPantauRoutes = new Elysia({ prefix: "/api/kota/menara" })
     const q = s.soal.find((x) => x.id === Number((body as any)?.questionId));
     if (!q) { set.status = 404; return { error: "Soal tidak ditemukan." }; }
     const door = (body as any)?.answer;
-    if (!s.answers.has(q.id)) s.answers.set(q.id, isDoor(door) ? door : "");
+    if (!s.answers.has(q.id)) {
+      s.answers.set(q.id, isDoor(door) ? door : "");
+      void catatJawaban([{ userId: user!.id, bentuk: "QUIZ", soalId: q.id, gedung: "MENARA", benar: s.answers.get(q.id) === q.correct }]);
+    }
     const answer = s.answers.get(q.id)!;
     return { success: true, isCorrect: answer === q.correct, correctAnswer: q.correct, explanation: q.explanation };
   })

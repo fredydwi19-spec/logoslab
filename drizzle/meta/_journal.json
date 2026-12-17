@@ -162,6 +162,13 @@
       "when": 1797476845089,
       "tag": "0022_duel_judul_paket",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1797478782209,
+      "tag": "0023_jawaban_soal",
+      "breakpoints": true
     }
   ]
 }

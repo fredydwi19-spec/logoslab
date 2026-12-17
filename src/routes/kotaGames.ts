@@ -26,6 +26,7 @@ import { weekStart, dayStart } from "../utils/timezone";
 import { pickRound, pickPaketRound, mainLevel, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
 import { paketKota, sumberOf, type Sumber } from "../utils/paketKota";
 import { cekContohToken } from "../utils/contohSoal";
+import { catatJawaban } from "../services/jawabanSoalService";
 import {
   GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, pickPaketQuiz, PAKET_MIN, attemptsLeft, hasPassed, isLate, attemptXp, GERBANG_BADGE_TEXT,
   QUIZ_SIZE, PASS_MIN, ANSWER_SEC, DAILY_ATTEMPTS, type GateKey, type BankQuiz,
@@ -301,6 +302,8 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     s.finished = true;
     gulunganSessions.delete(s.id);
     const p = s.puzzle;
+    // Catatan jawaban per pertanyaan TTS: benar = terjawab sampai permainan selesai (boleh mencoba berkali-kali)
+    void catatJawaban(p.clues.map((c, i) => ({ userId: user!.id, bentuk: "TTS" as const, soalId: c.bankId, gedung: "AHLI_TAURAT" as const, benar: s.solved.has(i) })));
     const score = sessionScore(s);
     const max = maxScore(p);
     const stars = starsFor(score, max);
@@ -373,6 +376,8 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     s.finished = true;
     lantaiSessions.delete(s.id);
     const f = s.floor;
+    // Catatan jawaban Word Search: satu baris per kata dalam tema (soal_id = id tema)
+    void catatJawaban(f.words.map((w, i) => ({ userId: user!.id, bentuk: "WS" as const, soalId: f.themeId, gedung: "GULUNGAN_RUSAK" as const, benar: s.found.has(i), kata: w.word })));
     const left = Math.max(0, lantaiTimeLeft(s));
     const { score, timeBonus, maxScore: max } = lantaiScore(f, s.found.size, left);
     const stars = starsFor(s.found.size, f.words.length);
@@ -439,6 +444,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (s.answered.has(index)) { set.status = 400; return { error: "Soal ini sudah dijawab." }; }
     const { correct, details } = checkBlanks(q, (body as any).answers);
     s.answered.set(index, correct);
+    void catatJawaban([{ userId: user!.id, bentuk: "FTB", soalId: q.id, gedung: "TEMBOK", benar: correct }]);
     s.streak = correct ? s.streak + 1 : 0;
     const stones = correct && s.counted ? stonesFor(q.level, s.streak) : 0;
     s.stones += stones;
@@ -540,6 +546,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const picked = String((body as any).jawaban ?? "").toUpperCase();
     const correct = !timeUp && ["A", "B", "C", "D"].includes(picked) && toOriginalLetter(picked, order) === q.correctAnswer;
     if (correct) s.correct++;
+    void catatJawaban([{ userId: user!.id, bentuk: "QUIZ", soalId: q.id, gedung: "GERBANG", benar: correct, detik: Math.min(Date.now() - s.askedAt, ANSWER_SEC * 1000) / 1000 }]);
     const feedback = { correct, timeUp, answer: toShownLetter(q.correctAnswer, order), explanation: q.explanation ?? "" };
     s.index++;
     s.shown = false;

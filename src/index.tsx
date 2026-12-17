@@ -480,7 +480,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
                 avgRevisionCount: kinerja.avgRevisionCount,
                 speedRankedProjects: kinerja.speedRanked
               },
-              soalSaya: kinerja.soal
+              soalSaya: kinerja.soal,
+              soalTeratas: kinerja.soalTeratas
             };
           } else if (userRole === "PEMBUAT_MATERI") {
             const allPublishedGames = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")));
@@ -566,6 +567,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
               speedRankedReviews: kinerja.speedRanked
             },
             soalDitinjau: kinerja.soal,
+            soalTeratas: kinerja.soalTeratas,
             popularityMetrics: {
               topAccessedMaterials: topAccessedRes
             }

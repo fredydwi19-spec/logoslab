@@ -580,8 +580,22 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
                     <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="b.label"></p>
                     <p class="text-xl font-black text-primary leading-tight"><span x-text="b.terbit"></span> <span class="text-xs font-bold text-slate-400" x-text="b.satuan"></span></p>
+                    <p class="text-[10px] font-bold text-slate-500 mt-1" x-text="b.dijawab ? 'Dijawab ' + b.dijawab + ' kali · ' + b.persenBenar + '% benar' : 'Belum dijawab pemain'"></p>
                   </div>
                 </template>
+              </div>
+              <div class="mt-4" x-show="(analytics.soalTeratas || []).length > 0">
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Paling sering dijawab</p>
+                <div class="space-y-2">
+                  <template x-for="(q, i) in (analytics.soalTeratas || [])" :key="i">
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100">
+                      <span class="shrink-0 text-[9px] font-black uppercase tracking-wide text-accent bg-accent/10 px-2 py-0.5 rounded-full" x-text="q.bentuk"></span>
+                      <p class="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate" :title="q.teks" x-text="q.teks"></p>
+                      <span class="shrink-0 text-[10px] font-bold text-slate-400" x-text="q.dijawab + 'x'"></span>
+                      <span class="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full" :class="q.persenBenar >= 70 ? 'bg-success/10 text-success' : q.persenBenar >= 40 ? 'bg-highlight/20 text-primary' : 'bg-error/10 text-error'" x-text="q.persenBenar + '% benar'"></span>
+                    </div>
+                  </template>
+                </div>
               </div>
               <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal Anda yang sudah terbit, dimainkan di gedung Kota Logos.</p>
             </div>

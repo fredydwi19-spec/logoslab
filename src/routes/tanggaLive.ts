@@ -13,6 +13,7 @@ import {
 } from "../utils/tangga";
 import { readPilihan, soalUntukPilihan, type PilihanQuiz } from "../utils/kotaQuiz";
 import { MENARA_MAX_SOAL } from "./menaraPantau";
+import { catatJawaban } from "../services/jawabanSoalService";
 
 // Menara Pantau bersama: ruang main lewat WebSocket /ws/tangga (alamat lama dipertahankan supaya tautan tetap jalan).
 // Server menjadi wasit: mengirim soal, mencatat pintu pilihan tiap pemain (pilihan pertama dikunci, tidak bisa diganti),
@@ -151,6 +152,9 @@ function endRound(room: Room) {
   const plans = planBots(q.correct);
   bots.forEach((b, i) => { b.answer = b.lives > 0 ? plans[i % plans.length] : ""; });
   const alive = new Set(room.seats.filter((s) => s.lives > 0).map((s) => s.id));
+  // Catatan jawaban pemain (bukan bot) yang masih bermain di ronde ini
+  void catatJawaban(room.seats.filter((s) => !s.bot && s.userId && alive.has(s.id))
+    .map((s) => ({ userId: s.userId!, bentuk: "QUIZ" as const, soalId: q.id, gedung: "MENARA" as const, benar: s.answer === q.correct })));
   scoreRound(room.seats, q.correct);
   broadcast(room, {
     t: "reveal", correct: q.correct, explanation: q.explanation,
