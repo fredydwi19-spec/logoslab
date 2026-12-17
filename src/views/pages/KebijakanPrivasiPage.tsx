@@ -39,7 +39,7 @@ export const KebijakanPrivasiPage = ({ loggedIn }: { loggedIn: boolean }) => Mai
       ${bagian("2. Untuk apa data dipakai", daftar([
         "Menjalankan akunmu: masuk, menyimpan skor, XP, misi, dan kemajuanmu.",
         "Menampilkan papan peringkat dan juara mingguan (hanya nama tampilan dan XP).",
-        "Mengirim email verifikasi pendaftaran.",
+        "Mengirim email verifikasi pendaftaran dan tautan untuk membuat password baru bila kamu lupa password.",
         "Memperbaiki soal dan materi: tim melihat statistik jawaban per soal untuk mengetahui soal yang terlalu sulit atau keliru.",
         "Penelitian pembelajaran oleh tim Logos LAB: data jawaban diunduh dengan <b>nama pemain diganti kode</b>, sehingga tidak bisa dikenali.",
       ]))}
@@ -51,7 +51,7 @@ export const KebijakanPrivasiPage = ({ loggedIn }: { loggedIn: boolean }) => Mai
       ]))}
       ${bagian("4. Layanan pihak lain", daftar([
         "<b>Google</b>, bila kamu memilih masuk dengan akun Google (kami menerima nama, email, dan foto profil Google-mu).",
-        "<b>Layanan email</b> untuk mengirim email verifikasi.",
+        "<b>Layanan email</b> untuk mengirim email verifikasi dan tautan lupa password.",
         "<b>Google Gemini</b> memproses pesan yang dikirim kepada asisten Logos AI (dipakai tim saat menyusun soal dan materi). Jangan menuliskan data pribadi di pesan kepada Logos AI.",
         "Tampilan situs memuat huruf, ikon, dan pustaka dari penyedia umum (Google Fonts, jsDelivr, Tailwind) yang menerima alamat IP browsermu seperti saat membuka situs lain.",
       ]))}

@@ -38,6 +38,7 @@ export const DATA_PEMAIN: { tabel: string; kolom: string; unduh: boolean }[] = [
   // Tidak ikut diunduh: laporan tentang pemain ini (berisi data pelapor) dan token verifikasi (rahasia)
   { tabel: "chat_reports", kolom: "reported_user_id", unduh: false },
   { tabel: "verification_tokens", kolom: "user_id", unduh: false },
+  { tabel: "password_reset_tokens", kolom: "user_id", unduh: false },
 ];
 
 // Kolom yang hanya terisi untuk akun tim (karya dan tinjauan). Akun yang punya data di sini tidak bisa dihapus sendiri,

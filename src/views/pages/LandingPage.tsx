@@ -541,7 +541,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                 <span>atau gunakan akun email Anda</span>
                 <input type="text" name="username" placeholder="Email/Username" required />
                 <input type="password" name="password" placeholder="Password" required />
-                <a href="#">Lupa password?</a>
+                <a href="/lupa-password">Lupa password?</a>
                 <div id="login-error" class="form-error" style="display: none; color: red; font-size: 12px; margin-bottom: 5px;"></div>
                 <button type="submit" class="primary-btn" id="login-submit-btn">Masuk</button>
               </form>

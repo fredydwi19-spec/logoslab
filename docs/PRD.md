@@ -181,6 +181,12 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - **Persetujuan saat daftar:** formulir daftar wajib dicentang "Saya menyetujui Kebijakan Privasi" (server menolak tanpa centang); tombol Google disertai catatan bahwa mendaftar dengan Google berarti menyetujui. Waktu persetujuan dicatat (akun lama: kosong).
   - **Pengaturan Profil → Data & Privasi:** tombol **Unduh data saya** (satu file .json berisi akun, skor, XP, jurnal, duel, kamus kata, masukan; tanpa password) untuk semua akun, dan **Hapus akun** khusus pemain: ketik `HAPUS AKUN` plus password (akun Google tanpa password), lalu akun dan seluruh datanya dihapus permanen. Akun tim tidak bisa dihapus sendiri (terkait paket soal dan materi), hapus lewat Ketua Tim.
   - Foto profil tanpa foto kini menampilkan huruf awal nama; dulu nama pengguna dikirim ke layanan luar ui-avatars.com untuk membuat gambar.
+- [x] 14. Lupa password (keputusan pemilik 18 Des 2026, supaya mahasiswa tidak terkunci dari akunnya):
+  - Tautan **"Lupa password?"** di jendela Masuk membuka halaman `/lupa-password`: pemain mengisi email, lalu menerima email berisi tautan **Buat Password Baru** (berlaku 1 jam, sekali pakai; meminta lagi membatalkan tautan sebelumnya).
+  - Halaman `/reset-password`: password baru minimal 8 karakter, diulang sekali, dengan tombol lihat/sembunyikan; setelah tersimpan ada tombol **Masuk Sekarang**. Tautan kedaluwarsa atau sudah dipakai menampilkan "Tautan tidak berlaku" dan tombol **Minta Tautan Baru**.
+  - Balasan selalu sama, baik email terdaftar maupun tidak (orang lain tidak bisa mengecek email siapa yang terdaftar). Paling banyak 3 permintaan per email dan 10 per alamat IP dalam 1 jam.
+  - Akun yang dibuat dengan Google tidak punya password: email yang dikirim berisi cara masuk dengan tombol Google. Akun yang belum memverifikasi email ikut aktif setelah membuat password baru lewat tautan (emailnya terbukti miliknya).
+  - Berlaku untuk semua peran (pemain dan tim).
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

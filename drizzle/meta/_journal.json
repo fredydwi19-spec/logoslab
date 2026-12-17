@@ -190,6 +190,13 @@
       "when": 1797528058877,
       "tag": "0026_persetujuan_privasi",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1797528731330,
+      "tag": "0027_lupa_password",
+      "breakpoints": true
     }
   ]
 }

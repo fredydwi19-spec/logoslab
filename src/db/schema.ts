@@ -28,6 +28,16 @@ export const verificationTokens = mysqlTable("verification_tokens", {
   expiresAt: timestamp("expires_at").notNull(),
 });
 
+// Token "Lupa password" (sejak 18 Des 2026). Yang disimpan hanya hash SHA-256 dari token;
+// token aslinya hanya ada di tautan email. Berlaku 1 jam dan hanya sekali pakai.
+export const passwordResetTokens = mysqlTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: "cascade" }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const projects = mysqlTable("projects", {
   id: serial("id").primaryKey(),
   title: varchar("title", { length: 255 }).notNull(),
