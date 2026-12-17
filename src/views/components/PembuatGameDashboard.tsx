@@ -255,7 +255,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               this.updateSaveIndicator('LOCAL SAVED', 'bg-orange-100 text-orange-800 animate-pulse');
               clearTimeout(this.saveTimeout);
               this.saveTimeout = setTimeout(async () => {
-                this.updateSaveIndicator('UPLOADING...', 'bg-blue-600 text-white animate-bounce');
+                this.updateSaveIndicator('UPLOADING...', 'bg-primary text-white animate-bounce');
                 const res = await fetch('/api/projects/' + this.activeProject.id + '/questions', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
@@ -666,7 +666,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <button @click="applyFilter()" class="bg-primary text-highlight py-2.5 px-4 text-sm font-semibold rounded-lg shadow-md hover:bg-primary-dark transition-all uppercase tracking-widest flex items-center gap-2">
                   TERAPKAN
                 </button>
-                <button @click="resetFilter()" class="bg-slate-200 text-slate-700 py-2.5 px-4 text-sm font-semibold rounded-lg shadow-sm hover:bg-slate-300 transition-all uppercase tracking-widest">
+                <button @click="resetFilter()" class="bg-primary-soft text-primary hover:bg-primary/15 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all uppercase tracking-widest">
                   RESET
                 </button>
               </div>
@@ -688,7 +688,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </thead>
               <tbody class="text-slate-600 divide-y divide-slate-50">
                 <template x-for="p in filteredActiveProjects()" :key="p.id">
-                  <tr class="hover:bg-blue-50/40 transition-all group">
+                  <tr class="hover:bg-primary-soft/40 transition-all group">
                     <td class="px-6 py-5">
                       <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
@@ -717,12 +717,12 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     </td>
                     <td class="px-6 py-5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-primary-soft text-primary border border-primary/15 px-3 py-2 rounded-xl text-xs font-black hover:bg-primary/15 transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
                         <button x-show="workflowStatus(p) === 'DRAFT' || workflowStatus(p) === 'UNPUBLISHED'" @click="openProject(p.id)" class="bg-primary text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-primary-dark transition-all shadow-md uppercase tracking-widest">KERJAKAN</button>
-                        <button x-show="['REVISI_PAKAR', 'REVISI_KETUA'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-amber-500 text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-amber-600 transition-all shadow-md uppercase tracking-widest">PERBAIKI</button>
-                        <button x-show="['REVIEW_PAKAR', 'REVIEW_KETUA', 'ACCEPTED_PAKAR', 'PUBLISHED'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-slate-100 text-slate-700 border border-slate-300 px-5 py-2 rounded-xl text-xs font-black hover:bg-slate-200 transition-all shadow-sm uppercase tracking-widest">DETAIL</button>
+                        <button x-show="['REVISI_PAKAR', 'REVISI_KETUA'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-accent text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-accent-hover transition-all shadow-md uppercase tracking-widest">PERBAIKI</button>
+                        <button x-show="['REVIEW_PAKAR', 'REVIEW_KETUA', 'ACCEPTED_PAKAR', 'PUBLISHED'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-primary-soft text-primary hover:bg-primary/15 border border-primary/15 px-5 py-2 rounded-xl text-xs font-black transition-all uppercase tracking-widest">DETAIL</button>
                       </div>
                     </td>
                   </tr>
@@ -793,11 +793,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     </td>
                     <td class="px-6 py-5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Paket" class="bg-primary-soft text-primary border border-primary/15 px-3 py-2 rounded-xl text-xs font-black hover:bg-primary/15 transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
-                        <span x-show="p.levelReviewStatus" class="text-[10px] bg-amber-100 text-amber-800 border border-amber-200 px-2 py-1 rounded-lg font-black uppercase whitespace-nowrap" x-text="statusLabel(p)"></span>
-                        <button @click="openProject(p.id)" class="bg-green-600 text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-green-700 transition-all shadow-md transform hover:scale-105 uppercase tracking-widest">LIHAT DETAIL</button>
+                        <span x-show="p.levelReviewStatus" class="text-[10px] bg-highlight-soft text-primary border border-highlight/40 px-2 py-1 rounded-lg font-black uppercase whitespace-nowrap" x-text="statusLabel(p)"></span>
+                        <button @click="openProject(p.id)" class="bg-primary-soft text-primary hover:bg-primary/15 border border-primary/15 px-5 py-2 rounded-xl text-xs font-black transition-all uppercase tracking-widest">LIHAT DETAIL</button>
                       </div>
                     </td>
                   </tr>
@@ -864,19 +864,19 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
           <!-- Staging Validation UI -->
           <template x-if="stagingQuestions.length > 0">
-            <div class="bg-blue-50 border-4 border-blue-200 p-8 rounded-3xl space-y-6 mb-10 shadow-xl">
+            <div class="bg-primary-soft/60 border-4 border-primary/20 p-8 rounded-3xl space-y-6 mb-10 shadow-xl">
                <div class="flex justify-between items-center">
-                  <h4 class="text-lg font-black text-blue-900 uppercase">Validasi Import Soal (<span x-text="stagingQuestions.length"></span>)</h4>
+                  <h4 class="text-lg font-black text-primary uppercase">Validasi Import Soal (<span x-text="stagingQuestions.length"></span>)</h4>
                   <div class="flex gap-2">
                      <button @click="stagingQuestions = []; stagingSkipped = []" class="bg-white text-slate-400 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest">Batal</button>
-                     <button @click="commitStaging()" class="bg-blue-600 text-white px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg transform hover:scale-105 transition-all">Konfirmasi Tambah</button>
+                     <button @click="commitStaging()" class="bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg transition-all">Konfirmasi Tambah</button>
                   </div>
                </div>
                <p x-show="stagingSkipped.length" class="text-[11px] font-bold text-orange-800 bg-orange-50 rounded-lg p-3"><i class="bi bi-lightbulb"></i> <span x-text="stagingSkipped.length + ' baris dilewati: ' + stagingSkipped.slice(0, 5).map(d => 'baris ' + d.baris + ' (' + d.alasan + ')').join(', ') + (stagingSkipped.length > 5 ? ', …' : '')"></span></p>
                <div class="max-h-64 overflow-y-auto space-y-4 pr-2 custom-scrollbar">
                   <template x-for="(sq, sidx) in stagingQuestions" :key="sidx">
-                     <div class="bg-white p-4 rounded-xl shadow-sm text-xs border border-blue-100">
-                        <p class="font-bold text-blue-900 mb-2" x-text="sq.question || sq.fullText"></p>
+                     <div class="bg-white p-4 rounded-xl shadow-sm text-xs border border-primary-soft">
+                        <p class="font-bold text-primary mb-2" x-text="sq.question || sq.fullText"></p>
                         <div class="flex gap-4 opacity-60 font-black uppercase text-[8px]">
                            <span x-text="'TYPE: ' + (sq.question ? 'QUIZ' : 'FTB')"></span>
                            <span x-text="'TINGKAT: ' + (sq.difficulty || 'MUDAH')"></span>
@@ -915,7 +915,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <template x-for="(q, idx) in questions" :key="idx">
               <div class="bg-white border-2 border-slate-100 rounded-[2.5rem] p-10 shadow-xl relative group transition-all hover:border-highlight">
                 <div class="absolute -left-4 top-10 bg-primary text-white h-10 w-10 rounded-xl flex items-center justify-center font-black shadow-lg" x-text="idx + 1"></div>
-                <button x-show="!isQuestionLocked(q)" @click="removeQuestion(idx)" class="absolute -right-3 -top-3 bg-red-500 text-white h-10 w-10 rounded-full flex items-center justify-center shadow-xl opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10">&times;</button>
+                <button x-show="!isQuestionLocked(q)" @click="removeQuestion(idx)" class="absolute -right-3 -top-3 bg-error text-white h-10 w-10 rounded-full flex items-center justify-center shadow-xl opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10">&times;</button>
                 
                 <!-- Quiz Editor -->
                 <template x-if="activeProject?.gameType === 'QUIZ'">

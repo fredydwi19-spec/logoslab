@@ -680,7 +680,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <button @click="applyFilter()" class="bg-primary text-highlight py-2.5 px-4 text-sm font-semibold rounded-lg shadow-md hover:bg-primary-dark transition-all uppercase tracking-widest flex items-center gap-2">
                   TERAPKAN
                 </button>
-                <button @click="resetFilter()" class="bg-slate-200 text-slate-700 py-2.5 px-4 text-sm font-semibold rounded-lg shadow-sm hover:bg-slate-300 transition-all uppercase tracking-widest">
+                <button @click="resetFilter()" class="bg-primary-soft text-primary hover:bg-primary/15 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all uppercase tracking-widest">
                   RESET
                 </button>
               </div>
@@ -701,7 +701,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               </thead>
               <tbody class="text-slate-600 divide-y divide-slate-50">
                 <template x-for="p in filteredProjects()" :key="p.id">
-                  <tr class="hover:bg-blue-50/40 transition-all group">
+                  <tr class="hover:bg-primary-soft/40 transition-all group">
                     <td class="px-6 py-2.5">
                       <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="(p.type === 'MATERI' ? '#M' : '#G') + p.id"></div>
@@ -731,12 +731,12 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                     </td>
                     <td class="px-6 py-2.5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-primary-soft text-primary border border-primary/15 px-3 py-2 rounded-xl text-xs font-black hover:bg-primary/15 transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
-                        <button x-show="!['REVIEW_PAKAR', 'REVISI_PAKAR'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-slate-100 text-slate-700 border border-slate-300 px-5 py-2 rounded-xl text-xs font-black hover:bg-slate-200 transition-all shadow-sm uppercase tracking-widest">DETAIL</button>
+                        <button x-show="!['REVIEW_PAKAR', 'REVISI_PAKAR'].includes(workflowStatus(p))" @click="openProject(p.id)" class="bg-primary-soft text-primary hover:bg-primary/15 border border-primary/15 px-5 py-2 rounded-xl text-xs font-black transition-all uppercase tracking-widest">DETAIL</button>
                         <button x-show="workflowStatus(p) === 'REVIEW_PAKAR'" @click="openProject(p.id)" class="bg-primary text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-primary-dark transition-all shadow-md uppercase tracking-widest">REVIEW</button>
-                        <button x-show="workflowStatus(p) === 'REVISI_PAKAR'" @click="openProject(p.id)" class="bg-amber-500 text-white px-5 py-2 rounded-xl text-xs font-black hover:bg-amber-600 transition-all shadow-md uppercase tracking-widest">LIHAT REVISI</button>
+                        <button x-show="workflowStatus(p) === 'REVISI_PAKAR'" @click="openProject(p.id)" class="bg-primary-soft text-primary hover:bg-primary/15 border border-primary/15 px-5 py-2 rounded-xl text-xs font-black transition-all uppercase tracking-widest whitespace-nowrap">LIHAT REVISI</button>
                       </div>
                     </td>
                   </tr>
@@ -855,7 +855,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 <button @click="applyFilter()" class="bg-primary text-highlight py-2.5 px-4 text-sm font-semibold rounded-lg shadow-md hover:bg-primary-dark transition-all uppercase tracking-widest flex items-center gap-2">
                   TERAPKAN
                 </button>
-                <button @click="resetFilter()" class="bg-slate-200 text-slate-700 py-2.5 px-4 text-sm font-semibold rounded-lg shadow-sm hover:bg-slate-300 transition-all uppercase tracking-widest">
+                <button @click="resetFilter()" class="bg-primary-soft text-primary hover:bg-primary/15 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all uppercase tracking-widest">
                   RESET
                 </button>
               </div>
@@ -890,10 +890,10 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                     </td>
                     <td class="px-6 py-2.5 align-middle">
                       <div class="flex items-center justify-end gap-2">
-                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                        <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-primary-soft text-primary border border-primary/15 px-3 py-2 rounded-xl text-xs font-black hover:bg-primary/15 transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                         </button>
-                        <button @click="openProject(p.id)" class="bg-slate-100 text-slate-700 border border-slate-300 px-5 py-2 rounded-xl text-xs font-black hover:bg-slate-200 transition-all shadow-sm uppercase tracking-widest">DETAIL</button>
+                        <button @click="openProject(p.id)" class="bg-primary-soft text-primary hover:bg-primary/15 border border-primary/15 px-5 py-2 rounded-xl text-xs font-black transition-all uppercase tracking-widest">DETAIL</button>
                       </div>
                     </td>
                   </tr>
@@ -1011,7 +1011,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                               <h2 class="text-base md:text-lg font-bold leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
                             </div>
                             <!-- Speaker Button -->
-                            <button @click="speakSection(idx)" class="shrink-0 bg-accent hover:bg-accent-hover p-2 text-sm rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
+                            <button @click="speakSection(idx)" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/30 p-2 text-sm rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
                               <template x-if="speakingIdx === idx && !isPaused">
                                  <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Jeda</div>
                               </template>

@@ -39,7 +39,7 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
             <button 
               x-show="isReading"
               @click="stopSpeech()"
-              class="bg-red-500 hover:bg-red-600 text-white p-2 rounded-full transition-colors flex items-center justify-center border border-red-400">
+              class="bg-white/15 hover:bg-white/25 text-white p-2 rounded-full transition-colors flex items-center justify-center border border-white/30">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
@@ -160,7 +160,7 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
                       <h2 class="text-base md:text-lg font-bold leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
                     </div>
                     <!-- Speaker Button Per Section -->
-                    <button @click="speakSection(idx)" class="shrink-0 bg-accent hover:bg-accent-hover p-2 text-sm rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
+                    <button @click="speakSection(idx)" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/30 p-2 text-sm rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
                       <template x-if="speakingIdx === idx && !isPaused">
                          <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Jeda</div>
                       </template>
@@ -221,7 +221,7 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
             <div class="mt-16 w-full max-w-3xl bg-white p-6 rounded-[2rem] border-2 border-slate-100 shadow-lg text-left">
                <label class="block text-primary font-bold text-sm mb-2">Apa renungan atau hal berkesan yang kamu dapatkan hari ini?</label>
                <textarea x-model="reflectionText" class="w-full h-24 p-4 border-2 border-slate-200 rounded-xl focus:border-primary focus:ring-0 text-sm font-medium transition-colors" placeholder="Tuliskan renungan pribadimu..."></textarea>
-               <button @click="saveJournal()" class="mt-4 w-full bg-teal-500 hover:bg-teal-600 text-white py-3 rounded-xl font-bold text-sm shadow-md transition-colors flex items-center justify-center gap-2" :class="{'opacity-50 cursor-not-allowed': !reflectionText.trim() || isJournalSaved}" :disabled="!reflectionText.trim() || isJournalSaved">
+               <button @click="saveJournal()" class="mt-4 w-full bg-primary hover:bg-primary-dark text-white py-3 rounded-xl font-bold text-sm shadow-md transition-colors flex items-center justify-center gap-2" :class="{'opacity-50 cursor-not-allowed': !reflectionText.trim() || isJournalSaved}" :disabled="!reflectionText.trim() || isJournalSaved">
                  <span x-text="isJournalSaved ? 'Tersimpan ke Jurnal! ✅' : 'Simpan ke Jurnal (+20 XP)'"></span>
                </button>
             </div>

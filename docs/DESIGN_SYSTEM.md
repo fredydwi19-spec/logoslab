@@ -49,9 +49,11 @@ Pakai kelipatan 4/8 px: 4, 8, 12, 16, 24, 32, 48, 64 (di Tailwind: `1, 2, 3, 4, 
 - Avatar: bulat penuh (`rounded-full`)
 
 ## 06 Komponen
-- **Tombol utama:** latar Accent #FF5722, teks putih, radius tombol, hover #E64A19
-- **Tombol sekunder:** latar putih, border 1px abu-abu, teks Primary
-- **Tombol hapus:** latar Error, wajib ada konfirmasi sebelum menghapus
+- **Empat jenis tombol (dirapikan 18 Des 2026; jangan memakai warna lain seperti indigo, amber, teal, biru, hijau, atau abu-abu gelap untuk tombol):**
+  - **Utama (Accent):** latar #FF5722, teks putih, hover #E64A19. Satu per layar/bagian untuk langkah terpenting: Kirim ke Pakar, Perbaiki (Pembuat saat revisi), Tugaskan Paket Soal, Periksa Jawaban, Klaim Reward, Simpan Semua Perubahan.
+  - **Keputusan / tegas (Primary):** latar Primary, teks Highlight atau putih: Setujui & Publish, Verifikasi & Setujui, Review (Pakar), Review Akhir (Ketua, hanya saat paket menunggu keputusannya), Terapkan filter, Konfirmasi Tambah, Simpan jurnal. Pasangannya **Minta Revisi** bergaris Accent.
+  - **Sekunder (Primary Soft):** `bg-primary-soft text-primary hover:bg-primary/15` (boleh `border border-primary/15`): Detail, Lihat Detail, Lihat Revisi, Edit, Reset, Diskusi (ikon), + Tambah Istilah. Tambah bagian baru di editor (Tambah Sub-bab, Tambah butir soal) berupa kotak bergaris putus-putus. Di atas latar navy, tombol sekunder memakai `bg-white/15 border border-white/30 text-white` (Tugaskan Materi, Diskusi Proyek, Jeda/Lanjut baca).
+  - **Hapus (Error):** di baris tabel bergaris (`bg-white border border-error/40 text-error`), tombol × hapus soal dan jendela konfirmasi berlatar Error. Wajib ada konfirmasi sebelum menghapus.
 - **Input:** border 1px abu-abu, border Primary saat fokus, label di atas input, pesan error merah di bawah input
 - **Tabel:** header tebal, baris bergaris tipis, bisa digeser ke samping di layar HP (`overflow-x-auto`). Di HP tampilkan petunjuk "Geser tabel ke samping →" di atas tabel (`md:hidden`). Badge di dalam tabel memakai `whitespace-nowrap` agar tidak terpecah dua baris.
 - **Judul halaman dashboard:** teks Primary, huruf besar, dengan garis vertikal Highlight #FFC107 di kirinya

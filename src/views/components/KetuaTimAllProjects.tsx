@@ -402,7 +402,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           <button @click="openCreateModal('GAME')" class="flex-1 md:flex-none bg-accent hover:bg-accent-hover text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all transform hover:scale-105 shadow-lg uppercase tracking-widest">
             + TUGASKAN PAKET SOAL
           </button>
-          <button @click="openCreateModal('MATERI')" class="flex-1 md:flex-none bg-accent hover:bg-accent-hover text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all transform hover:scale-105 shadow-lg uppercase tracking-widest">
+          <button @click="openCreateModal('MATERI')" class="flex-1 md:flex-none bg-white/15 hover:bg-white/25 border border-white/30 text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all uppercase tracking-widest">
             + TUGASKAN MATERI
           </button>
         </div>
@@ -486,7 +486,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               <button @click="applyFilter()" class="bg-primary text-highlight py-2.5 px-4 text-sm font-semibold rounded-lg shadow-md hover:bg-primary-dark transition-all uppercase tracking-widest flex items-center gap-2">
                 TERAPKAN
               </button>
-              <button @click="resetFilter()" class="bg-slate-200 text-slate-700 py-2.5 px-4 text-sm font-semibold rounded-lg shadow-sm hover:bg-slate-300 transition-all uppercase tracking-widest">
+              <button @click="resetFilter()" class="bg-primary-soft text-primary hover:bg-primary/15 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all uppercase tracking-widest">
                 RESET
               </button>
             </div>
@@ -508,7 +508,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             </thead>
             <tbody class="text-slate-600 divide-y divide-slate-50">
               <template x-for="p in filteredActiveProjects()" :key="p.id">
-                <tr class="hover:bg-blue-50/40 transition-all group">
+                <tr class="hover:bg-primary-soft/40 transition-all group">
                   <td class="px-6 py-5">
                     <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
                     <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
@@ -539,16 +539,17 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                     <div class="flex items-center justify-end gap-2">
                       <!-- Info proyek bisa diubah saat Draf atau Revisi (sama dengan aturan server; saat Revisi bentuk soal dikunci) -->
                       <template x-if="['DRAFT', 'REVISI_PAKAR', 'REVISI_KETUA'].includes(p.status)">
-                        <button @click="editProject(p)" class="bg-blue-500 text-white px-3 py-2 rounded-lg text-xs hover:bg-blue-600 transition-all shadow-md font-bold">Edit</button>
+                        <button @click="editProject(p)" class="bg-primary-soft text-primary hover:bg-primary/15 px-3 py-2 rounded-lg text-xs transition-all font-bold">Edit</button>
                       </template>
                       <template x-if="p.status === 'PUBLISHED'">
                         <button @click="unpublishProject(p)" title="Tarik dari publikasi dan kembalikan menjadi Draf" class="bg-white border border-accent text-accent px-3 py-2 rounded-lg text-xs hover:bg-orange-50 transition-all shadow-sm font-bold whitespace-nowrap"><i class="bi bi-arrow-down-circle"></i> Tarik</button>
                       </template>
-                      <button @click="deleteProject(p.id)" class="bg-red-500 text-white px-3 py-2 rounded-lg text-xs hover:bg-red-600 transition-all shadow-md font-bold">Hapus</button>
-                      <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-2 rounded-xl text-xs font-black hover:bg-indigo-200 shadow-sm transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
+                      <button @click="deleteProject(p.id)" class="bg-white border border-error/40 text-error px-3 py-2 rounded-lg text-xs hover:bg-error/10 transition-all font-bold">Hapus</button>
+                      <button @click="$dispatch('open-chat-drawer', { projectId: p.id, contextType: 'GENERAL', contextTargetId: null, targetName: p.title, userRole: window.USER_ROLE })" title="Diskusi Proyek" class="bg-primary-soft text-primary border border-primary/15 px-3 py-2 rounded-xl text-xs font-black hover:bg-primary/15 transition-all uppercase tracking-widest flex items-center justify-center shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd" /></svg>
                       </button>
-                      <button @click="openProject(p.id)" class="bg-primary text-white px-4 py-2 rounded-lg text-xs font-black hover:bg-primary-dark shadow-md transition-all uppercase tracking-widest">DETAIL</button>
+                      <!-- Tombol tegas hanya saat proyek menunggu keputusan Ketua; selain itu tombol lembut untuk melihat -->
+                      <button @click="openProject(p.id)" :class="['ACCEPTED_PAKAR', 'REVIEW_KETUA'].includes(workflowStatus(p)) ? 'bg-primary text-highlight hover:bg-primary-dark shadow-md' : 'bg-primary-soft text-primary hover:bg-primary/15'" class="px-4 py-2 rounded-lg text-xs font-black transition-all uppercase tracking-widest whitespace-nowrap" x-text="['ACCEPTED_PAKAR', 'REVIEW_KETUA'].includes(workflowStatus(p)) ? 'REVIEW AKHIR' : 'DETAIL'">DETAIL</button>
                     </div>
                   </td>
                 </tr>
@@ -655,7 +656,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                               <h2 class="text-xl md:text-2xl font-bold leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
                             </div>
                             <!-- Speaker Button -->
-                            <button @click="speakSection(idx)" class="shrink-0 bg-accent hover:bg-accent-hover px-4 py-2 rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
+                            <button @click="speakSection(idx)" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/30 px-4 py-2 rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
                               <template x-if="speakingIdx === idx && !isPaused">
                                  <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Jeda</div>
                               </template>

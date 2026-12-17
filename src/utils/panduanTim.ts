@@ -53,7 +53,7 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
     ringkas: `Kamu membagi tugas, memberi keputusan akhir, dan menjaga isi Kota Logos. Alurnya: ${ALUR}.`,
     langkah: [
       { judul: "Bagi tugas", isi: ["Buka menu Paket & Materi, lalu klik Penugasan Paket Soal Baru atau Penugasan Materi Baru.", "Pilih tema, bentuk soal, Pembuat, dan Pakar. Pembuat dan Pakar mendapat notifikasi."] },
-      { judul: "Beri keputusan akhir", isi: ["Paket yang sudah disetujui Pakar menunggu di Paket & Materi. Klik Preview untuk memeriksa.", "Klik SETUJUI & PUBLISH untuk menerbitkan: soal masuk Bank Soal dan langsung dimainkan di gedung Kota Logos; materi tampil di Rumah Ibadat.", "Atau tulis catatan lalu klik MINTA REVISI. Revisi kembali ke Pembuat, lalu ke Pakar lagi."] },
+      { judul: "Beri keputusan akhir", isi: ["Paket yang sudah disetujui Pakar menunggu di Paket & Materi dengan tombol REVIEW AKHIR. Buka, lalu klik Preview untuk memeriksa.", "Klik SETUJUI & PUBLISH untuk menerbitkan: soal masuk Bank Soal dan langsung dimainkan di gedung Kota Logos; materi tampil di Rumah Ibadat.", "Atau tulis catatan lalu klik MINTA REVISI. Revisi kembali ke Pembuat, lalu ke Pakar lagi."] },
       { judul: "Tarik kalau ada kesalahan", isi: ["Pada paket yang sudah terbit, klik Tarik dan tulis alasannya. Soalnya keluar dari Bank Soal dan paket kembali menjadi Draf."] },
       { judul: "Pantau masukan", isi: ["Buka menu Masukan untuk laporan bug dan saran dari pemain dan tim.", "Buka Laporan Obrolan untuk pesan yang dilaporkan pemain."] },
     ],
