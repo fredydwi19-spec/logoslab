@@ -32,10 +32,8 @@ const renderGameCard = (game: any, info?: GameCardInfo) => {
   const c = coverOf(game.gameType);
   return `
                   <div class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden group flex flex-col">
-                    <div class="h-40 relative overflow-hidden flex items-center justify-center ${game.thumbnailUrl ? "bg-slate-100" : c.cover}">
-                      ${game.thumbnailUrl
-                        ? `<img src="${escapeHtml(game.thumbnailUrl)}" alt="Sampul ${escapeHtml(game.title)}" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">`
-                        : `<i class="bi ${c.icon} ${c.iconColor} absolute -right-6 -bottom-8 text-[9rem] opacity-15"></i><i class="bi ${c.icon} ${c.iconColor} text-6xl group-hover:scale-110 transition-transform"></i>`}
+                    <div class="h-40 relative overflow-hidden flex items-center justify-center ${c.cover}">
+                      <i class="bi ${c.icon} ${c.iconColor} absolute -right-6 -bottom-8 text-[9rem] opacity-15"></i><i class="bi ${c.icon} ${c.iconColor} text-6xl group-hover:scale-110 transition-transform"></i>
                       <span class="absolute bottom-3 left-3 bg-white/95 text-[10px] font-black px-3 py-1 rounded-full text-primary shadow uppercase tracking-widest">${GAME_TYPE_LABELS[game.gameType] ?? "Game"}</span>
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
@@ -147,9 +145,7 @@ const renderHeroDemo = (demo: HeroDemo) => `
 const renderMaterialCard = (m: any) => `
                   <a href="/materi/${Number(m.id)}" class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden flex flex-col group">
                     <div class="h-32 bg-primary-dark relative flex items-center justify-center overflow-hidden">
-                      ${m.thumbnailUrl
-                        ? `<img src="${escapeHtml(m.thumbnailUrl)}" alt="Sampul ${escapeHtml(m.title)}" class="absolute inset-0 w-full h-full object-cover">`
-                        : `<i class="bi bi-book-half text-highlight text-5xl group-hover:scale-110 transition-transform"></i>`}
+                      <i class="bi bi-book-half text-highlight text-5xl group-hover:scale-110 transition-transform"></i>
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
                       <h3 class="font-black text-slate-800 leading-tight mb-1 line-clamp-2">${escapeHtml(m.title)}</h3>

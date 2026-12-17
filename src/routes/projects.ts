@@ -142,7 +142,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
 
-    const { title, description, instructions, gameType, type, materiType, deadline, idPembuat, idPakar, thumbnailUrl } = body as any;
+    const { title, description, instructions, gameType, type, materiType, deadline, idPembuat, idPakar } = body as any;
     const projectType = type || "GAME";
 
     const invalid = await validateProjectInput({ title, type: projectType, gameType, materiType, idPembuat, idPakar });
@@ -162,7 +162,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       gameType: projectType === "GAME" ? gameType : null,
       type: projectType,
       materiType: projectType === "MATERI" ? materiType : null,
-      thumbnailUrl: thumbnailUrl || null,
       deadline: deadline ? new Date(deadline) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       idPembuat: Number(idPembuat),
       idPakar: Number(idPakar),
@@ -207,7 +206,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       idPembuat: projects.idPembuat,
       idPakar: projects.idPakar,
       category: projects.category,
-      thumbnailUrl: projects.thumbnailUrl,
       passPercentage: projects.passPercentage,
       publishedLevelCount: projects.publishedLevelCount,
       levelReviewStatus: projects.levelReviewStatus,
@@ -558,92 +556,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
 
     return { success: true, message: "Saved to cloud" };
   })
-  // AI Thumbnail Generation via Hugging Face FLUX
-  .post("/generate-thumbnail", async ({ body, user }) => {
-    // Hanya tim konten: pemain (USER) tidak membuat sampul, dan token HF tidak boleh dipakai sembarang akun.
-    if (!user || !["KETUA_TIM", "PEMBUAT_GAME", "PEMBUAT_MATERI"].includes(user.role)) {
-      return new Response(JSON.stringify({ error: "Akses Ditolak" }), { status: 403 });
-    }
-    const data = (body as any) || {};
-    if (typeof data.title !== "string" || data.title.length > 200) data.title = "";
-    const cleanTitle = data.title || "Quiz Game";
-    const prompt = `A stunning, high quality, modern game thumbnail for an educational game titled "${cleanTitle}". 3D render, vibrant colors, deep navy and electric gold accents, professional digital art.`;
-    
-    try {
-      console.log("Generating thumbnail for:", cleanTitle);
-      if (!process.env.HF_TOKEN) {
-        console.error("HF_TOKEN is missing in .env!");
-        throw new Error("MISSING_TOKEN");
-      }
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
-
-      const response = await fetch(
-        "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.HF_TOKEN.trim()}`,
-            "Content-Type": "application/json",
-          },
-          method: "POST",
-          body: JSON.stringify({ 
-            inputs: prompt,
-            options: { wait_for_model: true }
-          }),
-          signal: controller.signal
-        }
-      );
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`HF API error: ${response.status} ${response.statusText}`);
-      }
-
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        const json = (await response.json()) as any;
-        if (json.error && json.error.includes("loading")) {
-           throw new Error("MODEL_LOADING");
-        }
-        throw new Error(`HF JSON Error: ${JSON.stringify(json)}`);
-      }
-
-      const buffer = await response.arrayBuffer();
-      const base64Image = Buffer.from(buffer).toString("base64");
-      const thumbnailUrl = `data:${contentType || 'image/png'};base64,${base64Image}`;
-      
-      return { success: true, thumbnailUrl };
-    } catch (error: any) {
-      console.error("HF Inference Error:", error.message);
-      
-      // Fallback to Pollinations via Server-side fetch to bypass browser blocks
-      const cleanTitle = data.title || "Logos LAB Game";
-      const fallbackPrompt = encodeURIComponent(`${cleanTitle} educational game thumbnail, modern 3d art style`);
-      const fallbackUrl = `https://image.pollinations.ai/prompt/${fallbackPrompt}?width=400&height=300&nologo=true`;
-      
-      try {
-        console.log("Attempting fallback fetch for:", fallbackUrl);
-        const fbRes = await fetch(fallbackUrl);
-        if (fbRes.ok) {
-          const fbBuffer = await fbRes.arrayBuffer();
-          const fbBase64 = Buffer.from(fbBuffer).toString("base64");
-          return { 
-            success: true, 
-            thumbnailUrl: `data:image/jpeg;base64,${fbBase64}`,
-            isFallback: true 
-          };
-        }
-      } catch (fbErr) {
-        console.error("Fallback Fetch Error:", fbErr);
-      }
-
-      return { 
-        success: false, 
-        message: "Semua engine AI sedang sibuk. Silakan coba beberapa saat lagi." 
-      };
-    }
-  })
   // Delete Project (Ketua Tim)
   .delete("/:id", async ({ params: { id }, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
@@ -713,7 +625,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
   .patch("/:id", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     const projectId = Number(id);
-    const { title, description, instructions, deadline, idPembuat, idPakar, gameType, thumbnailUrl } = body as any;
+    const { title, description, instructions, deadline, idPembuat, idPakar, gameType } = body as any;
 
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
@@ -748,7 +660,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       gameType: projectType === "GAME" ? (gameType || project.gameType) : null,
       type: projectType,
       materiType: projectType === "MATERI" ? (materiType || project.materiType) : null,
-      thumbnailUrl: thumbnailUrl || project.thumbnailUrl,
       deadline: deadline ? new Date(deadline) : project.deadline,
       idPembuat: newPembuat,
       idPakar: newPakar,

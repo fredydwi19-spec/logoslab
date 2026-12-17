@@ -54,10 +54,8 @@ describe("Hak akses", () => {
     expect(res.status).toBe(400);
   });
 
-  it("pembuat sampul AI: tanpa login 401, pemain dan Pakar 403", async () => {
-    expect((await post("/api/projects/generate-thumbnail", { title: "x" })).status).toBe(401);
-    expect((await post("/api/projects/generate-thumbnail", { title: "x" }, await loginCookie("USER"))).status).toBe(403);
-    expect((await post("/api/projects/generate-thumbnail", { title: "x" }, await loginCookie("PAKAR"))).status).toBe(403);
+  it("pembuat sampul AI sudah tidak ada", async () => {
+    expect((await post("/api/projects/generate-thumbnail", { title: "x" }, await loginCookie("KETUA_TIM"))).status).toBe(404);
   });
 
   it("isi materi tidak bisa dibuka tanpa login", async () => {

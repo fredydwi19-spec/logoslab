@@ -385,20 +385,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               }
             };
 
-            const fileInput = document.getElementById('thumbnailFile');
-            if (fileInput && fileInput.files.length > 0) {
-              const file = fileInput.files[0];
-              const reader = new FileReader();
-              reader.onload = function(evt) {
-                data.thumbnailUrl = evt.target.result;
-                delete data.thumbnailFile;
-                submitData(data);
-              };
-              reader.readAsDataURL(file);
-            } else {
-              delete data.thumbnailFile;
-              submitData(data);
-            }
+            submitData(data);
           });
         }
       });
@@ -834,18 +821,14 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                   </select>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-4">
+              <div>
                 <div>
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Deadline</label>
                   <input type="date" name="deadline" :value="editProjectData?.deadline ? new Date(editProjectData.deadline).toISOString().split('T')[0] : ''" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold text-slate-700">
                 </div>
-                <div>
-                  <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Thumbnail (Opsional)</label>
-                  <input type="file" id="thumbnailFile" name="thumbnailFile" accept="image/*" class="w-full border-2 border-slate-100 rounded-xl p-3 focus:border-primary outline-none font-bold text-slate-700 bg-white cursor-pointer file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-primary file:text-highlight hover:file:bg-primary-dark">
-                </div>
               </div>
               <button type="submit" class="w-full bg-primary text-highlight py-4 rounded-xl font-black uppercase tracking-widest shadow-xl hover:bg-primary-dark transition-all">
-                <span x-text="editMode ? 'SIMPAN PERUBAHAN' : 'TUGASKAN PROYEK'"></span>
+                <span x-text="editMode ? 'SIMPAN PERUBAHAN' : (modalType === 'GAME' ? 'TUGASKAN PAKET SOAL' : 'TUGASKAN MATERI')"></span>
               </button>
             </form>
           </div>

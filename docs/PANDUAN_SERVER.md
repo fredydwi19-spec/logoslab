@@ -66,7 +66,7 @@ Isi nilai berikut (yang lain boleh dibiarkan sama dengan contoh):
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | dari Google Cloud Console |
 | `GOOGLE_REDIRECT_URI` | `https://logoslab.com/api/auth/google/callback`. Tambahkan alamat yang **sama persis** di Google Cloud Console → Credentials → Authorized redirect URIs |
 | `SMTP_*`, `MAIL_FROM` | akun email pengirim (untuk verifikasi dan lupa password) |
-| `GEMINI_API_KEY`, `HF_TOKEN` | kunci AI (boleh dikosongkan bila fitur AI belum dipakai) |
+| `GEMINI_API_KEY` | kunci AI (boleh dikosongkan bila fitur AI belum dipakai) |
 
 Simpan (Ctrl+O, Enter, Ctrl+X). File `.env` jangan pernah diunggah ke GitHub.
 

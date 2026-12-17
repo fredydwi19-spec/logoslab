@@ -106,8 +106,7 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     const recommendedProjects = await db.select({
       id: projects.id,
       title: projects.title,
-      type: projects.type,
-      thumbnailUrl: projects.thumbnailUrl
+      type: projects.type
     })
     .from(projects)
     .where(eq(projects.status, "PUBLISHED"))

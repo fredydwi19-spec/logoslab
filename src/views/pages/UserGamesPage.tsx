@@ -78,16 +78,11 @@ export const UserGamesPage = ({ games }: { games: any[] }) => {
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         <template x-for="game in filteredItems" :key="game.id">
           <div class="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden group flex flex-col hover:shadow-2xl transition-all transform hover:-translate-y-1">
-            <div class="h-40 relative overflow-hidden flex items-center justify-center" :class="game.thumbnailUrl ? 'bg-slate-100' : typeInfo(game.gameType).cover">
-              <template x-if="game.thumbnailUrl">
-                <img :src="game.thumbnailUrl" :alt="'Sampul ' + game.title" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
-              </template>
-              <template x-if="!game.thumbnailUrl">
-                <div class="w-full h-full flex items-center justify-center relative">
-                  <i class="bi absolute -right-6 -bottom-8 text-[9rem] opacity-15" :class="[typeInfo(game.gameType).icon, typeInfo(game.gameType).iconColor]"></i>
-                  <i class="bi text-6xl transform group-hover:scale-110 transition-transform" :class="[typeInfo(game.gameType).icon, typeInfo(game.gameType).iconColor]"></i>
-                </div>
-              </template>
+            <div class="h-40 relative overflow-hidden flex items-center justify-center" :class="typeInfo(game.gameType).cover">
+              <div class="w-full h-full flex items-center justify-center relative">
+                <i class="bi absolute -right-6 -bottom-8 text-[9rem] opacity-15" :class="[typeInfo(game.gameType).icon, typeInfo(game.gameType).iconColor]"></i>
+                <i class="bi text-6xl transform group-hover:scale-110 transition-transform" :class="[typeInfo(game.gameType).icon, typeInfo(game.gameType).iconColor]"></i>
+              </div>
               <span class="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] truncate bg-white/95 text-[10px] font-black px-3 py-1 rounded-full text-primary shadow uppercase tracking-widest" x-text="typeInfo(game.gameType).label"></span>
               <span x-show="status(game) === 'DONE'" class="absolute top-3 right-3 bg-green-600 text-white text-[10px] font-black px-3 py-1 rounded-full shadow uppercase tracking-widest"><i class="bi bi-patch-check-fill"></i> Selesai</span>
               <span x-show="status(game) === 'NEW'" class="absolute top-3 right-3 bg-accent text-white text-[10px] font-black px-3 py-1 rounded-full shadow uppercase tracking-widest">Belum dimainkan</span>

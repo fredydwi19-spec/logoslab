@@ -8,7 +8,7 @@
 Browser pengguna → Aplikasi Bun + Elysia (port 8000) → Database MySQL
                          ├→ halaman HTML dibuat di server (TSX) + Alpine.js di browser
                          ├→ API JSON di /api/*
-                         └→ Layanan luar: Google Gemini (AI chat), Hugging Face / Pollinations (thumbnail AI),
+                         └→ Layanan luar: Google Gemini (AI chat),
                             SMTP (email verifikasi), Google OAuth (login)
 ```
 
@@ -26,7 +26,7 @@ Catatan: percobaan memindahkan sebagian halaman ke React (Agustus 2026) beserta 
 | Database | MySQL lewat Drizzle ORM + driver `mysql2` | Drizzle ORM ^0.45.2, drizzle-kit ^0.31.10, mysql2 ^3.22.3 |
 | Login | JWT di cookie `auth` (`@elysiajs/jwt`, umur 7 hari), password di-hash dengan bcryptjs, Google OAuth | `@elysiajs/jwt` ^1.4.2, bcryptjs ^3.0.3 |
 | Email | Nodemailer lewat SMTP | ^8.0.7 |
-| AI | Google Gemini (chat), Hugging Face FLUX.1-schnell + Pollinations (thumbnail) | – |
+| AI | Google Gemini (chat) | – |
 | Hosting | VPS (server sewaan); penyedia belum dipilih | |
 | Lingkungan lokal | `bun run dev` → http://localhost:8000 | |
 
@@ -40,7 +40,7 @@ src/db/schema.ts           # Semua definisi tabel database
 src/routes/                # Satu file per bagian fitur (kotaLive.ts = WebSocket Kota Logos bersama, tanggaLive.ts = ruang Menara Pantau bersama, chatReports.ts = halaman Laporan Obrolan Ketua)
   auth.ts                  #   login, daftar, verifikasi email, Google OAuth
   users.ts                 #   data pengguna
-  projects.ts              #   proyek game/materi, review berstatus, soal, materi, thumbnail AI
+  projects.ts              #   proyek game/materi, review berstatus, soal, materi
   bank_soal.ts             #   Bank Soal (API, hanya baca): katalog per paket di `/api/bank-soal/katalog/:type`
   bank_soal_ui.ts          #   halaman Bank Soal
   word_search.ts           #   game Word Search
@@ -107,7 +107,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
   - Database: `DATABASE_URL`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
   - Login: `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
   - Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (opsional: alamat pengirim; kosong = `SMTP_USER`, karena Gmail/SMTP menolak atau menandai spam email dari alamat yang bukan miliknya). Tautan verifikasi di email memakai `SITE_URL` (kosong = `http://localhost:PORT`).
-  - AI: `GEMINI_API_KEY`, `HF_TOKEN`
+  - AI: `GEMINI_API_KEY`
   - Situs: `PORT` (bawaan 8000), `TRUST_PROXY` (`true` hanya jika server berada di belakang Nginx/proxy), `SITE_URL` (alamat utama website untuk sitemap & robots.txt, contoh `https://logoslab.com`; kosong = alamat dari permintaan yang masuk; jika diawali `https://`, cookie login otomatis diberi tanda `Secure` dan header HSTS ikut dikirim)
   - `JWT_SECRET` wajib diisi (buat dengan `openssl rand -hex 32`). Tanpa nilai ini server tidak mau berjalan. Server produksi harus memakai nilai yang berbeda dari laptop.
 - **Lokal:** http://localhost:8000
@@ -154,7 +154,7 @@ Halaman publik: landing page (`/`), player game (`/play/:id`), viewer materi (`/
 - **`/users`:** hanya Ketua Tim (login + role dicek di server). Hash password tidak pernah dikirim. `/users/count` publik, hanya berisi jumlah pengguna.
 - **Logos AI (`POST /api/ai/chat`):** hanya pengguna yang login (semua peran). Tanpa login ditolak 401, agar kuota `GEMINI_API_KEY` tidak dipakai orang luar.
 - **Asaf di Rumah Ibadat (`public/js/kota-asaf.js`):** tidak memakai AI maupun rute server. Bank tanya-jawab (`ASAF_QA`: id, topik, pertanyaan, kata kunci, jawaban, rujukan ayat) dan pencocokannya (`findAsafAnswer`: teks dinormalkan, singkatan diganti, akhiran -nya/-lah/-kah dibuang, salah ketik satu huruf diterima; nilai dari frasa kata kunci dan kata penting pertanyaan; di bawah nilai 3 = tidak dijawab) berjalan di browser, diimpor `kota-logos.js`. Jawaban "daftar gulungan" dibuat dari materi terbit yang sudah ada di data halaman. Semua teks dipasang lewat `textContent`. Tes: `src/__tests__/asaf.test.ts` (setiap pertanyaan menu menemukan dirinya sendiri, contoh ketikan, dan pertanyaan di luar topik ditolak).
-- **Sampul AI (`POST /api/projects/generate-thumbnail`):** semua route `/api/projects` wajib login (kecuali `GET /api/projects/:id`). Sampul AI hanya untuk Ketua Tim, Pembuat Soal, dan Pembuat Materi; Pakar dan pemain ditolak 403. Judul maksimal 200 karakter. Per Des 2026 belum ada tampilan yang memanggilnya (sisa versi React di `arsip/main-agustus`).
+- **Thumbnail/sampul dihapus (17 Des 2026):** Paket Soal dan Materi tidak lagi punya thumbnail, karena pemain memainkan soal lewat gedung Kota Logos (Bank Soal) dan bukan membuka proyek satu per satu. Kolom unggah di form Ketua, rute `POST /api/projects/generate-thumbnail` (Hugging Face/Pollinations, `HF_TOKEN`), dan gambar sampul di halaman pemain dihapus; kartu memakai sampul warna/ikon jenis. Kolom `projects.thumbnail_url` masih ada di database (semua kosong) dan tidak dipakai kode. Semua route `/api/projects` wajib login (kecuali `GET /api/projects/:id`).
 - **Isi materi (`/api/projects/:id/materi-content`, `/sections`, `/glossary`):** membaca (GET) hanya untuk tim proyek (`isProjectTeam`), atau semua pengguna login jika materi sudah `PUBLISHED` (fungsi `materiReadDenied`). Menyimpan (POST) hanya Pembuat Materi yang ditugaskan di proyek itu (`idPembuat`), dan hanya saat DRAFT/REVISI.
 - **Diskusi Proyek (`/api/projects/:id/chats`, `/api/chats/*`):** hanya Ketua serta Pembuat/Pakar yang ditugaskan di proyek. Ubah komentar menjadi catatan revisi hanya Pakar dan Ketua.
 - **Jurnal:** pengguna hanya bisa melihat dan menghapus jurnal miliknya sendiri. `POST /api/journals/create` hanya untuk game/materi `PUBLISHED`; judul diambil dari proyek (bukan dari browser); isi wajib, maksimal 5000 karakter. XP +20 hanya jika belum ada jurnal pemain itu untuk proyek yang sama dengan panjang ≥ 50 karakter (konstanta `JOURNAL_XP*` di `journals.ts`), ditambahkan dalam satu transaksi dengan simpan jurnal.

@@ -327,7 +327,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         // Info katalog: jumlah level & soal serta progres pemain ini
         const catalogInfo = await buildCatalogInfo(publishedGames, userId);
         const games = publishedGames.map(g => ({
-          id: g.id, title: g.title, description: g.description, gameType: g.gameType, thumbnailUrl: g.thumbnailUrl,
+          id: g.id, title: g.title, description: g.description, gameType: g.gameType,
           ...catalogInfo.get(g.id),
         }));
 

@@ -289,12 +289,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 <template x-for="proj in recommendedProjects" :key="proj.id">
                   <div class="flex items-center gap-4 p-3 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
                     <div class="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0">
-                      <template x-if="proj.thumbnailUrl">
-                        <img :src="proj.thumbnailUrl" :alt="proj.title" class="w-full h-full object-cover" />
-                      </template>
-                      <template x-if="!proj.thumbnailUrl">
-                        <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl"><i class="bi" :class="proj.type === 'GAME' ? 'bi-controller' : 'bi-book-half'"></i></div>
-                      </template>
+                      <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl"><i class="bi" :class="proj.type === 'GAME' ? 'bi-controller' : 'bi-book-half'"></i></div>
                     </div>
                     <div class="flex-1 min-w-0">
                       <span class="text-[10px] font-black uppercase text-slate-400" x-text="'#' + proj.type"></span>

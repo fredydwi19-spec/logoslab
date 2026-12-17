@@ -79,12 +79,7 @@ export const UserMaterialsPage = ({ materials }: { materials: any[] }) => {
         <template x-for="item in filteredItems" :key="item.id">
           <div class="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden group flex flex-col hover:shadow-2xl transition-all transform hover:-translate-y-1">
             <div class="h-48 bg-gradient-to-br from-indigo-50 to-blue-50 relative overflow-hidden flex items-center justify-center">
-              <template x-if="item.thumbnailUrl">
-                <img :src="item.thumbnailUrl" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
-              </template>
-              <template x-if="!item.thumbnailUrl">
-                <div class="text-7xl transform group-hover:scale-110 transition-transform" x-text="getMaterialIcon(item.materialType)"></div>
-              </template>
+              <div class="text-7xl transform group-hover:scale-110 transition-transform" x-text="getMaterialIcon(item.materialType)"></div>
               <div class="absolute top-4 right-4 bg-white/90 backdrop-blur text-xs font-black px-3 py-1.5 rounded-full text-primary shadow-lg uppercase tracking-widest" x-text="item.materialType ? item.materialType.replace('_', ' ') : 'MATERI'"></div>
             </div>
             
