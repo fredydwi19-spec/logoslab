@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import { db } from "../db/db";
-import { projects, questionBank, reviewsHistory, notifications, users, userScores, gameFillTheBlank, gameWordSearch, gameCrossword, materiContents, materialSections, materialGlossary, achievements, materiReadProgress, quizDuels, userJournals, gamePlayLogs, materialAccessLogs, projectChats } from "../db/schema";
+import { projects, questionBank, reviewsHistory, notifications, users, userScores, gameFillTheBlank, gameWordSearch, gameCrossword, materiContents, materialSections, materialGlossary, achievements, materiReadProgress, userJournals, gamePlayLogs, materialAccessLogs, projectChats } from "../db/schema";
 import { eq, and, desc, inArray, gte } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
@@ -574,7 +574,6 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       await tx.delete(userScores).where(eq(userScores.projectId, projectId));
       await tx.delete(achievements).where(eq(achievements.projectId, projectId));
       await tx.delete(materiReadProgress).where(eq(materiReadProgress.projectId, projectId));
-      await tx.delete(quizDuels).where(eq(quizDuels.quizId, projectId));
       await tx.delete(userJournals).where(eq(userJournals.referenceId, projectId));
       await tx.delete(gamePlayLogs).where(eq(gamePlayLogs.projectId, projectId));
       await tx.delete(materialAccessLogs).where(eq(materialAccessLogs.projectId, projectId));

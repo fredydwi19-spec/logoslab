@@ -372,7 +372,10 @@ export const quizDuels = mysqlTable("quiz_duels", {
   id: varchar("id", { length: 36 }).primaryKey(),
   challengerId: bigint("challenger_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
   opponentId: bigint("opponent_id", { mode: 'number', unsigned: true }).references(() => users.id),
-  quizId: bigint("quiz_id", { mode: 'number', unsigned: true }).references(() => projects.id).notNull(),
+  // Arena Duel di Kota (sejak 17 Des 2026): soal dari Bank Soal Quiz. title = judul tema paket atau "Soal Bank · tingkat";
+  // paket_id = Paket Soal asal (tanpa relasi, supaya riwayat duel tetap ada walau paket ditarik); question_ids = id bank_soal_quiz berurutan
+  title: varchar("title", { length: 255 }).notNull(),
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }),
   questionIds: text("question_ids").notNull(),
   challengerScore: int("challenger_score").default(0),
   challengerTimeSec: int("challenger_time_sec").default(0),

@@ -148,6 +148,20 @@
       "when": 1797474007451,
       "tag": "0020_hapus_thumbnail",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1797476844828,
+      "tag": "0021_duel_hapus_quiz_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1797476845089,
+      "tag": "0022_duel_judul_paket",
+      "breakpoints": true
     }
   ]
 }

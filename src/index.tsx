@@ -40,7 +40,6 @@ import { UserDashboard } from "./views/components/UserDashboard";
 import { KetuaTimAllProjects } from "./views/components/KetuaTimAllProjects";
 import { MateriViewer, MateriViewerScript } from "./views/components/MateriViewer";
 import { DuelHubPage } from "./views/pages/DuelHubPage";
-import { DuelArenaPage } from "./views/pages/DuelArenaPage";
 import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
 import { KamusKataView } from "./views/pages/KamusKataPage";
@@ -282,10 +281,10 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         const userNotifications = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
         
         const htmlResponse = Layout({
-          title: "Hub Duel 1v1",
+          title: "Arena Duel",
           username,
           role: userRole,
-          children: DuelHubPage({ username, userId }),
+          children: DuelHubPage(),
           notifications: userNotifications,
           currentPage: "Mode Duel 1v1",
           email: (user as any).email,
@@ -1002,38 +1001,12 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const title = tanggaRoomTitle(code) ?? "Ruang bersama";
     return new Response(menaraPage(`Ruang Menara Pantau ${code} - Logos Lab`, MenaraPantauGame({ title, roomCode: code })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  .get("/duel/:id", async ({ params, jwt, cookie, set }) => {
-    const auth = cookie.auth;
-    let user = null;
-    if (auth?.value) {
-      const payload = await jwt.verify(auth.value as string);
-      if (payload) user = payload;
-    }
-
-    const pageHtml = `
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>Arena Duel - Logos Lab</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="/public/js/tailwind-config.js"></script>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-      </head>
-      <body class="bg-slate-100 font-sans antialiased h-screen flex flex-col">
-        ${Navbar({ user })}
-        <main class="flex-1 overflow-hidden">
-          ${DuelArenaPage({ duelId: params.id, currentUser: user })}
-        </main>
-      </body>
-      </html>
-    `;
-
-    return new Response(pageHtml, {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
-    });
+  // Tautan tantangan duel: dibuka di Arena Duel di dalam Kota Logos (kota-duel.js membaca ?duel=)
+  .get("/duel/:id", ({ params, set }) => {
+    const id = /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : "";
+    set.status = 302;
+    set.headers["Location"] = id ? "/kota?duel=" + id : "/kota";
+    return "";
   })
   .group("/profile", (app) =>
     app
