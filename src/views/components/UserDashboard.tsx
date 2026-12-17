@@ -1,7 +1,9 @@
 import { escapeHtml } from "../../utils/html";
+import { MIN_GRAFIK } from "../../utils/kemampuan";
 
 export const UserDashboard = ({ username }: { username: string }) => {
   return `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>
       document.addEventListener('alpine:init', function() {
         Alpine.data('userDashboard', function() {
@@ -21,6 +23,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             lastWeek: { weekLabel: '', champions: [] },
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
+            kemampuan: null,
             xpLoadingMore: false,
             xpMoreError: '',
 
@@ -41,7 +44,10 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 if (data.lastWeek) this.lastWeek = data.lastWeek;
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
+                this.kemampuan = data.kemampuan || null;
                 this.loading = false;
+                var self = this;
+                this.$nextTick(function() { self.drawKemampuan(); });
                 // Tautan seperti /dashboard/user#koleksi-lencana: gulir ke bagiannya setelah isi dashboard tampil
                 var hash = location.hash.slice(1);
                 if (/^[a-z-]+$/.test(hash)) this.$nextTick(function() { var el = document.getElementById(hash); if (el) el.scrollIntoView({ behavior: 'smooth' }); });
@@ -49,6 +55,43 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.error = err.message;
                 this.loading = false;
               }
+            },
+
+            // Grafik radar Kemampuanku (Chart.js, sama dengan grafik dashboard Ketua). Bentuk yang belum dicoba = 0.
+            drawKemampuan: function() {
+              try {
+                var k = this.kemampuan;
+                var canvas = document.getElementById('kemampuanCanvas');
+                if (!k || !k.cukup || !canvas || typeof Chart === 'undefined') return;
+                if (this._kemampuanChart) this._kemampuanChart.destroy();
+                this._kemampuanChart = new Chart(canvas, {
+                  type: 'radar',
+                  data: {
+                    labels: k.perBentuk.map(function(b) { return b.label; }),
+                    datasets: [{
+                      label: 'Persen benar',
+                      data: k.perBentuk.map(function(b) { return b.persen || 0; }),
+                      backgroundColor: 'rgba(26,35,126,0.15)', borderColor: '#1A237E', borderWidth: 2.5,
+                      pointBackgroundColor: '#FFC107', pointBorderColor: '#1A237E', pointRadius: 5, pointHoverRadius: 7, fill: true
+                    }]
+                  },
+                  options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { r: { beginAtZero: true, max: 100,
+                      ticks: { stepSize: 25, color: '#94a3b8', font: { size: 10 }, backdropColor: 'transparent' },
+                      grid: { color: 'rgba(148,163,184,0.25)' }, angleLines: { color: 'rgba(148,163,184,0.3)' },
+                      pointLabels: { color: '#1A237E', font: { size: 11, weight: 'bold' } } } },
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1A237E', titleColor: '#FFC107', bodyColor: '#fff', padding: 10, cornerRadius: 8,
+                      callbacks: { label: function(c) { var b = k.perBentuk[c.dataIndex]; return b.dijawab ? b.persen + '% benar dari ' + b.dijawab + ' soal' : 'Belum dicoba'; } } } }
+                  }
+                });
+              } catch (e) { console.error('[Kemampuan]', e); }
+            },
+
+            // Warna batang persen benar: hijau >=70, kuning 40-69, merah <40 (sama dengan statistik soal tim)
+            warnaPersen: function(p) {
+              if (p === null) return 'bg-slate-200';
+              return p >= 70 ? 'bg-success' : p >= 40 ? 'bg-highlight' : 'bg-error';
             },
 
             // Leaderboard yang sedang dipilih: minggu ini atau total
@@ -231,6 +274,77 @@ export const UserDashboard = ({ username }: { username: string }) => {
                   <i class="bi bi-buildings"></i> <span x-text="missions.bonus ? 'Jelajahi Kota Logos' : 'Kerjakan di Kota Logos'"></span>
                 </a>
               </div>
+            </section>
+          </template>
+
+          <!-- Kemampuanku (tahap 11): persen benar per bentuk soal, tema terkuat/terlemah, saran gedung -->
+          <template x-if="kemampuan">
+            <section id="kemampuan" class="scroll-mt-24 bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="kemampuan-title">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <h3 id="kemampuan-title" class="text-sm font-black text-primary uppercase tracking-widest flex items-center gap-2">
+                  <div class="w-1.5 h-4 bg-highlight rounded-full"></div> Kemampuanku
+                </h3>
+                <span class="text-xs font-black px-3 py-1 rounded-full bg-primary/10 text-primary" x-text="kemampuan.total + ' soal dijawab di gedung Kota'"></span>
+              </div>
+
+              <template x-if="!kemampuan.cukup">
+                <div class="text-center py-6 max-w-md mx-auto">
+                  <div class="mx-auto h-14 w-14 rounded-2xl bg-highlight text-primary flex items-center justify-center text-3xl"><i class="bi bi-radar"></i></div>
+                  <p class="mt-3 font-bold text-slate-700">Grafik kemampuanmu muncul setelah menjawab ${MIN_GRAFIK} soal di gedung Kota.</p>
+                  <div class="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-accent rounded-full" :style="'width:' + Math.min(100, kemampuan.total * ${100 / MIN_GRAFIK}) + '%'"></div></div>
+                  <p class="mt-1 text-xs text-slate-500" x-text="kemampuan.total + ' dari ${MIN_GRAFIK} soal'"></p>
+                  <a href="/kota?ke=GERBANG" class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white font-black text-xs rounded-xl transition-colors shadow-md"><i class="bi bi-play-fill"></i> Mulai di Penjaga Gerbang</a>
+                </div>
+              </template>
+
+              <template x-if="kemampuan.cukup">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  <div class="relative h-64 sm:h-72">
+                    <canvas id="kemampuanCanvas" role="img" aria-label="Grafik radar persen jawaban benar per bentuk soal. Angkanya juga tertulis di daftar sebelah."></canvas>
+                  </div>
+                  <div class="space-y-5">
+                    <ul class="space-y-3">
+                      <template x-for="b in kemampuan.perBentuk" :key="b.bentuk">
+                        <li>
+                          <div class="flex items-baseline justify-between gap-2">
+                            <p class="text-sm font-bold text-slate-800"><span x-text="b.label"></span> <span class="text-[11px] font-semibold text-slate-400" x-text="'· ' + b.gedung"></span></p>
+                            <span class="shrink-0 text-xs font-black" :class="b.persen === null ? 'text-slate-400' : 'text-primary'" x-text="b.persen === null ? 'Belum dicoba' : b.persen + '% benar'"></span>
+                          </div>
+                          <div class="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" :class="warnaPersen(b.persen)" :style="'width:' + (b.persen || 0) + '%'"></div></div>
+                          <p class="mt-0.5 text-[11px] text-slate-400" x-show="b.dijawab" x-text="b.benar + ' benar dari ' + b.dijawab + ' soal'"></p>
+                        </li>
+                      </template>
+                    </ul>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" x-show="kemampuan.temaKuat.length || kemampuan.temaLemah.length">
+                      <div class="rounded-xl bg-success/5 border border-success/20 p-3" x-show="kemampuan.temaKuat.length">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-success mb-1.5"><i class="bi bi-hand-thumbs-up-fill"></i> Tema terkuat</p>
+                        <ul class="space-y-1">
+                          <template x-for="t in kemampuan.temaKuat" :key="t.label + t.tema">
+                            <li class="flex justify-between gap-2 text-xs"><span class="text-slate-700 font-semibold truncate" :title="t.label" x-text="t.tema"></span><span class="shrink-0 font-black text-success" x-text="t.persen + '%'"></span></li>
+                          </template>
+                        </ul>
+                      </div>
+                      <div class="rounded-xl bg-error/5 border border-error/20 p-3" x-show="kemampuan.temaLemah.length">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-error mb-1.5"><i class="bi bi-arrow-repeat"></i> Perlu dilatih</p>
+                        <ul class="space-y-1">
+                          <template x-for="t in kemampuan.temaLemah" :key="t.label + t.tema">
+                            <li class="flex justify-between gap-2 text-xs"><span class="text-slate-700 font-semibold truncate" :title="t.label" x-text="t.tema"></span><span class="shrink-0 font-black text-error" x-text="t.persen + '%'"></span></li>
+                          </template>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <template x-if="kemampuan.saran">
+                      <div class="rounded-xl bg-highlight/20 border border-highlight p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                        <p class="flex-1 text-sm text-slate-700"><i class="bi bi-lightbulb-fill text-accent"></i>
+                          <span x-text="kemampuan.saran.alasan === 'BELUM' ? 'Kamu belum pernah mencoba ' + kemampuan.saran.gedung + '. Yuk, coba!' : 'Latih lagi di ' + kemampuan.saran.gedung + ': bentuk soal ini paling sering kamu jawab salah.'"></span></p>
+                        <a :href="'/kota?ke=' + kemampuan.saran.ke" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white font-black text-xs rounded-xl transition-colors shadow-md"><i class="bi bi-signpost-split-fill"></i> <span x-text="'Ke ' + kemampuan.saran.gedung"></span></a>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
             </section>
           </template>
 
