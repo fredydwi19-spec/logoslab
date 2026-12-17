@@ -70,6 +70,20 @@ describe("Hak akses", () => {
     expect(res.status).toBe(404);
   });
 
+  it("unduhan data kolaborasi hanya untuk Ketua Tim", async () => {
+    for (const jenis of ["paket", "riwayat"]) {
+      expect((await fetch(`${BASE_URL}/api/dashboard/kolaborasi.csv?jenis=${jenis}`)).status).toBe(403);
+      for (const role of ["USER", "PEMBUAT_GAME", "PAKAR"]) {
+        const res = await fetch(`${BASE_URL}/api/dashboard/kolaborasi.csv?jenis=${jenis}`, { headers: { cookie: await loginCookie(role) } });
+        expect(res.status).toBe(403);
+      }
+      const res = await fetch(`${BASE_URL}/api/dashboard/kolaborasi.csv?jenis=${jenis}`, { headers: { cookie: await loginCookie("KETUA_TIM") } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/csv");
+      expect(res.headers.get("content-disposition")).toContain(`kolaborasi-${jenis}-`);
+    }
+  });
+
   it("endpoint debug CSV sudah tidak ada", async () => {
     const res = await post("/api/bank-soal/debug-csv", {}, await loginCookie("KETUA_TIM"));
     expect(res.status).toBe(404);

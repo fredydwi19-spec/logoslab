@@ -17,7 +17,7 @@
 - Belum ada wadah tempat pakar, guru, dan mahasiswa bisa bersama-sama menyusun, meninjau, dan menerbitkan konten belajar Alkitab yang akurat secara teologis.
 
 ## 03 Tujuan
-Pada awal semester genap 2027 (sekitar Februari 2027), 10 game dan materi terbit lewat alur review tim, 100 mahasiswa terdaftar sebagai Pengguna, dan 30 pengguna aktif menyelesaikan minimal satu game atau materi per minggu.
+Pada awal semester genap 2027 (sekitar Februari 2027), 10 paket soal dan materi terbit lewat alur review tim, 100 mahasiswa terdaftar sebagai Pengguna, dan 30 pengguna aktif menyelesaikan minimal satu permainan di gedung Kota atau satu materi per minggu.
 
 ## 04 Pengguna dan Hak Akses
 | Peran | Siapa orangnya | Boleh melakukan |
@@ -135,6 +135,12 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
     - Lencana Tamat Game di database sudah tidak ada (ikut terhapus bersama proyek "Tes"). Angka "Passing Rate" di dashboard Ketua Tim yang memakai lencana ini disusun ulang pada tahap 7.
   - [x] 6d. Hapus proyek uji coba "Tes" (id 16) beserta datanya (disetujui pemilik 17 Des 2026): 30 soal, 7 skor, 9 sesi main, 1 duel, 3 jurnal, 66 catatan main, 3 pencapaian, 12 notifikasi, 7 riwayat review, 3 obrolan.
 - [ ] 7. Dashboard dan data penelitian (KPI paket, unduh data kolaborasi CSV); target "10 paket soal dan materi terbit".
+  - [x] 7a. Dashboard tim dari riwayat review (17 Des 2026):
+    - **Ketua:** bagian baru **Kolaborasi Tim**: jumlah Paket Soal dan Materi per status (Draf, Di Pakar, Revisi, Di Ketua, Terbit, Ditarik), soal terbit di Bank per bentuk (dan soal lama yang belum ditinjau), rata-rata lama tiap tahap (penyusunan, review Pakar per kiriman, perbaikan setelah revisi, review Ketua, sampai terbit, revisi per paket terbit), dan tabel kontribusi anggota tim (ditugaskan, terbit, revisi, rata-rata review Pakar, aktivitas 30 hari).
+    - **Unduh CSV** (hanya Ketua): "CSV per paket" (satu baris per paket/materi: penyusun, Pakar, tanggal, jumlah kirim, revisi Pakar/Ketua, pesan diskusi, lama tiap tahap dalam jam) dan "CSV riwayat review" (satu baris per langkah: waktu WITA, langkah, oleh siapa, jeda dari langkah sebelumnya, catatan Pakar/Ketua).
+    - Target uji coba menjadi **"10 paket soal dan materi terbit"**; pemain aktif dan angka lain di dashboard Ketua dihitung dari permainan di gedung Kota. Sumbu "Passing Rate" = persentase ujian Penjaga Gerbang yang lulus; "Game Variety" menjadi "Ragam Bentuk Soal" (bentuk soal yang punya Paket Soal terbit).
+    - **Pembuat Soal/Materi dan Pakar:** rata-rata waktu sampai terbit, rata-rata waktu review, jumlah revisi, dan urutan kecepatan kini dihitung dari riwayat review (sebelumnya selalu 0 karena kolom waktu mulai/selesai dan jumlah revisi di tabel proyek tidak pernah diisi). Kartu Pakar "Menunggu Tinjauan Saya" = paket yang sedang menunggu keputusannya. Bagian "Paling Sering Dimainkan" diganti **Soal Saya di Bank Soal** (Pembuat) dan **Soal Tinjauan Saya di Bank Soal** (Pakar).
+  - [ ] 7b. Catatan jawaban per soal di semua gedung (keputusan pemilik 17 Des 2026): Pembuat melihat soalnya dimainkan berapa kali dan seberapa sulit; data ikut bisa diunduh untuk penelitian.
 - [ ] 8. Paket awal dari soal Bank lama untuk ditinjau Pakar.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
@@ -186,11 +192,11 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adve
 
 ## 07 Ukuran Keberhasilan
 Target uji coba sampai awal semester genap 2027 (sekitar Februari 2027). Semua angka diukur dari data yang sudah tercatat di sistem:
-- 10 game dan materi berstatus PUBLISHED.
+- 10 paket soal dan materi terbit lewat alur review (Pembuat → Pakar → Ketua), berstatus PUBLISHED.
 - 100 akun Pengguna (`USER`) terdaftar.
-- 30 pengguna menyelesaikan minimal satu game atau materi per minggu.
+- 30 pengguna menyelesaikan minimal satu permainan di gedung Kota atau satu materi per minggu.
 - Tidak ada konten yang terbit tanpa persetujuan Pakar.
-- Dipantau juga: jumlah proyek yang terbit per bulan dan rata-rata waktu dari DRAFT sampai PUBLISHED.
+- Dipantau juga: jumlah paket/materi yang terbit per bulan, rata-rata waktu dari penugasan sampai terbit, lama tiap tahap review, dan jumlah revisi (bagian "Kolaborasi Tim" di dashboard Ketua, bisa diunduh sebagai CSV).
 
 ## 08 Batasan dan Ketentuan
 - **Data pribadi/rahasia:** ada. Email, password (disimpan dalam bentuk hash), foto profil, skor, dan jurnal refleksi pengguna. Jurnal refleksi bersifat pribadi dan hanya boleh dilihat pemiliknya. Data pengguna tidak boleh tampil di halaman publik selain nama tampilan.

@@ -471,19 +471,19 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Proyek Ditugaskan</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Paket &amp; Materi Ditugaskan</p>
                 <p class="text-2xl font-black text-primary" x-text="analytics.reviewerKpi.totalAssignedReviews"></p>
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Proyek Sedang Ditinjau</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Menunggu Tinjauan Saya</p>
                 <p class="text-2xl font-black text-accent" x-text="analytics.reviewerKpi.pendingReviewsCount"></p>
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Waktu Review</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Waktu Review (per kiriman)</p>
                 <p class="text-sm font-black text-green-600 mt-2" x-text="analytics.reviewerKpi.avgReviewTimeFormatted"></p>
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi per Proyek</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi Diberikan</p>
                 <p class="text-2xl font-black text-purple-600" x-text="analytics.reviewerKpi.avgRevisionPerProject"></p>
               </div>
             </div>
@@ -498,7 +498,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               </div>
               <div class="max-h-48 overflow-y-auto">
                 <template x-if="analytics.reviewerKpi.speedRankedReviews.length === 0">
-                  <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada proyek yang direview.</div>
+                  <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada paket atau materi yang ditinjau.</div>
                 </template>
                 <table class="w-full text-left border-collapse" x-show="analytics.reviewerKpi.speedRankedReviews.length > 0">
                   <tbody>
@@ -519,26 +519,21 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
 
           <!-- SECTION 3: POPULARITY & ENGAGEMENT SHOWCASE -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Top Played Games -->
+            <!-- Soal yang ditinjau dan sudah terbit di Bank Soal -->
             <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
               <div class="flex items-center gap-3 mb-4">
                 <span class="h-6 w-1.5 bg-highlight rounded-full"></span>
-                <h3 class="text-sm font-bold text-primary uppercase tracking-widest">Paket Soal Paling Sering Dimainkan</h3>
+                <h3 class="text-sm font-bold text-primary uppercase tracking-widest">Soal Tinjauan Saya di Bank Soal</h3>
               </div>
-              <div class="space-y-3">
-                <template x-if="analytics.popularityMetrics.topPlayedGames.length === 0">
-                  <div class="text-xs text-slate-400 italic">Belum ada data permainan.</div>
-                </template>
-                <template x-for="(game, i) in analytics.popularityMetrics.topPlayedGames" :key="i">
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <div class="flex items-center gap-3">
-                      <div class="text-lg opacity-50">🎮</div>
-                      <h4 class="text-sm font-semibold text-slate-700" x-text="game.title"></h4>
-                    </div>
-                    <div class="text-xs font-black bg-blue-100 text-blue-800 px-3 py-1 rounded-full"><span x-text="game.playCount"></span>x Dimainkan</div>
+              <div class="grid grid-cols-2 gap-3">
+                <template x-for="b in (analytics.soalDitinjau || [])" :key="b.bentuk">
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="b.label"></p>
+                    <p class="text-xl font-black text-primary leading-tight"><span x-text="b.terbit"></span> <span class="text-xs font-bold text-slate-400" x-text="b.satuan"></span></p>
                   </div>
                 </template>
               </div>
+              <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal yang Anda setujui dan sudah terbit, dimainkan di gedung Kota Logos.</p>
             </div>
             
             <!-- Top Accessed Materials -->

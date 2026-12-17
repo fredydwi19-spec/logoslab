@@ -357,7 +357,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
                 <p class="text-2xl font-black text-accent" x-text="analytics.creatorKpi.activeMaterialsCount"></p>
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Waktu Penyelesaian</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Sampai Terbit</p>
                 <p class="text-sm font-black text-green-600 mt-2" x-text="analytics.creatorKpi.avgCompletionTimeFormatted"></p>
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
@@ -376,7 +376,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
               </div>
               <div class="max-h-48 overflow-y-auto">
                 <template x-if="analytics.creatorKpi.speedRankedMaterials.length === 0">
-                  <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada proyek yang diselesaikan.</div>
+                  <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada materi yang terbit.</div>
                 </template>
                 <table class="w-full text-left border-collapse" x-show="analytics.creatorKpi.speedRankedMaterials.length > 0">
                   <tbody>

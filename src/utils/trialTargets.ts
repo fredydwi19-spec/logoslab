@@ -3,9 +3,9 @@
 import { APP_TIME_ZONE } from "./timezone";
 
 export const TRIAL_TARGETS = {
-  published: 10,     // game dan materi berstatus PUBLISHED
+  published: 10,     // Paket Soal dan materi berstatus PUBLISHED (lewat alur review)
   players: 100,      // akun Pengguna (role USER) terdaftar
-  weeklyActive: 30,  // pemain yang menyelesaikan minimal satu level game atau satu materi dalam seminggu
+  weeklyActive: 30,  // pemain yang menyelesaikan minimal satu permainan di gedung Kota atau satu materi dalam seminggu
   deadlineLabel: "Februari 2027" // awal semester genap 2027
 };
 

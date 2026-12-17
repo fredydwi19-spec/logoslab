@@ -11,6 +11,7 @@ export const KetuaTimDashboard = () => {
             funnel: [],
             heatmap: [],
             trial: null,
+            kolab: null,
             _chart: null,
 
             init: async function() {
@@ -24,6 +25,7 @@ export const KetuaTimDashboard = () => {
                 this.funnel  = d.funnelChart || [];
                 this.heatmap = d.heatmap     || [];
                 this.trial   = d.trial       || null;
+                this.kolab   = d.kolaborasi  || null;
                 this.kpiLoading = false;
                 var self = this;
                 this.$nextTick(function() { self.drawSpider(d.spiderChart || {}); });
@@ -40,7 +42,7 @@ export const KetuaTimDashboard = () => {
                 var canvas = document.getElementById('kpiSpiderCanvas');
                 if (!canvas) return;
                 if (this._chart) { this._chart.destroy(); this._chart = null; }
-                var labels = sd.labels || ['Content Velocity','Expert Responsiveness','User Engagement','Passing Rate','Game Variety'];
+                var labels = sd.labels || ['Content Velocity','Expert Responsiveness','User Engagement','Passing Rate','Ragam Bentuk Soal'];
                 var data   = sd.data   || [0,0,0,0,0];
                 // Di layar HP label panjang dipecah per kata agar tidak terpotong di tepi grafik
                 var isNarrow = window.innerWidth < 640;
@@ -252,7 +254,7 @@ export const KetuaTimDashboard = () => {
                 <div class="flex items-center gap-3">
                   <div class="shrink-0 w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><i class="bi bi-collection-play-fill"></i></div>
                   <div class="flex-1 min-w-0">
-                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Game &amp; materi terbit</p>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Paket soal &amp; materi terbit</p>
                     <p class="text-lg font-black text-primary leading-tight"><span x-text="trial && trial.published.value"></span><span class="text-sm text-slate-400"> / <span x-text="trial && trial.published.target"></span></span></p>
                   </div>
                   <template x-if="trial && trial.published.percent >= 100"><span class="shrink-0 rounded-full bg-success/10 text-success text-[10px] font-black uppercase tracking-widest px-2 py-1"><i class="bi bi-check-circle-fill"></i> Tercapai</span></template>
@@ -260,7 +262,7 @@ export const KetuaTimDashboard = () => {
                 <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Kemajuan konten terbit" :aria-valuenow="trial && trial.published.percent" aria-valuemin="0" aria-valuemax="100">
                   <div class="h-full rounded-full" :class="trial && trial.published.percent >= 100 ? 'bg-success' : 'bg-highlight'" :style="'width:' + (trial ? trial.published.percent : 0) + '%'"></div>
                 </div>
-                <p class="mt-2 text-[11px] text-slate-500"><span x-text="trial && trial.published.games"></span> game · <span x-text="trial && trial.published.materi"></span> materi</p>
+                <p class="mt-2 text-[11px] text-slate-500"><span x-text="trial && trial.published.games"></span> paket soal · <span x-text="trial && trial.published.materi"></span> materi · lewat review Pakar dan Ketua</p>
               </div>
 
               <!-- Pemain terdaftar -->
@@ -292,7 +294,7 @@ export const KetuaTimDashboard = () => {
                 <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Kemajuan pemain aktif minggu ini" :aria-valuenow="trial && trial.weeklyActive.percent" aria-valuemin="0" aria-valuemax="100">
                   <div class="h-full rounded-full" :class="trial && trial.weeklyActive.percent >= 100 ? 'bg-success' : 'bg-highlight'" :style="'width:' + (trial ? trial.weeklyActive.percent : 0) + '%'"></div>
                 </div>
-                <p class="mt-2 text-[11px] text-slate-500">Menyelesaikan minimal 1 level game atau 1 materi · minggu lalu: <span class="font-bold text-primary" x-text="trial && trial.weeklyActive.lastWeek"></span> pemain</p>
+                <p class="mt-2 text-[11px] text-slate-500">Menyelesaikan minimal 1 permainan di gedung Kota atau 1 materi · minggu lalu: <span class="font-bold text-primary" x-text="trial && trial.weeklyActive.lastWeek"></span> pemain</p>
               </div>
 
               <!-- Semua konten lewat Pakar -->
@@ -338,10 +340,103 @@ export const KetuaTimDashboard = () => {
                   <span x-text="trial && trial.averageDays !== null ? (trial.averageDays < 1 ? '< 1' : String(trial.averageDays).replace('.', ',')) : '–'"></span>
                   <span class="text-sm font-bold text-slate-400" x-show="trial && trial.averageDays !== null">hari</span>
                 </p>
-                <p class="mt-2 text-[11px] text-slate-500 leading-snug">Dari proyek dibuat sampai pertama kali terbit<span x-show="trial && trial.averageBasis > 0">, rata-rata dari <span x-text="trial && trial.averageBasis"></span> proyek</span>.</p>
-                <p x-show="trial && trial.averageBasis === 0" class="mt-1 text-[11px] text-slate-500">Belum ada proyek yang terbit lewat persetujuan Ketua.</p>
+                <p class="mt-2 text-[11px] text-slate-500 leading-snug">Dari penugasan dibuat sampai pertama kali terbit<span x-show="trial && trial.averageBasis > 0">, rata-rata dari <span x-text="trial && trial.averageBasis"></span> paket/materi</span>.</p>
+                <p x-show="trial && trial.averageBasis === 0" class="mt-1 text-[11px] text-slate-500">Belum ada paket atau materi yang terbit lewat persetujuan Ketua.</p>
                 <p x-show="trial && trial.undated > 0" class="mt-auto pt-2 text-[10px] text-slate-400"><span x-text="trial && trial.undated"></span> konten terbit tanpa catatan tanggal (data lama) tidak ikut dihitung.</p>
               </div>
+            </div>
+          </section>
+
+          <!-- Kolaborasi tim (dari riwayat review): status paket, soal terbit, lama tiap tahap, kontribusi anggota -->
+          <section x-show="kolab" class="bg-white rounded-2xl p-5 sm:p-6 shadow-lg border border-slate-100" aria-labelledby="kolab-title">
+            <div class="flex flex-col md:flex-row md:items-center gap-3 mb-1">
+              <div class="flex items-center gap-3 flex-1">
+                <div class="h-6 w-1.5 bg-primary rounded-full"></div>
+                <h3 id="kolab-title" class="text-sm font-black text-primary uppercase tracking-widest">Kolaborasi Tim</h3>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a href="/api/dashboard/kolaborasi.csv?jenis=paket" download class="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV per paket</a>
+                <a href="/api/dashboard/kolaborasi.csv?jenis=riwayat" download class="inline-flex items-center gap-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white px-3 py-2 text-[11px] font-black uppercase tracking-widest transition-colors"><i class="bi bi-download"></i> CSV riwayat review</a>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mb-5">Dihitung dari riwayat review (kirim, revisi, setuju, terbit). File CSV bisa dibuka di Excel atau Google Spreadsheet untuk bahan penelitian.</p>
+
+            <!-- Status paket dan materi -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <template x-for="grp in [{ key: 'paket', label: 'Paket Soal', icon: 'bi-collection' }, { key: 'materi', label: 'Materi', icon: 'bi-book-half' }]" :key="grp.key">
+                <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3"><i class="bi" :class="grp.icon"></i> <span x-text="grp.label"></span> · <span x-text="kolab ? kolab[grp.key].total : 0"></span> total</p>
+                  <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                    <template x-for="st in [['draf','Draf','text-slate-500'],['reviewPakar','Di Pakar','text-primary'],['revisi','Revisi','text-accent'],['menungguKetua','Di Ketua','text-primary'],['terbit','Terbit','text-success'],['ditarik','Ditarik','text-error']]" :key="st[0]">
+                      <div class="rounded-lg bg-white border border-slate-100 py-2">
+                        <p class="text-lg font-black leading-none" :class="st[2]" x-text="kolab ? kolab[grp.key][st[0]] : 0"></p>
+                        <p class="mt-1 text-[9px] font-bold uppercase tracking-wide text-slate-400" x-text="st[1]"></p>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Soal terbit di Bank per bentuk -->
+            <p class="mt-5 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Soal terbit di Bank Soal per bentuk</p>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <template x-for="b in (kolab ? kolab.soal : [])" :key="b.bentuk">
+                <div class="rounded-xl border border-slate-100 p-3">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="b.label"></p>
+                  <p class="text-xl font-black text-primary leading-tight"><span x-text="b.terbit"></span> <span class="text-xs font-bold text-slate-400" x-text="b.satuan"></span></p>
+                  <p class="text-[10px] text-slate-400 mt-1">+ <span x-text="b.lama"></span> <span x-text="b.satuan"></span> lama, belum ditinjau</p>
+                </div>
+              </template>
+            </div>
+
+            <!-- Lama tiap tahap -->
+            <p class="mt-5 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Rata-rata lama tiap tahap</p>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <template x-for="t in (kolab ? [
+                ['Penyusunan', kolab.tahap.penyusunan, 'penugasan sampai dikirim'],
+                ['Review Pakar', kolab.tahap.reviewPakar, 'per kiriman'],
+                ['Perbaikan', kolab.tahap.perbaikan, 'revisi sampai kirim lagi'],
+                ['Review Ketua', kolab.tahap.reviewKetua, 'setelah Pakar setuju'],
+                ['Sampai terbit', kolab.tahap.hariSampaiTerbit === null ? '–' : String(kolab.tahap.hariSampaiTerbit).replace('.', ',') + ' hari', kolab.tahap.jumlahTerbit + ' terbit'],
+                ['Revisi / terbit', kolab.tahap.revisiPerTerbit === null ? '–' : String(kolab.tahap.revisiPerTerbit).replace('.', ',') + ' kali', 'Pakar + Ketua']
+              ] : [])" :key="t[0]">
+                <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="t[0]"></p>
+                  <p class="text-base font-black text-primary leading-tight mt-1" x-text="t[1]"></p>
+                  <p class="text-[10px] text-slate-400 mt-1" x-text="t[2]"></p>
+                </div>
+              </template>
+            </div>
+
+            <!-- Kontribusi per anggota tim -->
+            <div class="mt-5 flex flex-wrap items-baseline gap-x-3 mb-2">
+              <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Kontribusi anggota tim</p>
+              <p class="text-[11px] text-slate-500"><span class="font-black text-primary" x-text="kolab ? kolab.kontributorAktif : 0"></span> dari <span x-text="kolab ? kolab.jumlahAnggota : 0"></span> anggota aktif 30 hari terakhir</p>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-100">
+              <table class="w-full min-w-[640px] text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  <tr>
+                    <th class="p-3">Nama</th><th class="p-3">Peran</th><th class="p-3 text-center">Ditugaskan</th><th class="p-3 text-center">Terbit</th>
+                    <th class="p-3 text-center">Revisi</th><th class="p-3">Rata-rata review</th><th class="p-3 text-center">Aksi 30 hari</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="a in (kolab ? kolab.anggota : [])" :key="a.name + a.role">
+                    <tr class="border-t border-slate-100">
+                      <td class="p-3 font-bold text-primary" x-text="a.name"></td>
+                      <td class="p-3 text-slate-500" x-text="a.role === 'PAKAR' ? 'Pakar' : a.role === 'PEMBUAT_MATERI' ? 'Pembuat Materi' : 'Pembuat Soal'"></td>
+                      <td class="p-3 text-center font-bold" x-text="a.ditugaskan"></td>
+                      <td class="p-3 text-center font-bold text-success" x-text="a.terbit"></td>
+                      <td class="p-3 text-center" x-text="a.role === 'PAKAR' ? a.revisiDiberikan + ' diberikan' : a.revisiDiterima + ' diterima'"></td>
+                      <td class="p-3 text-slate-500" x-text="a.role === 'PAKAR' ? a.rataReviewPakar : '–'"></td>
+                      <td class="p-3 text-center"><span class="inline-block min-w-[2rem] rounded-full px-2 py-0.5 font-black" :class="a.aksi30 > 0 ? 'bg-success/10 text-success' : 'bg-slate-100 text-slate-400'" x-text="a.aksi30"></span></td>
+                    </tr>
+                  </template>
+                  <tr x-show="kolab && kolab.anggota.length === 0"><td colspan="7" class="p-4 text-center text-slate-400 italic">Belum ada anggota tim.</td></tr>
+                </tbody>
+              </table>
             </div>
           </section>
 

@@ -1,15 +1,24 @@
 import { db } from "../db/db";
-import { projects, users, reviewsHistory, achievements, materiReadProgress, userScores } from "../db/schema";
+import { projects, users, reviewsHistory, achievements, materiReadProgress, gerbangAttempts } from "../db/schema";
 import { eq, and, sql, gte } from "drizzle-orm";
 import { weekStart } from "../utils/timezone";
 import { TRIAL_TARGETS, targetPercent, publishedPerMonth, averageDays } from "../utils/trialTargets";
+import { ringkasanKolaborasiKetua } from "./kolaborasiService";
+
+// Pemain yang menyelesaikan permainan di gedung Kota (satu baris = satu permainan selesai, kolom user_id & created_at).
+// Arena Duel: penantang (baris dibuat saat ia selesai).
+const KOTA_PLAYS = sql`
+  SELECT user_id, created_at FROM gerbang_attempts
+  UNION ALL SELECT user_id, created_at FROM tembok_rounds
+  UNION ALL SELECT user_id, created_at FROM kota_game_results
+  UNION ALL SELECT challenger_id AS user_id, created_at FROM quiz_duels`;
 
 /**
  * Pantauan target uji coba (docs/PRD.md bagian 07). Semua angka dihitung dari data yang tercatat:
- * - Konten terbit: proyek berstatus PUBLISHED.
+ * - Konten terbit: Paket Soal dan materi berstatus PUBLISHED (lewat alur review Pembuat -> Pakar -> Ketua).
  * - Pemain terdaftar: akun role USER.
- * - Pemain aktif per minggu (Senin 00.00 WITA): pemain role USER yang menyelesaikan minimal satu level game
- *   (level_attempts.finished_at) atau membaca materi sampai tuntas (selesai atau minimal 80%), seperti misi harian.
+ * - Pemain aktif per minggu (Senin 00.00 WITA): pemain role USER yang menyelesaikan minimal satu permainan di gedung Kota
+ *   (KOTA_PLAYS) atau membaca materi sampai tuntas (selesai atau minimal 80%), seperti misi harian.
  * - Tanggal terbit: persetujuan pertama Ketua Tim (reviews_history ACCEPT oleh KETUA_TIM).
  * - Persetujuan Pakar: ada catatan ACCEPT dari akun Pakar di reviews_history.
  */
@@ -35,8 +44,8 @@ export async function getTrialTargets(now = new Date()) {
   const activeBetween = async (from: Date, to: Date) => {
     const [rows]: any = await db.execute(sql`
       SELECT COUNT(DISTINCT t.user_id) AS n FROM (
-        SELECT la.user_id FROM level_attempts la
-        WHERE la.user_id IS NOT NULL AND la.finished_at >= ${from} AND la.finished_at < ${to}
+        SELECT k.user_id FROM (${KOTA_PLAYS}) k
+        WHERE k.created_at >= ${from} AND k.created_at < ${to}
         UNION
         SELECT mp.user_id FROM materi_read_progress mp
         WHERE mp.updated_at >= ${from} AND mp.updated_at < ${to}
@@ -120,13 +129,14 @@ export async function getDashboardKpiSummary() {
     .from(users);
   const totalUsers = Number(totalUsersResult[0]?.count ?? 0);
 
-  // 4. Live User Online (proxy: user yang punya record progress diperbarui dalam 15 menit terakhir)
+  // 4. Live User Online (perkiraan: pemain yang membaca materi atau menyelesaikan permainan Kota dalam 15 menit terakhir)
   const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
-  const liveUsersResult = await db
-    .select({ count: sql<number>`count(DISTINCT ${materiReadProgress.userId})` })
-    .from(materiReadProgress)
-    .where(gte(materiReadProgress.updatedAt, fifteenMinutesAgo));
-  const liveUsers = Number(liveUsersResult[0]?.count ?? 0);
+  const [liveRows]: any = await db.execute(sql`
+    SELECT COUNT(DISTINCT t.user_id) AS n FROM (
+      SELECT user_id FROM materi_read_progress WHERE updated_at >= ${fifteenMinutesAgo}
+      UNION SELECT k.user_id FROM (${KOTA_PLAYS}) k WHERE k.created_at >= ${fifteenMinutesAgo}
+    ) t`);
+  const liveUsers = Number(liveRows?.[0]?.n ?? 0);
 
   // === MIDDLE ROW: Spider Chart 5 Sumbu ===
 
@@ -167,30 +177,24 @@ export async function getDashboardKpiSummary() {
     ? Math.min(100, Math.round((pakarReviewedRecently / totalReviewBase) * 100))
     : 100;
 
-  // Sumbu 3: User Engagement — persentase user yang punya progress materi (isCompleted atau scrollPercentage > 50%)
-  const engagedUsersResult = await db
-    .select({ count: sql<number>`count(DISTINCT ${materiReadProgress.userId})` })
-    .from(materiReadProgress)
-    .where(
-      sql`${materiReadProgress.scrollPercentage} > 50 OR ${materiReadProgress.isCompleted} = 1`
-    );
-  const engagedUsers = Number(engagedUsersResult[0]?.count ?? 0);
+  // Sumbu 3: User Engagement — persentase pengguna yang membaca materi (selesai atau > 50%) atau bermain di gedung Kota
+  const [engagedRows]: any = await db.execute(sql`
+    SELECT COUNT(DISTINCT t.user_id) AS n FROM (
+      SELECT user_id FROM materi_read_progress WHERE scroll_percentage > 50 OR is_completed = 1
+      UNION SELECT k.user_id FROM (${KOTA_PLAYS}) k
+    ) t`);
+  const engagedUsers = Number(engagedRows?.[0]?.n ?? 0);
   const userEngagementScore = totalUsers > 0
     ? Math.min(100, Math.round((engagedUsers / totalUsers) * 100))
     : 0;
 
-  // Sumbu 4: Passing Rate — persentase user yang klaim achievement GAME_SELESAI
-  const achievementUsersResult = await db
-    .select({ count: sql<number>`count(DISTINCT ${achievements.userId})` })
-    .from(achievements)
-    .where(eq(achievements.achievementType, "GAME_SELESAI"));
-  const achievementUsers = Number(achievementUsersResult[0]?.count ?? 0);
-  const passingRateScore = totalUsers > 0
-    ? Math.min(100, Math.round((achievementUsers / totalUsers) * 100))
-    : 0;
+  // Sumbu 4: Passing Rate — persentase ujian Penjaga Gerbang yang lulus (sejak 17 Des 2026; dulu lencana Tamat Game)
+  const [gateRow] = await db.select({ n: sql<number>`count(*)`, passed: sql<number>`sum(${gerbangAttempts.passed})` }).from(gerbangAttempts);
+  const gateTotal = Number(gateRow?.n ?? 0);
+  const passingRateScore = gateTotal > 0 ? Math.min(100, Math.round((Number(gateRow?.passed ?? 0) / gateTotal) * 100)) : 0;
 
-  // Sumbu 5: Game Variety — persentase jenis game (Quiz, Fill the Blank, Word Search, Crossword)
-  // yang sudah punya minimal satu game terbit
+  // Sumbu 5: Ragam Bentuk Soal — persentase bentuk soal (Quiz, Fill the Blank, Word Search, TTS)
+  // yang sudah punya minimal satu Paket Soal terbit
   const gameTypes = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD"];
   const publishedTypeResult = await db
     .selectDistinct({ gameType: projects.gameType })
@@ -215,11 +219,9 @@ export async function getDashboardKpiSummary() {
     );
   const passedScroll = Number(passedScrollResult[0]?.count ?? 0);
 
-  // Stage 3: Mencoba Kuis (punya record di userScores)
-  const triedQuizResult = await db
-    .select({ count: sql<number>`count(DISTINCT ${userScores.userId})` })
-    .from(userScores);
-  const triedQuiz = Number(triedQuizResult[0]?.count ?? 0);
+  // Stage 3: Bermain di gedung Kota (minimal satu permainan selesai)
+  const [playedRows]: any = await db.execute(sql`SELECT COUNT(DISTINCT k.user_id) AS n FROM (${KOTA_PLAYS}) k`);
+  const triedQuiz = Number(playedRows?.[0]?.n ?? 0);
 
   // Stage 4: Klaim Achievement (punya record achievement)
   const claimedAchievementResult = await db
@@ -230,12 +232,12 @@ export async function getDashboardKpiSummary() {
   const funnelData = [
     { label: "Membuka Materi", value: openedMateri, color: "#1A237E" },
     { label: "Lolos Scroll Tracker", value: passedScroll, color: "#1565C0" },
-    { label: "Mencoba Kuis", value: triedQuiz, color: "#FFC107" },
+    { label: "Bermain di Kota", value: triedQuiz, color: "#FFC107" },
     { label: "Klaim Achievement", value: claimedAchievement, color: "#FF5722" },
   ];
 
   // === BOTTOM ROW: Heatmap Aktivitas 7 Hari Terakhir ===
-  // Hitung jumlah aktivitas (update progress) per hari selama 7 hari terakhir
+  // Hitung jumlah aktivitas per hari selama 7 hari terakhir: pembaruan baca materi + permainan selesai di gedung Kota
   const heatmapData: { date: string; count: number }[] = [];
   for (let i = 6; i >= 0; i--) {
     const dayStart = new Date();
@@ -244,16 +246,13 @@ export async function getDashboardKpiSummary() {
     const dayEnd = new Date(dayStart);
     dayEnd.setHours(23, 59, 59, 999);
 
-    const dayResult = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(materiReadProgress)
-      .where(
-        sql`${materiReadProgress.updatedAt} BETWEEN ${dayStart} AND ${dayEnd}`
-      );
+    const [dayRows]: any = await db.execute(sql`
+      SELECT (SELECT COUNT(*) FROM materi_read_progress WHERE updated_at BETWEEN ${dayStart} AND ${dayEnd})
+           + (SELECT COUNT(*) FROM (${KOTA_PLAYS}) k WHERE k.created_at BETWEEN ${dayStart} AND ${dayEnd}) AS count`);
 
     heatmapData.push({
       date: dayStart.toLocaleDateString("en-CA"), // YYYY-MM-DD menurut zona aplikasi (toISOString memakai UTC = sehari lebih awal)
-      count: Number(dayResult[0]?.count ?? 0),
+      count: Number(dayRows?.[0]?.count ?? 0),
     });
   }
 
@@ -270,7 +269,7 @@ export async function getDashboardKpiSummary() {
         "Expert Responsiveness",
         "User Engagement",
         "Passing Rate",
-        "Game Variety",
+        "Ragam Bentuk Soal",
       ],
       data: [
         contentVelocityScore,
@@ -283,5 +282,6 @@ export async function getDashboardKpiSummary() {
     funnelChart: funnelData,
     heatmap: heatmapData,
     trial: await getTrialTargets(),
+    kolaborasi: await ringkasanKolaborasiKetua(),
   };
 }

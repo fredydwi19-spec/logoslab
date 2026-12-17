@@ -27,8 +27,9 @@ import { Navbar } from "./views/components/Navbar";
 import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
 import { db } from "./db/db";
-import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, materiReadProgress, bankSoalQuiz, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
+import { users, projects, notifications, materiContents, materialSections, materialGlossary, materialAccessLogs, materiReadProgress, bankSoalQuiz, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
 import { contohToken } from "./utils/contohSoal";
+import { kinerjaPembuat, kinerjaPakar } from "./services/kolaborasiService";
 import { sumberOf } from "./utils/paketKota";
 import { KetuaTimDashboard } from "./views/components/KetuaTimDashboard";
 import { PembuatGameDashboard } from "./views/components/PembuatGameDashboard";
@@ -464,102 +465,29 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
             const allPublishedGames = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")));
             const allPublishedMaterials = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "MATERI"), eq(projects.status, "PUBLISHED")));
             
-            const creatorGames = await db.select().from(projects).where(and(eq(projects.type, "GAME"), eq(projects.idPembuat, userId)));
-            const activeGamesCount = creatorGames.filter(g => ["DRAFT", "REVIEW_PAKAR", "REVISI_PAKAR", "ACCEPTED_PAKAR", "REVIEW_KETUA", "REVISI_KETUA", "UNPUBLISHED"].includes(g.status)).length;
-            
-            let totalMinutes = 0;
-            let completedGamesCount = 0;
-            let speedRankedProjects: any[] = [];
-            
-            creatorGames.forEach(g => {
-              if (g.startedAt && g.completedAt) {
-                const durationMs = new Date(g.completedAt).getTime() - new Date(g.startedAt).getTime();
-                if (durationMs > 0) {
-                  completedGamesCount++;
-                  const mins = Math.floor(durationMs / 60000);
-                  totalMinutes += mins;
-                  
-                  speedRankedProjects.push({
-                    id: g.id,
-                    title: g.title,
-                    durationMins: mins,
-                    durationFormatted: `${Math.floor(mins / 1440)} Hari ${Math.floor((mins % 1440) / 60)} Jam ${mins % 60} Menit`
-                  });
-                }
-              }
-            });
-            
-            const avgMins = completedGamesCount > 0 ? Math.floor(totalMinutes / completedGamesCount) : 0;
-            const avgCompletionTimeFormatted = `${Math.floor(avgMins / 1440)} Hari ${Math.floor((avgMins % 1440) / 60)} Jam ${avgMins % 60} Menit`;
-            
-            const totalRevisions = creatorGames.reduce((acc, g) => acc + (g.revisionCount || 0), 0);
-            const avgRevisionCount = creatorGames.length > 0 ? (totalRevisions / creatorGames.length).toFixed(1) : 0;
-            
-            speedRankedProjects.sort((a, b) => a.durationMins - b.durationMins);
-            
-            const topPlayedRes = await db.select({ 
-              title: projects.title, 
-              playCount: sql<number>`count(${gamePlayLogs.id})` 
-            }).from(gamePlayLogs)
-              .innerJoin(projects, eq(gamePlayLogs.projectId, projects.id))
-              .where(eq(projects.idPembuat, userId))
-              .groupBy(projects.id)
-              .orderBy(desc(sql`count(${gamePlayLogs.id})`))
-              .limit(5);
-
+            // Angka kinerja dari riwayat review (src/services/kolaborasiService.ts)
+            const kinerja = await kinerjaPembuat(userId, "GAME");
             analyticsData = {
               globalStats: {
                 totalPublishedGames: allPublishedGames[0]?.count || 0,
                 totalPublishedMaterials: allPublishedMaterials[0]?.count || 0,
-                myPublishedGames: creatorGames.filter(g => g.status === "PUBLISHED").length
+                myPublishedGames: kinerja.terbit
               },
               creatorKpi: {
-                totalAssignedGames: creatorGames.length,
-                activeGamesCount,
-                avgCompletionTimeFormatted,
-                avgRevisionCount,
-                speedRankedProjects
+                totalAssignedGames: kinerja.total,
+                activeGamesCount: kinerja.aktif,
+                avgCompletionTimeFormatted: kinerja.avgCompletionTimeFormatted,
+                avgRevisionCount: kinerja.avgRevisionCount,
+                speedRankedProjects: kinerja.speedRanked
               },
-              popularityStats: {
-                topPlayedGames: topPlayedRes
-              }
+              soalSaya: kinerja.soal
             };
           } else if (userRole === "PEMBUAT_MATERI") {
             const allPublishedGames = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")));
             const allPublishedMaterials = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "MATERI"), eq(projects.status, "PUBLISHED")));
             
-            const creatorMaterials = await db.select().from(projects).where(and(eq(projects.type, "MATERI"), eq(projects.idPembuat, userId)));
-            const activeMaterialsCount = creatorMaterials.filter(m => ["DRAFT", "REVIEW_PAKAR", "REVISI_PAKAR", "ACCEPTED_PAKAR", "REVIEW_KETUA", "REVISI_KETUA", "UNPUBLISHED"].includes(m.status)).length;
-            
-            let totalMinutes = 0;
-            let completedMaterialsCount = 0;
-            let speedRankedMaterials: any[] = [];
-            
-            creatorMaterials.forEach(m => {
-              if (m.startedAt && m.completedAt) {
-                const durationMs = new Date(m.completedAt).getTime() - new Date(m.startedAt).getTime();
-                if (durationMs > 0) {
-                  completedMaterialsCount++;
-                  const mins = Math.floor(durationMs / 60000);
-                  totalMinutes += mins;
-                  
-                  speedRankedMaterials.push({
-                    id: m.id,
-                    title: m.title,
-                    durationMins: mins,
-                    durationFormatted: `${Math.floor(mins / 1440)} Hari ${Math.floor((mins % 1440) / 60)} Jam ${mins % 60} Menit`
-                  });
-                }
-              }
-            });
-            
-            const avgMins = completedMaterialsCount > 0 ? Math.floor(totalMinutes / completedMaterialsCount) : 0;
-            const avgCompletionTimeFormatted = `${Math.floor(avgMins / 1440)} Hari ${Math.floor((avgMins % 1440) / 60)} Jam ${avgMins % 60} Menit`;
-            
-            const totalRevisions = creatorMaterials.reduce((acc, m) => acc + (m.revisionCount || 0), 0);
-            const avgRevisionCount = creatorMaterials.length > 0 ? (totalRevisions / creatorMaterials.length).toFixed(1) : 0;
-            
-            speedRankedMaterials.sort((a, b) => a.durationMins - b.durationMins);
+            // Angka kinerja dari riwayat review (src/services/kolaborasiService.ts)
+            const kinerja = await kinerjaPembuat(userId, "MATERI");
 
             const topAccessedRes = await db.select({ 
               title: projects.title, 
@@ -575,14 +503,14 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
               globalStats: {
                 totalPublishedGames: allPublishedGames[0]?.count || 0,
                 totalPublishedMaterials: allPublishedMaterials[0]?.count || 0,
-                myPublishedMaterials: creatorMaterials.filter(m => m.status === "PUBLISHED").length
+                myPublishedMaterials: kinerja.terbit
               },
               creatorKpi: {
-                totalAssignedMaterials: creatorMaterials.length,
-                activeMaterialsCount,
-                avgCompletionTimeFormatted,
-                avgRevisionCount,
-                speedRankedMaterials
+                totalAssignedMaterials: kinerja.total,
+                activeMaterialsCount: kinerja.aktif,
+                avgCompletionTimeFormatted: kinerja.avgCompletionTimeFormatted,
+                avgRevisionCount: kinerja.avgRevisionCount,
+                speedRankedMaterials: kinerja.speedRanked
               },
               popularityStats: {
                 topAccessedMaterials: topAccessedRes
@@ -601,53 +529,17 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           allUsersData = await db.select({ id: users.id, name: users.name, role: users.role }).from(users);
 
           const pakarProjects = await db.select().from(projects).where(eq(projects.idPakar, userId));
-          const pendingReviewsCount = pakarProjects.filter(p => ["REVIEW_PAKAR", "REVISI_PAKAR"].includes(p.status)).length;
+          // Paket/materi yang sedang menunggu keputusan Pakar ini (bukan yang sedang direvisi Pembuat)
+          const pendingReviewsCount = pakarProjects.filter(p => p.status === "REVIEW_PAKAR").length;
           const completedReviewsCount = pakarProjects.filter(p => !["DRAFT", "REVIEW_PAKAR", "REVISI_PAKAR"].includes(p.status)).length;
           const approvedCount = pakarProjects.filter(p => ["ACCEPTED_PAKAR", "REVIEW_KETUA", "REVISI_KETUA", "PUBLISHED"].includes(p.status)).length;
           const approvalRatePercentage = pakarProjects.length > 0 ? Math.round((approvedCount / pakarProjects.length) * 100) : 0;
 
-          let totalMinutes = 0;
-          let speedRankedReviews: any[] = [];
-          let timeTrackedCount = 0;
-          
-          pakarProjects.forEach(p => {
-            const start = p.startedAt || p.createdAt;
-            const end = p.completedAt || p.updatedAt;
-            if (start && end && start !== end) {
-              const durationMs = new Date(end).getTime() - new Date(start).getTime();
-              if (durationMs > 0) {
-                timeTrackedCount++;
-                const mins = Math.floor(durationMs / 60000);
-                totalMinutes += mins;
-                speedRankedReviews.push({
-                  id: p.id,
-                  title: p.title,
-                  durationMins: mins,
-                  durationFormatted: `${Math.floor(mins / 1440)} Hari ${Math.floor((mins % 1440) / 60)} Jam ${mins % 60} Menit`
-                });
-              }
-            }
-          });
-
-          const totalRevisions = pakarProjects.reduce((acc, p) => acc + (p.revisionCount || 0), 0);
-          const avgRevisionPerProject = pakarProjects.length > 0 ? (totalRevisions / pakarProjects.length).toFixed(1) : 0;
-
-          const avgMins = timeTrackedCount > 0 ? Math.floor(totalMinutes / timeTrackedCount) : 0;
-          const avgReviewTimeFormatted = `${Math.floor(avgMins / 1440)} Hari ${Math.floor((avgMins % 1440) / 60)} Jam ${avgMins % 60} Menit`;
-          speedRankedReviews.sort((a, b) => a.durationMins - b.durationMins);
+          // Lama review dan revisi dari riwayat review (src/services/kolaborasiService.ts)
+          const kinerja = await kinerjaPakar(userId);
 
           const allPublishedGames = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")));
           const allPublishedMaterials = await db.select({ count: sql<number>`count(*)` }).from(projects).where(and(eq(projects.type, "MATERI"), eq(projects.status, "PUBLISHED")));
-
-          const topPlayedRes = await db.select({ 
-            title: projects.title, 
-            playCount: sql<number>`count(${gamePlayLogs.id})` 
-          }).from(gamePlayLogs)
-            .innerJoin(projects, eq(gamePlayLogs.projectId, projects.id))
-            .where(eq(projects.idPakar, userId))
-            .groupBy(projects.id)
-            .orderBy(desc(sql`count(${gamePlayLogs.id})`))
-            .limit(5);
 
           const topAccessedRes = await db.select({ 
             title: projects.title, 
@@ -668,13 +560,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
               totalAssignedReviews: pakarProjects.length,
               pendingReviewsCount,
               completedReviewsCount,
-              avgReviewTimeFormatted,
-              avgRevisionPerProject,
+              avgReviewTimeFormatted: kinerja.avgReviewTimeFormatted,
+              avgRevisionPerProject: kinerja.avgRevisionPerProject,
               approvalRatePercentage,
-              speedRankedReviews
+              speedRankedReviews: kinerja.speedRanked
             },
+            soalDitinjau: kinerja.soal,
             popularityMetrics: {
-              topPlayedGames: topPlayedRes,
               topAccessedMaterials: topAccessedRes
             }
           };
