@@ -44,7 +44,6 @@ export const projects = mysqlTable("projects", {
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   deadline: timestamp("deadline"),
-  thumbnailUrl: longtext("thumbnail_url"),
   idPembuat: bigint("id_pembuat", { mode: 'number', unsigned: true }).references(() => users.id).notNull(),
   idPakar: bigint("id_pakar", { mode: 'number', unsigned: true }).references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),

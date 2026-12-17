@@ -141,6 +141,13 @@
       "when": 1797432906520,
       "tag": "0019_paket_soal",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1797474007451,
+      "tag": "0020_hapus_thumbnail",
+      "breakpoints": true
     }
   ]
 }
