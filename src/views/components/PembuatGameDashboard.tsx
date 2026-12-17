@@ -36,6 +36,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             userFTBAnswers: [],
             saveTimeout: null,
             saveError: '', // pesan dari server bila soal gagal disimpan (soal lama tetap utuh)
+            stagingSkipped: [], // baris CSV yang dilewati saat impor: [{ baris, alasan }]
             stagingQuestions: [],
             activeLevel: 1,
             levelCount: 1,
@@ -286,46 +287,28 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               }
             },
 
-            downloadTemplate() {
-              let header = '', dummy = '';
-              if (this.activeProject.gameType === 'QUIZ') {
-                header = "question,optionA,optionB,optionC,optionD,correctAnswer,difficulty,explanation\\n";
-                dummy = "Siapa yang membaptis Yesus?,Yohanes Pembaptis,Petrus,Andreas,Yakobus,A,MUDAH,Lihat Matius 3:13-17.\\n";
-              } else {
-                header = "fullText,word1,explanation1,word2,explanation2,difficulty\\n";
-                dummy = "Pada mulanya adalah Firman.,Firman,Lihat Yohanes 1:1.,,,MUDAH\\n";
-              }
-              const blob = new Blob([header + dummy], { type: 'text/csv' });
+            // Template dan impor CSV: public/js/csv-soal.js (paham tanda kutip, koma di dalam teks, dan titik koma dari Excel)
+            async downloadTemplate() {
+              const { templateCsv } = await import('/public/js/csv-soal.js?v=1');
+              const blob = new Blob([templateCsv(this.activeProject.gameType)], { type: 'text/csv;charset=utf-8' });
               const url = window.URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
               a.download = "template_soal_" + this.activeProject.gameType.toLowerCase() + ".csv";
               a.click();
+              window.URL.revokeObjectURL(url);
             },
 
             importCSV(e) {
               const file = e.target.files[0];
               if (!file) return;
               const reader = new FileReader();
-              reader.onload = (event) => {
-                const text = event.target.result;
-                const rows = text.split('\\n').slice(1);
-                const imported = [];
-                for (let row of rows) {
-                  if (!row.trim()) continue;
-                  const cols = row.split(',');
-                  const level = 1; // Paket Soal tanpa level
-                  if (this.activeProject.gameType === 'QUIZ') {
-                    if (cols.length < 6) continue;
-                    imported.push({ question: cols[0], optionA: cols[1], optionB: cols[2], optionC: cols[3], optionD: cols[4], correctAnswer: (cols[5] || 'A').trim().toUpperCase(), difficulty: (cols[6] || 'MUDAH').trim().toUpperCase(), explanation: cols[7] || '', level });
-                  } else {
-                    const answers = [];
-                    if (cols[1] && cols[2]) answers.push({ word: cols[1], explanation: cols[2] });
-                    if (cols[3] && cols[4]) answers.push({ word: cols[3], explanation: cols[4] });
-                    imported.push({ fullText: cols[0], answers, difficulty: (cols[5] || 'MUDAH').trim().toUpperCase(), level });
-                  }
-                }
-                this.stagingQuestions = imported;
+              reader.onload = async (event) => {
+                const { soalDariCsv } = await import('/public/js/csv-soal.js?v=1');
+                const hasil = soalDariCsv(this.activeProject.gameType, event.target.result);
+                this.stagingQuestions = hasil.soal;
+                this.stagingSkipped = hasil.dilewati;
+                if (!hasil.soal.length) alert('Tidak ada soal yang terbaca dari file ini. Pakai CSV Template sebagai contoh susunan kolom.');
                 e.target.value = '';
               };
               reader.readAsText(file);
@@ -334,6 +317,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             commitStaging() {
               this.questions = [...this.questions, ...this.stagingQuestions];
               this.stagingQuestions = [];
+              this.stagingSkipped = [];
               this.syncLevels();
               this.debouncedSave();
             },
@@ -884,10 +868,11 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                <div class="flex justify-between items-center">
                   <h4 class="text-lg font-black text-blue-900 uppercase">Validasi Import Soal (<span x-text="stagingQuestions.length"></span>)</h4>
                   <div class="flex gap-2">
-                     <button @click="stagingQuestions = []" class="bg-white text-slate-400 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest">Batal</button>
+                     <button @click="stagingQuestions = []; stagingSkipped = []" class="bg-white text-slate-400 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest">Batal</button>
                      <button @click="commitStaging()" class="bg-blue-600 text-white px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg transform hover:scale-105 transition-all">Konfirmasi Tambah</button>
                   </div>
                </div>
+               <p x-show="stagingSkipped.length" class="text-[11px] font-bold text-orange-800 bg-orange-50 rounded-lg p-3"><i class="bi bi-lightbulb"></i> <span x-text="stagingSkipped.length + ' baris dilewati: ' + stagingSkipped.slice(0, 5).map(d => 'baris ' + d.baris + ' (' + d.alasan + ')').join(', ') + (stagingSkipped.length > 5 ? ', …' : '')"></span></p>
                <div class="max-h-64 overflow-y-auto space-y-4 pr-2 custom-scrollbar">
                   <template x-for="(sq, sidx) in stagingQuestions" :key="sidx">
                      <div class="bg-white p-4 rounded-xl shadow-sm text-xs border border-blue-100">
@@ -895,6 +880,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                         <div class="flex gap-4 opacity-60 font-black uppercase text-[8px]">
                            <span x-text="'TYPE: ' + (sq.question ? 'QUIZ' : 'FTB')"></span>
                            <span x-text="'TINGKAT: ' + (sq.difficulty || 'MUDAH')"></span>
+                           <span x-show="sq.question" x-text="'JAWABAN: ' + sq.correctAnswer + '. ' + (sq['option' + sq.correctAnswer] || '')"></span>
+                           <span x-show="sq.fullText" x-text="'KATA RUMPANG: ' + ((sq.answers || []).map(a => a.word).join(', ') || '-')"></span>
                         </div>
                      </div>
                   </template>

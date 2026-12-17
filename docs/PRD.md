@@ -118,6 +118,7 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 paket soal dan materi 
 - Keterangan di editor mengikuti gedung: tingkat Quiz = gerbang ujian (Mudah · Gerbang Domba, Sedang · Gerbang Lembah, Sulit · Gerbang Air, Bonus (paling sulit) · Gerbang Timur); TTS = poin Lingkaran Ahli Taurat 10/15/20; Word Search = poin Gulungan Rusak 10/15/20 dan waktu 4/6/8 menit; tombol tingkat TTS/Word Search berlabel Mudah/Sedang/Sulit.
 - Pedoman Soal menjelaskan arti tingkat per gedung, dan memberi saran (tidak menghalangi) bila paket Quiz/FTB berisi kurang dari 3 soal (belum bisa dimainkan per tema) atau kurang dari 10 soal (ronde per tema lebih pendek).
 - Form penugasan Ketua: keterangan bahwa Deskripsi Paket tampil kepada pemain hanya untuk paket Word Search (keterangan tema di Gulungan Rusak).
+- Impor CSV soal Quiz/FTB tidak lagi terpotong di koma: teks berkoma ditulis di dalam tanda kutip (seperti hasil simpan Excel/Google Spreadsheet), file Excel berbahasa Indonesia yang memakai titik koma juga terbaca, kolom dicocokkan dari judul kolomnya (urutan bebas), FTB bisa sampai 3 kata rumpang (`word1`–`word3`, `explanation1`–`explanation3`, lalu `difficulty`), dan baris yang dilewati disebutkan di kotak Validasi Import. CSV Template memakai format yang sama.
 
 Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru tahap 5–8):
 - [x] 1. Dasar data: kolom `paket_id` dan `reviewed_by` di keempat tabel Bank Soal (migrasi `0019_paket_soal`, hanya menambah kolom). Soal dengan `paket_id` kosong = soal lama yang belum ditinjau.
