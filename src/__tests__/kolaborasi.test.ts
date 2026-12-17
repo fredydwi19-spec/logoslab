@@ -17,6 +17,7 @@ describe("jenisLangkah", () => {
     expect(jenisLangkah("PEMBUAT_GAME", "ACCEPT")).toBe("KIRIM"); // status dari browser Pembuat tidak dipercaya
     expect(jenisLangkah("PAKAR", "SUBMITTED")).toBe("LAIN");
     expect(jenisLangkah("KETUA_TIM", "SUBMITTED")).toBe("LAIN");
+    expect(jenisLangkah("KETUA_TIM", "PAKET_AWAL")).toBe("KIRIM"); // paket awal dari soal Bank lama
   });
 });
 

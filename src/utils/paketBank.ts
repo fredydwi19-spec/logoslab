@@ -1,10 +1,13 @@
 // Paket Soal → Bank Soal. Saat Ketua menerbitkan paket, isinya disalin ke tabel Bank sesuai bentuk soalnya,
 // bertanda paket asal (paket_id), penyusun (created_by = Pembuat Soal), dan peninjau (reviewed_by = Pakar).
 // Saat paket ditarik atau dihapus, semua soal Bank bertanda paket itu dihapus. Gedung Kota Logos membaca Bank.
+// Paket awal (berisi soal Bank lama, tabel paket_soal_lama): soal lama yang masih ada di paket diperbarui di tempat,
+// bukan disalin lagi, sehingga Bank tidak berisi soal ganda dan catatan jawabannya tetap tersambung.
 import { db } from "../db/db";
-import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, paketSoalLama } from "../db/schema";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { clearPaketKota } from "./paketKota";
+import { cocokkanSoalLama, normTeks, kunciFtb } from "./paketAwal";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Paket = typeof projects.$inferSelect;
@@ -56,6 +59,18 @@ export async function removePaketFromBank(tx: Tx, paketId: number) {
   await tx.delete(bankSoalWordSearch).where(eq(bankSoalWordSearch.paketId, paketId));
 }
 
+type BankTable = typeof bankSoalQuiz | typeof bankSoalFtb | typeof bankSoalTts | typeof bankSoalWordSearch;
+
+/** Memasukkan isi paket ke satu tabel Bank. Untuk paket awal, soal lama asalnya diperbarui/dihapus lebih dulu. */
+async function masukkanKeBank<T extends Record<string, unknown>>(tx: Tx, table: BankTable, paketId: number, values: T[], kunci: (x: any) => string) {
+  const ids = (await tx.select({ id: paketSoalLama.soalId }).from(paketSoalLama).where(eq(paketSoalLama.paketId, paketId))).map(r => r.id);
+  const lama = ids.length ? await tx.select().from(table as any).where(and(inArray((table as any).id, ids), isNull((table as any).paketId))) : [];
+  const { perbarui, tambah, hapus } = cocokkanSoalLama(values, (lama as any[]).map(r => ({ id: Number(r.id), kunci: kunci(r) })), kunci);
+  for (const p of perbarui) await tx.update(table as any).set(p.nilai).where(eq((table as any).id, p.id));
+  if (hapus.length) await tx.delete(table as any).where(inArray((table as any).id, hapus));
+  if (tambah.length) await tx.insert(table as any).values(tambah);
+}
+
 /** Menyalin isi paket yang terbit ke Bank Soal. Mengembalikan jumlah soal (Word Search: jumlah tema) yang masuk. */
 export async function copyPaketToBank(tx: Tx, paket: Paket): Promise<number> {
   await removePaketFromBank(tx, paket.id);
@@ -63,11 +78,10 @@ export async function copyPaketToBank(tx: Tx, paket: Paket): Promise<number> {
 
   if (paket.gameType === "QUIZ") {
     const rows = await tx.select().from(questionBank).where(eq(questionBank.projectId, paket.id)).orderBy(questionBank.level, questionBank.id);
-    if (!rows.length) return 0;
-    await tx.insert(bankSoalQuiz).values(rows.map(q => ({
+    await masukkanKeBank(tx, bankSoalQuiz, paket.id, rows.map(q => ({
       question: q.question, optionA: q.optionA, optionB: q.optionB, optionC: q.optionC, optionD: q.optionD,
       correctAnswer: q.correctAnswer, difficulty: q.difficulty, explanation: q.explanation ?? "", ...mark,
-    })));
+    })), r => normTeks(r.question));
     return rows.length;
   }
 
@@ -77,7 +91,7 @@ export async function copyPaketToBank(tx: Tx, paket: Paket): Promise<number> {
       const bank = toBankFtb(r.fullText, parseList(r.answers));
       return bank ? [{ fullText: bank.fullText, answers: JSON.stringify(bank.answers), difficulty: r.difficulty, ...mark }] : [];
     });
-    if (values.length) await tx.insert(bankSoalFtb).values(values);
+    await masukkanKeBank(tx, bankSoalFtb, paket.id, values, r => kunciFtb(r.fullText));
     return values.length;
   }
 
@@ -87,7 +101,7 @@ export async function copyPaketToBank(tx: Tx, paket: Paket): Promise<number> {
       clue: String(c?.clue ?? "").trim(), answer: String(c?.answer ?? "").trim().toUpperCase(),
       difficulty: BANK_LEVEL[r.difficulty], explanation: String(c?.explanation ?? "").trim(), ...mark,
     }))).filter(v => v.clue && v.answer);
-    if (values.length) await tx.insert(bankSoalTts).values(values);
+    await masukkanKeBank(tx, bankSoalTts, paket.id, values, r => String(r.answer).toUpperCase());
     return values.length;
   }
 
@@ -97,7 +111,8 @@ export async function copyPaketToBank(tx: Tx, paket: Paket): Promise<number> {
       theme: paket.title.slice(0, 255), description: paket.description ?? null,
       difficulty: BANK_LEVEL[r.difficulty], words: r.words, ...mark,
     }));
-    if (values.length) await tx.insert(bankSoalWordSearch).values(values);
+    // Satu paket Word Search = satu tema, jadi tema lama asalnya langsung dipasangkan
+    await masukkanKeBank(tx, bankSoalWordSearch, paket.id, values, () => "tema");
     return values.length;
   }
   return 0;

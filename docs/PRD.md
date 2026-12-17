@@ -144,7 +144,12 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
     - Setiap soal Bank yang dijawab pemain dicatat: Penjaga Gerbang, Menara Pantau (sendiri dan bersama), Arena Duel, Tembok Nehemia (jawaban pertama, saat dijawab), Lingkaran Ahli Taurat (per pertanyaan, terjawab atau tidak sampai selesai), dan Gulungan Rusak (per kata, ditemukan atau tidak). Contoh soal di halaman depan tidak dicatat.
     - Dashboard Pembuat Soal ("Soal Saya di Bank Soal") dan Pakar ("Soal Tinjauan Saya di Bank Soal"): per bentuk soal "Dijawab N kali · X% benar" (Word Search: persen kata ditemukan), dan daftar **Paling sering dijawab** (10 soal, label persen benar hijau ≥70%, kuning 40–69%, merah <40%).
     - Dashboard Ketua: kotak soal per bentuk menampilkan jumlah jawaban dan persen benar; dua unduhan baru: **CSV statistik soal** (satu baris per soal: teks, tingkat, paket, penyusun, peninjau, dijawab, benar, persen benar, pemain berbeda, rata-rata detik) dan **CSV jawaban pemain** (setiap jawaban; pemain diganti kode samaran, bukan nama atau email).
-- [ ] 8. Paket awal dari soal Bank lama untuk ditinjau Pakar.
+- [x] 8. Paket awal dari soal Bank lama untuk ditinjau Pakar (17 Des 2026; keputusan pemilik: per tema isi, penyusun Ketua Tim, semua ke Pakar 1, langsung dikirim ke Pakar):
+  - Perintah `bun run db:paket-awal` membuat **62 paket awal**: 17 paket Quiz (400 soal) dan 8 paket Fill the Blank (200 soal) per tema isi dengan tingkat soal campur; 16 paket TTS (200 soal) per tema dan per tingkat karena satu teka-teki hanya punya satu tingkat (8–19 soal, semua bisa disusun menjadi teka-teki); 21 paket Word Search (satu tema lama = satu paket). Contoh tema: "Kelahiran dan Masa Kecil Yesus", "Mukjizat Yesus", "Perumpamaan Yesus", "Jemaat Mula-Mula", "Surat-Surat Paulus", "Siapa yang Berkata?". `--cek` hanya menampilkan rencana; perintah aman dijalankan ulang (soal yang sudah masuk paket awal dilewati).
+  - Paket langsung berstatus "Di Pakar", penyusun Ketua Tim, Pakar = Pakar 1; Pakar mendapat satu notifikasi ringkas. Selama paket ditinjau, soal lama tetap dimainkan di gedung Kota.
+  - Bila Pakar meminta revisi, Ketua membuka **Edit** paket itu (kini bisa saat Revisi; bentuk soal dikunci) dan memilih Pembuat Soal yang akan memperbaikinya. Pembuat memperbaiki di editor lalu mengirim ulang seperti biasa.
+  - Saat paket awal terbit, soal lama yang masih ada di paket **diperbarui di tempat** (nomor soal tetap, sehingga catatan jawaban pemain tetap tersambung) dan diberi tanda paket, penyusun, dan peninjau; soal lama yang dikeluarkan dari paket keluar dari Bank; soal tambahan masuk sebagai soal baru. Paket awal yang ditarik: soalnya keluar dari Bank seperti paket lain.
+  - Dashboard Ketua: kotak Paket Soal menampilkan "Termasuk N paket awal dari soal Bank lama (M terbit)". Paket awal **tidak dihitung** untuk target "10 paket soal dan materi terbit", grafik terbit per bulan, rata-rata penyusunan, dan rata-rata lama sampai terbit (karena tidak disusun tim). CSV per paket punya kolom `asal` ("Baru" atau "Paket awal (soal lama)").
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
@@ -195,7 +200,7 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adve
 
 ## 07 Ukuran Keberhasilan
 Target uji coba sampai awal semester genap 2027 (sekitar Februari 2027). Semua angka diukur dari data yang sudah tercatat di sistem:
-- 10 paket soal dan materi terbit lewat alur review (Pembuat → Pakar → Ketua), berstatus PUBLISHED.
+- 10 paket soal dan materi terbit lewat alur review (Pembuat → Pakar → Ketua), berstatus PUBLISHED. Paket awal dari soal Bank lama (tahap 8) tidak dihitung.
 - 100 akun Pengguna (`USER`) terdaftar.
 - 30 pengguna menyelesaikan minimal satu permainan di gedung Kota atau satu materi per minggu.
 - Tidak ada konten yang terbit tanpa persetujuan Pakar.

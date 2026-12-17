@@ -628,16 +628,22 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
   .patch("/:id", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     const projectId = Number(id);
-    const { title, description, instructions, deadline, idPembuat, idPakar, gameType } = body as any;
+    const { title, description, instructions, deadline, idPembuat, idPakar } = body as any;
 
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
 
-    if (project.status !== "DRAFT") {
-      return new Response(JSON.stringify({ error: "Hanya proyek DRAFT yang dapat diedit infonya" }), { status: 400 });
+    // Info proyek bisa diubah saat Draf, dan saat Revisi (mis. paket awal dari soal lama dialihkan ke Pembuat Soal
+    // untuk diperbaiki). Saat Revisi, jenis dan bentuk soal dikunci karena isinya sudah ada.
+    const isRevisi = project.status === "REVISI_PAKAR" || project.status === "REVISI_KETUA";
+    if (project.status !== "DRAFT" && !isRevisi) {
+      return new Response(JSON.stringify({ error: "Info proyek hanya bisa diubah saat Draf atau Revisi" }), { status: 400 });
     }
 
-    const { type, materiType } = body as any;
+    const { type: bodyType, materiType: bodyMateriType } = body as any;
+    const type = isRevisi ? project.type : bodyType;
+    const materiType = isRevisi ? project.materiType : bodyMateriType;
+    const gameType = isRevisi ? project.gameType : (body as any).gameType;
     const projectType = type || project.type;
     const newPembuat = idPembuat ? Number(idPembuat) : project.idPembuat;
     const newPakar = idPakar ? Number(idPakar) : project.idPakar;

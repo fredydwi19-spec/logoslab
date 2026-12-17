@@ -169,6 +169,13 @@
       "when": 1797478782209,
       "tag": "0023_jawaban_soal",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1797479583141,
+      "tag": "0024_paket_soal_lama",
+      "breakpoints": true
     }
   ]
 }

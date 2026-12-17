@@ -376,6 +376,7 @@ export const KetuaTimDashboard = () => {
                       </div>
                     </template>
                   </div>
+                  <p x-show="kolab && kolab[grp.key].paketAwal" class="mt-2 text-[10px] text-slate-500"><i class="bi bi-archive"></i> Termasuk <span class="font-black" x-text="kolab ? kolab[grp.key].paketAwal : 0"></span> paket awal dari soal Bank lama (<span x-text="kolab ? kolab[grp.key].paketAwalTerbit : 0"></span> terbit). Paket awal tidak dihitung untuk target uji coba dan rata-rata penyusunan.</p>
                 </div>
               </template>
             </div>

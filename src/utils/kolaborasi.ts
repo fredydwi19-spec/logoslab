@@ -5,6 +5,7 @@
 // - Pembuat mengirim (ke Pakar)                 -> KIRIM
 // - Pakar ACCEPT / REVISI                        -> SETUJU_PAKAR / REVISI_PAKAR
 // - Ketua ACCEPT (terbit) / REVISI / UNPUBLISH   -> TERBIT / REVISI_KETUA / DITARIK
+// - Paket awal dari soal Bank lama (bun run db:paket-awal, ditulis atas nama Ketua) -> KIRIM
 
 export type JenisLangkah = "KIRIM" | "SETUJU_PAKAR" | "REVISI_PAKAR" | "TERBIT" | "REVISI_KETUA" | "DITARIK" | "LAIN";
 
@@ -21,6 +22,7 @@ export const LABEL_LANGKAH: Record<JenisLangkah, string> = {
 export type LangkahReview = { at: Date; role: string; statusGiven: string };
 
 export function jenisLangkah(role: string, statusGiven: string): JenisLangkah {
+  if (statusGiven === "PAKET_AWAL") return "KIRIM";
   // Isi status dari Pembuat dikirim browser, jadi langkah Pembuat selalu dianggap "kirim"
   if (role === "PEMBUAT_GAME" || role === "PEMBUAT_MATERI") return "KIRIM";
   if (role === "PAKAR") return statusGiven === "ACCEPT" ? "SETUJU_PAKAR" : statusGiven === "REVISI" ? "REVISI_PAKAR" : "LAIN";

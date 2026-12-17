@@ -55,6 +55,7 @@ bun run db:generate               # Buat file migrasi dari perubahan src/db/sche
 bun run db:migrate                # Terapkan migrasi ke database MySQL
 bun run db:studio                 # Lihat isi database di browser
 bun run db:isi-bank-soal          # Isi Bank Soal Quiz, FTB, TTS & Word Search dengan soal Perjanjian Baru (--ganti = hapus soal lama dulu, --ganti-tts = TTS saja)
+bun run db:paket-awal             # Kelompokkan soal Bank lama menjadi paket awal per tema dan kirim ke Pakar (--cek = hanya lihat rencana)
 bun test                          # Jalankan tes
 bunx tsc --noEmit                 # Cek error TypeScript
 ```

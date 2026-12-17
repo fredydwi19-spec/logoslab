@@ -10,6 +10,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:isi-bank-soal": "bun src/db/seed/isiBankSoalPb.ts",
+    "db:paket-awal": "bun src/db/seed/buatPaketAwal.ts",
     "test": "bun test"
   },
   "devDependencies": {

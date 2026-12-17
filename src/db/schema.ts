@@ -532,3 +532,16 @@ export const jawabanSoal = mysqlTable("jawaban_soal", {
   paketIdx: index("jawaban_soal_paket_idx").on(table.paketId),
   userIdx: index("jawaban_soal_user_idx").on(table.userId, table.createdAt),
 }));
+
+// Paket awal (tahap 8): soal Bank lama yang dikelompokkan ke sebuah Paket Soal untuk ditinjau Pakar.
+// soal_id = id di tabel Bank sesuai bentuk soal paketnya (Quiz/FTB/TTS: id soal, Word Search: id tema).
+// Selama paket ditinjau, soal lama tetap dimainkan. Saat paket terbit, soal lama yang masih ada di paket diperbarui
+// di tempat (id tetap, sehingga catatan jawaban tetap tersambung); soal lama yang dikeluarkan Pakar dari paket dihapus dari Bank.
+export const paketSoalLama = mysqlTable("paket_soal_lama", {
+  id: serial("id").primaryKey(),
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  soalId: bigint("soal_id", { mode: 'number', unsigned: true }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  paketSoalUnq: unique("paket_soal_lama_unq").on(table.paketId, table.soalId),
+}));

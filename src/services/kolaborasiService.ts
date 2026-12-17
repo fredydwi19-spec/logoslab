@@ -23,6 +23,7 @@ type Langkah = LangkahReview & { userId: number; name: string; feedback: string 
 export type DataProyek = {
   id: number; title: string; type: "GAME" | "MATERI"; bentuk: string; status: string; createdAt: Date | null;
   idPembuat: number; pembuat: string; idPakar: number | null; pakar: string; diskusi: number;
+  paketAwal: boolean; // paket awal dari soal Bank lama (bun run db:paket-awal): tidak ada tahap penyusunan
   langkah: Langkah[]; ringkasan: RingkasanKolaborasi;
 };
 
@@ -70,25 +71,29 @@ export async function muatKolaborasi(filter: { idPembuat?: number; idPakar?: num
       bentuk: p.type === "GAME" ? (BENTUK_SOAL[p.gameType ?? ""] ?? "-") : `Materi ${p.materiType === "VIDEO" ? "Video" : "Teks"}`,
       idPembuat: p.idPembuat, pembuat: p.pembuat ?? "-", idPakar: p.idPakar, pakar: p.pakar ?? "-",
       diskusi: Number(chats.find((c) => c.projectId === p.id)?.n ?? 0),
+      paketAwal: langkah.some((l) => l.statusGiven === "PAKET_AWAL"),
       langkah, ringkasan: ringkasKolaborasi(p.createdAt, langkah),
     };
   });
 }
 
 // Rata-rata tahap kerja dari sekumpulan paket/materi
+// Paket awal tidak punya tahap penyusunan, jadi tidak ikut rata-rata penyusunan dan lama sampai terbit
 function rataTahap(data: DataProyek[]) {
   const s = data.map((d) => d.ringkasan);
+  const baru = data.filter((d) => !d.paketAwal).map((d) => d.ringkasan);
   const per = (total: (r: RingkasanKolaborasi) => number, count: (r: RingkasanKolaborasi) => number) => {
     const n = s.reduce((a, r) => a + count(r), 0);
     return n ? Math.round((s.reduce((a, r) => a + total(r), 0) / n) * 10) / 10 : null;
   };
   const terbit = s.filter((r) => r.terbitPertama);
+  const terbitBaru = baru.filter((r) => r.terbitPertama);
   return {
-    penyusunanJam: rataRata(s.filter((r) => r.penyusunanJam !== null).map((r) => r.penyusunanJam!)),
+    penyusunanJam: rataRata(baru.filter((r) => r.penyusunanJam !== null).map((r) => r.penyusunanJam!)),
     reviewPakarJam: per((r) => r.reviewPakarJam, (r) => r.putaranPakar),
     perbaikanJam: per((r) => r.perbaikanJam, (r) => r.putaranPerbaikan),
     reviewKetuaJam: per((r) => r.reviewKetuaJam, (r) => r.putaranKetua),
-    hariSampaiTerbit: rataRata(terbit.filter((r) => r.hariSampaiTerbit !== null).map((r) => r.hariSampaiTerbit!)),
+    hariSampaiTerbit: rataRata(terbitBaru.filter((r) => r.hariSampaiTerbit !== null).map((r) => r.hariSampaiTerbit!)),
     revisiPerTerbit: rataRata(terbit.map((r) => r.revisiPakar + r.revisiKetua)),
     jumlahTerbit: terbit.length,
   };
@@ -131,6 +136,8 @@ export async function ringkasanKolaborasiKetua(now = new Date()) {
       menungguKetua: hitung("ACCEPTED_PAKAR", "REVIEW_KETUA"),
       terbit: hitung("PUBLISHED"),
       ditarik: hitung("UNPUBLISHED"),
+      paketAwal: list.filter((d) => d.paketAwal).length,
+      paketAwalTerbit: list.filter((d) => d.paketAwal && d.status === "PUBLISHED").length,
     };
   };
 
@@ -219,7 +226,7 @@ export async function kinerjaPakar(userId: number) {
 export async function csvPaket(): Promise<string> {
   const data = await muatKolaborasi();
   const header = [
-    "id", "judul", "jenis", "bentuk", "status", "pembuat", "pakar", "dibuat", "dikirim_pertama", "terbit_pertama",
+    "id", "judul", "jenis", "bentuk", "asal", "status", "pembuat", "pakar", "dibuat", "dikirim_pertama", "terbit_pertama",
     "jumlah_kirim", "revisi_pakar", "revisi_ketua", "ditarik", "jumlah_pesan_diskusi",
     "jam_penyusunan", "jam_review_pakar", "putaran_review_pakar", "jam_perbaikan", "putaran_perbaikan",
     "jam_review_ketua", "putaran_review_ketua", "hari_sampai_terbit",
@@ -227,7 +234,7 @@ export async function csvPaket(): Promise<string> {
   const rows = data.map((d) => {
     const r = d.ringkasan;
     return [
-      d.id, d.title, d.type === "GAME" ? "Paket Soal" : "Materi", d.bentuk, LABEL_STATUS[d.status] ?? d.status, d.pembuat, d.pakar,
+      d.id, d.title, d.type === "GAME" ? "Paket Soal" : "Materi", d.bentuk, d.paketAwal ? "Paket awal (soal lama)" : "Baru", LABEL_STATUS[d.status] ?? d.status, d.pembuat, d.pakar,
       waktuLokal(d.createdAt), waktuLokal(r.dikirimPertama), waktuLokal(r.terbitPertama),
       r.kirim, r.revisiPakar, r.revisiKetua, r.ditarik, d.diskusi,
       r.penyusunanJam, r.reviewPakarJam, r.putaranPakar, r.perbaikanJam, r.putaranPerbaikan,

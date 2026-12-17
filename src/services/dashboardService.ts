@@ -28,9 +28,12 @@ function fromDbUtc(value: unknown): Date {
   return new Date(String(value).replace(" ", "T") + "Z");
 }
 
+// Paket awal (soal Bank lama yang dikelompokkan, tahap 8) tidak dihitung sebagai karya baru tim untuk target uji coba
+const BUKAN_PAKET_AWAL = sql`NOT EXISTS (SELECT 1 FROM reviews_history ra WHERE ra.project_id = ${projects.id} AND ra.status_given = 'PAKET_AWAL')`;
+
 export async function getTrialTargets(now = new Date()) {
   const published = await db.select({ type: projects.type, n: sql<number>`count(*)` }).from(projects)
-    .where(eq(projects.status, "PUBLISHED")).groupBy(projects.type);
+    .where(and(eq(projects.status, "PUBLISHED"), BUKAN_PAKET_AWAL)).groupBy(projects.type);
   const games = Number(published.find((r) => r.type === "GAME")?.n ?? 0);
   const materi = Number(published.find((r) => r.type === "MATERI")?.n ?? 0);
 
@@ -65,7 +68,7 @@ export async function getTrialTargets(now = new Date()) {
   }).from(reviewsHistory)
     .innerJoin(users, eq(users.id, reviewsHistory.reviewerId))
     .innerJoin(projects, eq(projects.id, reviewsHistory.projectId))
-    .where(and(eq(reviewsHistory.statusGiven, "ACCEPT"), eq(users.role, "KETUA_TIM")))
+    .where(and(eq(reviewsHistory.statusGiven, "ACCEPT"), eq(users.role, "KETUA_TIM"), BUKAN_PAKET_AWAL))
     .groupBy(reviewsHistory.projectId, projects.createdAt);
   const withDate = new Set(publishRows.map((r) => r.projectId));
 
@@ -77,7 +80,7 @@ export async function getTrialTargets(now = new Date()) {
       WHERE rh.project_id = p.id AND rh.status_given = 'ACCEPT' AND u.role = 'PAKAR'
     ) ORDER BY p.id DESC`);
   const noPakar = (noPakarRows ?? []) as { id: number; title: string }[];
-  const [publishedIds]: any = await db.execute(sql`SELECT id FROM projects WHERE status = 'PUBLISHED'`);
+  const [publishedIds]: any = await db.execute(sql`SELECT id FROM projects WHERE status = 'PUBLISHED' AND ${BUKAN_PAKET_AWAL}`);
   const undated = ((publishedIds ?? []) as { id: number }[]).filter((r) => !withDate.has(Number(r.id))).length;
 
   const totalPublished = games + materi;

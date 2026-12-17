@@ -537,8 +537,8 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                   </td>
                   <td class="px-6 py-5 align-middle">
                     <div class="flex items-center justify-end gap-2">
-                      <!-- Info proyek hanya bisa diubah saat DRAFT (sama dengan aturan server) -->
-                      <template x-if="p.status === 'DRAFT'">
+                      <!-- Info proyek bisa diubah saat Draf atau Revisi (sama dengan aturan server; saat Revisi bentuk soal dikunci) -->
+                      <template x-if="['DRAFT', 'REVISI_PAKAR', 'REVISI_KETUA'].includes(p.status)">
                         <button @click="editProject(p)" class="bg-blue-500 text-white px-3 py-2 rounded-lg text-xs hover:bg-blue-600 transition-all shadow-md font-bold">Edit</button>
                       </template>
                       <template x-if="p.status === 'PUBLISHED'">
@@ -779,7 +779,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               <div class="grid grid-cols-2 gap-4">
                 <div x-show="modalType === 'GAME'">
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Bentuk Soal</label>
-                  <select name="gameType" :value="editProjectData?.gameType" :required="modalType === 'GAME'" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                  <select name="gameType" :value="editProjectData?.gameType" :required="modalType === 'GAME'" :disabled="editMode && editProjectData && editProjectData.status !== 'DRAFT'" class="disabled:bg-slate-50 disabled:text-slate-400 w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                     <option value="QUIZ">Quiz</option>
                     <option value="FILL_THE_BLANK">Fill The Blank</option>
                     <option value="WORD_SEARCH">Word Search</option>
@@ -793,7 +793,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                 </div>
                 <div x-show="modalType === 'MATERI'">
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Jenis Materi</label>
-                  <select name="materiType" :value="editProjectData?.materiType" :required="modalType === 'MATERI'" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                  <select name="materiType" :value="editProjectData?.materiType" :required="modalType === 'MATERI'" :disabled="editMode && editProjectData && editProjectData.status !== 'DRAFT'" class="disabled:bg-slate-50 disabled:text-slate-400 w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                     <option value="TEKS">Teks (PDF/PPT/Gambar)</option>
                     <option value="VIDEO">Video</option>
                     <option value="MANUAL">Materi Teks Manual (Sub-Bab + Glosarium)</option>
@@ -821,6 +821,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                   </select>
                 </div>
               </div>
+              <p x-show="editMode && editProjectData && editProjectData.status !== 'DRAFT'" class="text-[11px] text-slate-500 leading-snug -mt-2"><i class="bi bi-info-circle"></i> Sedang direvisi: bentuk soal tidak bisa diubah. Pembuat yang dipilih memperbaiki isinya lalu mengirim ulang ke Pakar. Paket awal dari soal lama perlu dialihkan ke Pembuat Soal di sini sebelum diperbaiki.</p>
               <div>
                 <div>
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Deadline</label>

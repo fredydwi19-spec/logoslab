@@ -3,7 +3,7 @@
 import { APP_TIME_ZONE } from "./timezone";
 
 export const TRIAL_TARGETS = {
-  published: 10,     // Paket Soal dan materi berstatus PUBLISHED (lewat alur review)
+  published: 10,     // Paket Soal dan materi berstatus PUBLISHED (lewat alur review), tanpa paket awal dari soal Bank lama
   players: 100,      // akun Pengguna (role USER) terdaftar
   weeklyActive: 30,  // pemain yang menyelesaikan minimal satu permainan di gedung Kota atau satu materi dalam seminggu
   deadlineLabel: "Februari 2027" // awal semester genap 2027
