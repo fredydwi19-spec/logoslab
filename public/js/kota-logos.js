@@ -505,10 +505,8 @@ function building(place, x, z, faceX, faceZ, index) {
 }
 
 const TOWER = { x: PLAZA.x - 19, z: PLAZA.z - 16 };
-// Menara Pantau di barat laut pasar (hanya jika ada Quiz yang terbit): menara batu dengan anak tangga kayu
+// Menara Pantau di barat laut pasar: menara batu dengan anak tangga kayu (soal Quiz dari Bank, dipilih di dalam menara)
 function tower() {
-  const quizzes = data.places.filter((p) => p.kind === 'QUIZ');
-  if (!quizzes.length) return;
   const g = new THREE.Group();
   for (let i = 0; i < 7; i++) {
     const s = 4.2 - i * 0.42;
@@ -525,7 +523,7 @@ function tower() {
   const sign = label(['MENARA', 'Pantau']);
   sign.position.set(TOWER.x, ty + 13.4, TOWER.z);
   scene.add(sign);
-  doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Menara Pantau', quizzes }, region: null });
+  doors.push({ x: TOWER.x, z: TOWER.z + 3.6, yaw: 0, place: { kind: 'TANGGA', title: 'Menara Pantau' }, region: null });
 }
 
 // ---------- Rumah Ibadat (sinagoge) ----------
@@ -1612,7 +1610,7 @@ function enterDoor() {
   const door = state.door;
   if (!door) return;
   savePosition();
-  if (door.place.kind === 'TANGGA') { openTangga(door.place.quizzes); return; }
+  if (door.place.kind === 'TANGGA') { openTangga(); return; }
   if (door.place.kind === 'IBADAT') { goInside(); return; }
   if (door.place.kind === 'RAK') { openIbadat(door.place.ib); return; }
   if (door.place.kind === 'MEJA') { openAsk(); return; }
@@ -1630,18 +1628,8 @@ function savePosition() {
 ui.enterBtn.addEventListener('click', enterDoor);
 
 // Pilihan Quiz untuk Menara Pantau
-function openTangga(quizzes) {
-  const list = $('kota-tangga-list');
-  list.textContent = '';
-  quizzes.forEach((q) => {
-    const a = document.createElement('a');
-    a.href = '/play/' + q.id + '/tangga';
-    a.className = 'flex items-center gap-3 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-3 font-bold transition-colors';
-    const icon = document.createElement('i'); icon.className = 'bi bi-bar-chart-steps text-highlight';
-    const span = document.createElement('span'); span.className = 'flex-1 truncate'; span.textContent = q.title;
-    a.append(icon, span);
-    list.appendChild(a);
-  });
+// Pintu Menara Pantau: masuk ke menara (pilih tema/tingkat soal di lobi menara) atau gabung ruang teman dengan kode
+function openTangga() {
   ui.tangga.classList.remove('hidden');
 }
 $('kota-tangga-close').addEventListener('click', () => ui.tangga.classList.add('hidden'));

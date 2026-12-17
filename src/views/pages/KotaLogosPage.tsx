@@ -386,7 +386,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
     </div>
   </div>
 
-  <!-- Pilihan Quiz untuk Menara Pantau -->
+  <!-- Pintu Menara Pantau: masuk menara atau gabung ruang teman -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
       <div class="flex items-center gap-2 p-4 border-b border-white/10">
@@ -394,8 +394,10 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
         <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Pantau</h2>
         <button type="button" id="kota-tangga-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
-      <p class="px-4 pt-3 text-sm text-white/70">Pilih Quiz untuk main sendiri melawan bot atau membuat ruang bersama teman. Wajib masuk akun.</p>
-      <div id="kota-tangga-list" class="p-4 overflow-y-auto space-y-2"></div>
+      <p class="px-4 pt-3 text-sm text-white/70">Daki menara dengan menjawab soal Quiz: pilih tema paket atau soal acak dari Bank, lalu main sendiri melawan bot atau buat ruang bersama teman. Wajib masuk akun.</p>
+      <div class="p-4">
+        <a href="/kota/menara" class="flex items-center justify-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-4 py-3 font-black uppercase tracking-widest text-sm transition-colors"><i class="bi bi-door-open-fill"></i> Masuk Menara</a>
+      </div>
       <form id="kota-tangga-join" class="px-4 pb-4 pt-1 border-t border-white/10">
         <label for="kota-tangga-code" class="block pt-3 text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Gabung ruang teman</label>
         <div class="mt-2 flex gap-2">
@@ -438,7 +440,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=53"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=54"></script>
 </body>
 </html>`;
 }

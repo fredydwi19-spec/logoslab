@@ -2,22 +2,23 @@ import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { eq } from "drizzle-orm";
 import { db } from "../db/db";
-import { users, projects, questionBank } from "../db/schema";
+import { users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HISTORY } from "../utils/chat";
 import { canReport, saveChatReport } from "../utils/chatReport";
 import { getMute, onMuteChange } from "../utils/chatMute";
-import { shuffled, randomOptionOrder, arrangeOptions, publicQuizQuestion, toShownLetter } from "../utils/level";
 import {
   BOT_NAMES, planBots, roomCode, isRoomCode, scoreRound, gameOver, isDoor,
   QUESTION_SECONDS, MAX_TOWER, ROOM_SIZE, START_LIVES,
 } from "../utils/tangga";
-import { buildProgress, loadLevelContent } from "./levels";
+import { readPilihan, soalUntukPilihan, type PilihanQuiz } from "../utils/kotaQuiz";
+import { MENARA_MAX_SOAL } from "./menaraPantau";
 
 // Menara Pantau bersama: ruang main lewat WebSocket /ws/tangga (alamat lama dipertahankan supaya tautan tetap jalan).
 // Server menjadi wasit: mengirim soal, mencatat pintu pilihan tiap pemain (pilihan pertama dikunci, tidak bisa diganti),
 // lalu saat waktu habis menentukan siapa yang naik dan siapa yang jatuh. Kunci jawaban dan pintu pilihan pemain lain
 // tidak pernah dikirim sebelum ronde selesai.
+// Soal dari Bank Soal Quiz: satu Paket Soal terbit atau satu tingkat soal Bank (dipilih tuan rumah saat membuat ruang).
 // Semua data ruang hanya di memori server (hilang saat restart). Skor tidak disimpan dan tidak menambah XP.
 
 const MAX_ROOMS = 200;
@@ -37,7 +38,7 @@ type RoomQuestion = { id: number; publicQuestion: Record<string, unknown>; corre
 type RoomChat = { m: string; id: string; name: string; u: string; text: string; userId: number; reportedBy: number[] };
 const publicChat = (c: RoomChat) => ({ m: c.m, id: c.id, name: c.name, u: c.u, text: c.text });
 type Room = {
-  code: string; projectId: number; title: string; level: number; hostUserId: number;
+  code: string; pilihan: PilihanQuiz; title: string; hostUserId: number;
   state: "lobby" | "playing";
   members: Seat[];           // manusia di ruang
   seats: Seat[];             // pemain saat permainan berjalan (manusia + bot)
@@ -67,7 +68,7 @@ const clamp = (v: unknown, min: number, max: number) => Math.min(max, Math.max(m
 function roomMessage(room: Room, you: Seat) {
   const host = room.members.find((m) => m.userId === room.hostUserId);
   return {
-    t: "room", code: room.code, projectId: room.projectId, title: room.title, level: room.level, state: room.state,
+    t: "room", code: room.code, title: room.title, state: room.state,
     you: you.id, host: host?.id ?? null, size: ROOM_SIZE,
     members: room.members.map((m) => ({ id: m.id, name: m.name, online: !!m.socket })),
   };
@@ -101,22 +102,10 @@ function tidyRoom(room: Room) {
 }
 
 async function startGame(room: Room) {
-  const [project] = await db.select().from(projects).where(eq(projects.id, room.projectId));
-  if (!project || project.status !== "PUBLISHED" || project.gameType !== "QUIZ") {
-    return broadcast(room, { t: "error", message: "Quiz ini sudah tidak tersedia." });
-  }
-  const content = await loadLevelContent(project, room.level);
-  const rows = "questions" in content ? (content.questions as (typeof questionBank.$inferSelect)[]) : [];
-  if (!rows.length) return broadcast(room, { t: "error", message: "Level ini belum punya soal." });
-  room.questions = shuffled(rows).map((q) => {
-    const order = randomOptionOrder();
-    return {
-      id: q.id,
-      publicQuestion: publicQuizQuestion(arrangeOptions(q, order)) as Record<string, unknown>,
-      correct: toShownLetter(q.correctAnswer, order),
-      explanation: q.explanation ?? "",
-    };
-  });
+  // Soal diambil ulang setiap permainan dimulai (acak), jadi main lagi di ruang yang sama memberi soal berbeda
+  const hasil = await soalUntukPilihan(room.pilihan, MENARA_MAX_SOAL);
+  if ("error" in hasil) return broadcast(room, { t: "error", message: hasil.error });
+  room.questions = hasil.soal.map((q) => ({ id: q.id, publicQuestion: q.publicQuestion, correct: q.correct, explanation: q.explanation }));
   room.tower = Math.min(MAX_TOWER, room.questions.length);
   room.qIndex = 0;
   room.state = "playing";
@@ -227,20 +216,14 @@ async function createRoom(socket: Socket, userId: number, name: string, message:
   if (now - (lastCreateAt.get(userId) ?? 0) < 3000) return socket.send(JSON.stringify({ t: "error", message: "Tunggu sebentar sebelum membuat ruang lagi." }));
   lastCreateAt.set(userId, now);
   if (rooms.size >= MAX_ROOMS) return socket.send(JSON.stringify({ t: "error", message: "Server sedang ramai. Coba beberapa saat lagi." }));
-  const projectId = Number(message?.projectId), level = Number(message?.level);
-  const [project] = Number.isInteger(projectId) ? await db.select().from(projects).where(eq(projects.id, projectId)) : [];
-  if (!project || project.type !== "GAME" || project.gameType !== "QUIZ" || project.status !== "PUBLISHED") {
-    return socket.send(JSON.stringify({ t: "error", message: "Quiz tidak ditemukan." }));
-  }
-  // Tuan rumah hanya boleh memilih level yang sudah terbuka untuknya
-  const progress = await buildProgress(project, userId);
-  if (!progress.levels.some((l) => l.level === level && l.unlocked)) {
-    return socket.send(JSON.stringify({ t: "error", message: "Level ini belum terbuka untukmu." }));
-  }
+  const pilihan = readPilihan(message);
+  if (!pilihan) return socket.send(JSON.stringify({ t: "error", message: "Pilih tema atau tingkat soal dulu." }));
+  const cek = await soalUntukPilihan(pilihan, 1);
+  if ("error" in cek) return socket.send(JSON.stringify({ t: "error", message: cek.error }));
   let code = roomCode();
   while (rooms.has(code)) code = roomCode();
   const room: Room = {
-    code, projectId, title: project.title, level, hostUserId: userId, state: "lobby", members: [], seats: [],
+    code, pilihan, title: cek.title, hostUserId: userId, state: "lobby", members: [], seats: [],
     questions: [], qIndex: 0, tower: MAX_TOWER, roundOpen: false, roundEndsAt: 0,
     timers: [], createdAt: now, chat: [],
   };

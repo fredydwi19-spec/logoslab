@@ -123,6 +123,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Lingkaran Ahli Taurat (TTS): "Diskusi per tema" = semua pertanyaan paket dalam satu teka-teki; tingkat diskusi = tingkat terbanyak di paket; kata rahasia Gamaliel tetap diambil dari Bank.
   - Gulungan Rusak (Word Search): tema dari paket terbit muncul di daftar tema bersama tema lama, masing-masing dengan keterangan penyusun.
 - [ ] 6. Hapus halaman main sendiri dan rumah game proyek; pindahkan Menara Pantau, Duel Quiz, contoh soal; hentikan katalog game, lencana Tamat Game, XP per level.
+  - [x] 6a. Menara Pantau pindah ke Bank Soal Quiz (17 Des 2026): halaman baru `/kota/menara` (dari pintu menara di Kota: "Masuk Menara"). Di lobi pemain memilih **tema** (Paket Soal Quiz terbit, minimal 3 soal) atau **soal acak dari Bank** per tingkat (Mudah/Sedang/Sulit/Bonus), lalu main sendiri melawan 9 bot atau membuat ruang bersama. Setiap soal menampilkan penyusun dan peninjaunya. Menara tetap tanpa skor dan XP. Alamat lama per proyek dialihkan ke `/kota/menara`.
+  - [ ] 6b. Arena Duel di Kota (keputusan pemilik 17 Des 2026: duel dimainkan di dalam Kota, pilih tema/tingkat, 10 soal, bagikan link; lawan membuka link ke Kota dan menjawab soal yang sama; halaman "Mode Duel" di dashboard menjadi riwayat + tombol ke Arena Duel).
+  - [ ] 6c. Hapus halaman `/play`, rute level, katalog Jelajah Game (diganti daftar gedung Kota), rumah game proyek di Kota menjadi rumah hiasan, contoh soal halaman depan dari Bank, lencana Tamat Game dan XP per level dihentikan, lencana Tamat Game yang sudah ada dihapus (keputusan pemilik). Tabel skor lama (`user_scores`, `level_attempts`) tetap disimpan untuk data penelitian.
+  - [ ] 6d. Hapus proyek uji coba "Tes" (id 16) beserta datanya (disetujui pemilik 17 Des 2026).
 - [ ] 7. Dashboard dan data penelitian (KPI paket, unduh data kolaborasi CSV); target "10 paket soal dan materi terbit".
 - [ ] 8. Paket awal dari soal Bank lama untuk ditinjau Pakar.
 

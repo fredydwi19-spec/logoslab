@@ -55,9 +55,9 @@ const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
             ${showRules ? `<p class="mt-1 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>` : ""}
           </div>`;
 
-export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: number; title: string; roomCode?: string }) => {
+export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?: string }) => {
   const config = JSON.stringify({
-    projectId, title, roomCode: roomCode ?? null, botNames: BOT_NAMES,
+    title, roomCode: roomCode ?? null, botNames: BOT_NAMES,
     questionSeconds: QUESTION_SECONDS, maxTower: MAX_TOWER, roomSize: ROOM_SIZE, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS,
   }).replace(/</g, "\\u003c");
   return `
@@ -73,7 +73,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         </div>
         <div class="min-w-0">
           <h1 class="text-xs md:text-sm font-bold uppercase tracking-widest text-highlight truncate"><i class="bi bi-door-closed-fill"></i> Menara Pantau</h1>
-          <p class="text-[10px] md:text-xs font-medium text-white/70 uppercase tracking-widest truncate">${escapeHtml(title)}</p>
+          <p class="text-[10px] md:text-xs font-medium text-white/70 uppercase tracking-widest truncate" x-text="gameTitle()">${escapeHtml(title)}</p>
         </div>
       </div>
       <div class="flex items-center gap-3 md:gap-5 shrink-0">
@@ -104,6 +104,10 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
     <div x-show="question && (phase === 'play' || phase === 'reveal')" class="relative z-10 px-3 md:px-6 pt-3">
       <div class="max-w-4xl mx-auto bg-white text-primary rounded-2xl shadow-xl px-4 py-3 md:px-6 md:py-4">
         <h2 class="font-heading font-bold text-sm md:text-lg leading-snug text-center" x-text="question?.question"></h2>
+        <p class="mt-1 text-[10px] md:text-[11px] leading-snug text-center text-primary/60">
+          <template x-if="question && question.sumber"><span><i class="bi bi-person-check"></i> Tema "<span x-text="question.sumber.paket"></span>" · Disusun oleh <b class="text-primary/80" x-text="question.sumber.penyusun"></b> · Ditinjau oleh <b class="text-primary/80" x-text="question.sumber.peninjau"></b></span></template>
+          <template x-if="question && !question.sumber"><span><i class="bi bi-archive"></i> Soal lama · belum ditinjau Pakar</span></template>
+        </p>
         <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 md:gap-2">
           <template x-for="l in doors" :key="l">
             <div class="flex items-center gap-2 rounded-lg px-2 py-1 md:py-1.5 text-xs md:text-sm font-semibold border-2 transition-colors"
@@ -182,12 +186,12 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
       <p class="mt-1.5 text-center text-[11px] text-white/60" x-text="choiceHint()"></p>
     </div>
 
-    <!-- Lobi: aturan + pilih level -->
+    <!-- Lobi: aturan + pilih tema / tingkat soal -->
     <div x-show="phase === 'lobby'" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-primary-dark/80 overflow-y-auto">
       <div class="w-full max-w-md text-center py-6">
         <div class="mx-auto h-16 w-16 rounded-2xl bg-highlight text-primary flex items-center justify-center text-3xl shadow-xl"><i class="bi bi-door-closed-fill"></i></div>
         <p class="mt-4 text-xs font-black uppercase tracking-widest text-highlight">Menara Pantau</p>
-        <h2 class="mt-1 text-2xl font-heading font-black">${escapeHtml(title)}</h2>
+        <h2 class="mt-1 text-2xl font-heading font-black" x-text="pilihan ? pilihan.title : 'Pilih tema soal'">Pilih tema soal</h2>
         <p class="mt-1 text-xs text-white/60 italic">"…Ia menggali lobang tempat memeras anggur dan mendirikan menara jaga di dalam kebun itu." (Matius 21:33)</p>
         <ul class="mt-5 text-left text-sm space-y-2 bg-white/10 rounded-2xl p-4">
           <li class="flex gap-2"><i class="bi bi-door-closed-fill text-highlight"></i><span>Di setiap lantai ada <b>4 pintu: A, B, C, D</b>. Hanya pintu jawaban benar yang menuju tangga ke lantai atas. Tiga pintu lain menuju jurang.</span></li>
@@ -197,30 +201,44 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           <li class="flex gap-2"><i class="bi bi-heart-fill text-accent"></i><span><b>3 nyawa.</b> Yang pertama sampai puncak menara menang.</span></li>
           <li class="flex gap-2"><i class="bi bi-people-fill text-highlight"></i><span>Main sendiri melawan 9 bot, atau buat ruang dan ajak teman (kursi kosong diisi bot).</span></li>
         </ul>
-        <div x-show="loading" class="mt-5 text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin"></i> Memuat level…</div>
-        <div x-show="!loading && levels.length > 1" class="mt-5">
-          <p class="text-[10px] font-black uppercase tracking-widest text-white/60 mb-2">Pilih level soal</p>
-          <div class="flex flex-wrap justify-center gap-2">
-            <template x-for="lv in levels" :key="lv.level">
-              <button type="button" @click="lv.unlocked && (level = lv.level)" :disabled="!lv.unlocked"
-                      class="h-10 min-w-10 px-3 rounded-xl font-black text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      :class="level === lv.level ? 'bg-highlight text-primary' : 'bg-white/10 hover:bg-white/20'">
-                <i x-show="!lv.unlocked" class="bi bi-lock-fill text-xs"></i> <span x-text="lv.level"></span>
+        <div class="mt-5 text-left">
+          <p class="text-[10px] font-black uppercase tracking-widest text-white/60 mb-2"><i class="bi bi-collection text-highlight"></i> Pilih tema</p>
+          <div x-show="loading" class="text-sm text-white/70"><i class="bi bi-arrow-repeat animate-spin"></i> Memuat tema…</div>
+          <p x-show="!loading && !pakets.length" class="text-xs text-white/60">Belum ada tema Quiz yang terbit. Pilih tingkat soal Bank di bawah.</p>
+          <div class="space-y-2 max-h-56 overflow-y-auto">
+            <template x-for="p in pakets" :key="p.paketId">
+              <button type="button" @click="p.total >= minSoal && pick({ paketId: p.paketId, title: p.paket })" :disabled="p.total < minSoal"
+                      class="w-full rounded-xl px-3 py-2.5 text-left flex items-center gap-3 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                      :class="pilihan && pilihan.paketId === p.paketId ? 'bg-highlight text-primary' : 'bg-white/10 hover:bg-white/20'">
+                <i class="bi bi-journal-richtext text-lg" :class="pilihan && pilihan.paketId === p.paketId ? '' : 'text-highlight'"></i>
+                <span class="flex-1 min-w-0">
+                  <span class="block font-bold text-sm truncate" x-text="p.paket"></span>
+                  <span class="block text-[11px] font-semibold opacity-80" x-text="p.total + ' soal' + (p.total < minSoal ? ' · belum cukup' : '')"></span>
+                  <span class="block text-[11px] opacity-70 truncate" x-text="'Disusun oleh ' + p.penyusun + ' · Ditinjau oleh ' + p.peninjau"></span>
+                </span>
               </button>
+            </template>
+          </div>
+          <p class="mt-4 text-[10px] font-black uppercase tracking-widest text-white/60 mb-2"><i class="bi bi-shuffle text-highlight"></i> Atau soal acak dari Bank</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <template x-for="t in tingkat" :key="t.key">
+              <button type="button" @click="pick({ tingkat: t.key, title: 'Soal Bank · ' + t.name })"
+                      class="h-10 rounded-xl font-black text-sm transition-colors"
+                      :class="pilihan && pilihan.tingkat === t.key ? 'bg-highlight text-primary' : 'bg-white/10 hover:bg-white/20'" x-text="t.name"></button>
             </template>
           </div>
         </div>
         <p x-show="error" x-text="error" class="mt-4 text-sm font-bold text-red-300"></p>
-        <button type="button" @click="startGame()" :disabled="loading || starting || !levels.length"
+        <button type="button" @click="startGame()" :disabled="starting || !pilihan"
                 class="mt-6 w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
           <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> Main Sendiri
         </button>
         <div class="mt-4 rounded-2xl bg-white/10 p-4 text-left">
           <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Main bersama teman</p>
           <p class="mt-1 text-xs text-white/70">Buat ruang, bagikan kodenya, lalu teman bergabung dari HP masing-masing. Maksimal 10 pemain; kursi kosong diisi bot.</p>
-          <button type="button" @click="createRoom()" :disabled="loading || starting || !levels.length"
+          <button type="button" @click="createRoom()" :disabled="starting || !pilihan"
                   class="mt-3 w-full bg-white/15 hover:bg-white/25 disabled:opacity-50 py-3 rounded-xl font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-colors">
-            <i class="bi bi-door-open-fill text-highlight"></i> Buat Ruang (Level <span x-text="level"></span>)
+            <i class="bi bi-door-open-fill text-highlight"></i> Buat Ruang
           </button>
           <form @submit.prevent="joinCode()" class="mt-2 flex gap-2">
             <label for="mp-code" class="sr-only">Kode ruang</label>
@@ -229,7 +247,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
             <button type="submit" class="shrink-0 bg-accent hover:bg-accent-hover px-4 rounded-xl font-black uppercase tracking-widest text-xs">Gabung</button>
           </form>
         </div>
-        <a href="/play/${projectId}" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali ke Quiz</a>
+        <a href="/kota" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Kembali ke Kota</a>
       </div>
     </div>
 
@@ -246,7 +264,6 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           <div>
             <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Ruang Menara Pantau</p>
             <h2 class="mt-1 text-xl font-heading font-black" x-text="room.title"></h2>
-            <p class="text-xs text-white/60" x-text="'Level ' + room.level"></p>
             <div class="mt-4 rounded-2xl bg-white text-primary p-4">
               <div class="text-[10px] font-black uppercase tracking-widest text-primary/60">Kode ruang</div>
               <div class="font-heading font-black text-4xl tracking-[0.3em] pl-[0.3em]" x-text="room.code"></div>
@@ -364,9 +381,10 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
       return {
         QUESTION_SECONDS: QUESTION_SECONDS, doors: LETTERS,
         phase: 'lobby', loading: true, starting: false, error: '',
-        levels: [], level: 1, tower: MAX_TOWER, countdown: 3,
+        pakets: [], minSoal: 3, pilihan: null, tower: MAX_TOWER, countdown: 3,
+        tingkat: [{ key: 'MUDAH', name: 'Mudah' }, { key: 'SEDANG', name: 'Sedang' }, { key: 'SULIT', name: 'Sulit' }, { key: 'BONUS', name: 'Bonus' }],
         sceneReady: false, sceneError: '',
-        attemptId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS, myChoice: '',
+        sessionId: null, questions: [], qIndex: 0, question: null, timeLeft: QUESTION_SECONDS, myChoice: '',
         banner: '', bannerTone: 'info', reveal: null, result: null,
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
         // Ruang bersama
@@ -387,17 +405,21 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           if (CONFIG.roomCode) {
             this.phase = 'room'; this.loading = false;
             this.connectRoom({ t: 'join', code: CONFIG.roomCode });
-          } else fetch('/api/projects/' + CONFIG.projectId + '/progress').then(function (r) { return r.json(); }).then(function (json) {
-            self.levels = (json.data && json.data.levels) || [];
-            var open = self.levels.filter(function (l) { return l.unlocked; });
-            self.level = open.length ? open[open.length - 1].level : 1;
-            if (!self.levels.length) self.error = json.error || 'Game ini belum punya level yang terbit.';
-          }).catch(function () { self.error = 'Gagal memuat level. Periksa koneksi lalu muat ulang halaman.'; })
+          } else fetch('/api/kota/paket').then(function (r) { return r.json(); }).then(function (json) {
+            if (!json.success) throw new Error(json.error);
+            self.pakets = (json.paket && json.paket.quiz) || [];
+            self.minSoal = json.minSoal || 3;
+          }).catch(function () { self.error = 'Gagal memuat daftar tema. Soal acak dari Bank tetap bisa dipilih.'; })
             .finally(function () { self.loading = false; });
           this.resetFloor(0);
           var loop = function (now) { self.frame(now); G.raf = requestAnimationFrame(loop); };
           G.raf = requestAnimationFrame(loop);
         },
+
+        // Pilihan soal: { paketId, title } (satu tema paket) atau { tingkat, title } (soal acak dari Bank)
+        pick: function (p) { this.pilihan = p; this.error = ''; },
+        pilihanBody: function () { return this.pilihan.paketId ? { paketId: this.pilihan.paketId } : { tingkat: this.pilihan.tingkat }; },
+        gameTitle: function () { return this.room ? this.room.title : (this.pilihan ? this.pilihan.title : CONFIG.title); },
 
         // Tombol keyboard 1–4 memilih pintu (huruf A dan D dipakai untuk berjalan)
         onKey: function (e) {
@@ -426,15 +448,12 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
           if (this.mode === 'room') this.sendLive({ t: 'pick', door: letter });
           else {
             // Jawaban langsung dicatat server (pilihan pertama dikunci); hasilnya baru ditampilkan saat waktu habis
-            G.round.answer = post('/api/projects/' + CONFIG.projectId + '/levels/' + this.level + '/answer', { attemptId: this.attemptId, questionId: this.question.id, answer: letter });
+            G.round.answer = post('/api/kota/menara/jawab', { sessionId: this.sessionId, questionId: this.question.id, answer: letter });
             G.round.answer.catch(function () {});
           }
         },
 
-        exitUrl: function () {
-          var id = (this.room && this.room.projectId) || CONFIG.projectId;
-          return id ? '/play/' + id : '/kota';
-        },
+        exitUrl: function () { return '/kota'; },
 
         // --- Ruang bersama (WebSocket) ---
         connectRoom: function (firstMessage) {
@@ -454,7 +473,7 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         sendLive: function (msg) { if (this.live && this.live.readyState === 1) this.live.send(JSON.stringify(msg)); },
         createRoom: function () {
           this.phase = 'room'; this.room = null;
-          this.connectRoom({ t: 'create', projectId: CONFIG.projectId, level: this.level });
+          this.connectRoom(Object.assign({ t: 'create' }, this.pilihanBody()));
         },
         joinCode: function () {
           var code = (this.codeInput || '').trim().toUpperCase();
@@ -632,11 +651,11 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
         startGame: function () {
           var self = this;
           this.starting = true; this.error = '';
-          post('/api/projects/' + CONFIG.projectId + '/levels/' + this.level + '/start', { mode: 'TANGGA' }).then(function (json) {
-            self.attemptId = json.attemptId;
+          post('/api/kota/menara/mulai', this.pilihanBody()).then(function (json) {
+            self.sessionId = json.sessionId;
             self.questions = json.questions || [];
-            if (!self.questions.length) throw new Error('Level ini belum punya soal.');
-            self.tower = Math.min(MAX_TOWER, self.questions.length);
+            if (!self.questions.length) throw new Error('Tema ini belum punya soal.');
+            self.tower = json.tower || Math.min(MAX_TOWER, self.questions.length);
             self.qIndex = 0;
             self.me = { floor: 0, lives: 3, correct: 0 };
             self.players = [{ id: 'me', name: 'Kamu', isMe: true, color: COLORS[0], floor: 0, lives: 3 }].concat(CONFIG.botNames.map(function (n, i) {
@@ -705,11 +724,10 @@ export const MenaraPantauGame = ({ projectId, title, roomCode }: { projectId: nu
             return;
           }
           this.banner = 'Membuka pintu…'; this.bannerTone = 'info';
-          var base = '/api/projects/' + CONFIG.projectId + '/levels/' + this.level;
           var question = this.question, answer = this.myChoice;
-          var answered = G.round.answer || post(base + '/answer', { attemptId: this.attemptId, questionId: question.id, answer: '' });
+          var answered = G.round.answer || post('/api/kota/menara/jawab', { sessionId: this.sessionId, questionId: question.id, answer: '' });
           answered.then(function (json) {
-            return post(base + '/tangga-bots', { attemptId: self.attemptId, questionId: question.id }).then(function (b) { self.applyReveal(json, answer, b.bots); });
+            return post('/api/kota/menara/bot', { sessionId: self.sessionId, questionId: question.id }).then(function (b) { self.applyReveal(json, answer, b.bots); });
           }).catch(function (e) { self.fail(e); });
         },
 

@@ -45,6 +45,7 @@ import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
 import { KamusKataView } from "./views/pages/KamusKataPage";
 import { kotaGameRoutes } from "./routes/kotaGames";
+import { menaraPantauRoutes } from "./routes/menaraPantau";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
@@ -91,6 +92,11 @@ function kotaGamePage(title: string, body: string) {
   <main class="flex-1 min-h-0">${body}</main>
 </body>
 </html>`;
+}
+
+// Kerangka halaman Menara Pantau (main sendiri dan ruang bersama): sama seperti halaman permainan Kota, judul tab apa adanya
+function menaraPage(title: string, body: string) {
+  return kotaGamePage(title, body).replace(`<title>${escapeHtml(title)} - Kota Logos</title>`, `<title>${escapeHtml(title)}</title>`);
 }
 
 const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
@@ -227,6 +233,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(journalsRoutes)
   .use(levelRoutes)
   .use(kotaGameRoutes)
+  .use(menaraPantauRoutes)
   .use(kotaLiveRoutes)
   .use(tanggaLiveRoutes)
   .use(seoRoutes)
@@ -963,43 +970,21 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }
     return new Response(kotaGamePage("Kamus Kata", KamusKataView()), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Menara Pantau: mode main Quiz bertingkat melawan bot. Wajib login; hanya untuk Quiz yang sudah terbit.
-  .get("/play/:id/tangga", async ({ params, jwt, cookie, set }) => {
-    const projectId = Number(params.id);
+  // Menara Pantau: Quiz bertingkat melawan bot (soal dari Bank Soal Quiz: per tema paket atau per tingkat). Wajib login.
+  .get("/kota/menara", async ({ jwt, cookie, set }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     if (!payload) {
       set.status = 302;
-      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent(`/play/${projectId}/tangga`);
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent("/kota/menara");
       return "";
     }
-    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
-    if (!project || project.type !== "GAME" || project.gameType !== "QUIZ" || project.status !== "PUBLISHED") {
-      set.status = 404;
-      return "Game Quiz tidak ditemukan";
-    }
-    await db.insert(gamePlayLogs).values({ projectId });
-
-    const pageHtml = `
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>Menara Pantau: ${escapeHtml(project.title)} - Logos Lab</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="/public/js/tailwind-config.js"></script>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
-        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-      </head>
-      <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
-        <main class="flex-1 min-h-0">
-          ${MenaraPantauGame({ projectId, title: project.title })}
-        </main>
-      </body>
-      </html>
-    `;
-    return new Response(pageHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(menaraPage("Menara Pantau - Logos Lab", MenaraPantauGame({ title: "Menara Pantau" })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  // Alamat lama Menara Pantau per proyek Quiz diarahkan ke Menara Pantau di Kota
+  .get("/play/:id/tangga", ({ set }) => {
+    set.status = 302;
+    set.headers["Location"] = "/kota/menara";
+    return "";
   })
   // Menara Pantau bersama: halaman ruang dengan kode (dibagikan tuan rumah). Wajib login.
   .get("/tangga/:code", async ({ params, jwt, cookie, set }) => {
@@ -1015,27 +1000,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       return "";
     }
     const title = tanggaRoomTitle(code) ?? "Ruang bersama";
-    const pageHtml = `
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>Ruang Menara Pantau ${code} - Logos Lab</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="/public/js/tailwind-config.js"></script>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
-        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-      </head>
-      <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
-        <main class="flex-1 min-h-0">
-          ${MenaraPantauGame({ projectId: 0, title, roomCode: code })}
-        </main>
-      </body>
-      </html>
-    `;
-    return new Response(pageHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(menaraPage(`Ruang Menara Pantau ${code} - Logos Lab`, MenaraPantauGame({ title, roomCode: code })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   .get("/duel/:id", async ({ params, jwt, cookie, set }) => {
     const auth = cookie.auth;
