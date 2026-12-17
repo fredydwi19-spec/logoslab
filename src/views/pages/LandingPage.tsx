@@ -455,6 +455,37 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
           </div>
         </section>
 
+        <!-- ========== AJAKAN PENUTUP: isi berbeda untuk tamu, pemain, dan akun tim ========== -->
+        <section class="bg-white py-16 lg:py-20">
+          <div class="container mx-auto px-6">
+            <div class="relative overflow-hidden max-w-4xl mx-auto bg-highlight text-primary rounded-3xl shadow-xl px-6 py-12 md:px-12 text-center">
+              <i class="bi bi-buildings absolute -left-8 -bottom-10 text-[10rem] opacity-10"></i>
+              <i class="bi bi-trophy-fill absolute -right-6 -top-8 text-[9rem] opacity-10"></i>
+              <div class="relative">
+                ${pemain ? `
+                <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">${pemain.misiTotal > pemain.misiSelesai ? `Misi hari ini tinggal ${pemain.misiTotal - pemain.misiSelesai} lagi` : "Semua misi hari ini selesai!"}</h2>
+                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">${pemain.misiTotal > pemain.misiSelesai ? "Selesaikan di Kota Logos untuk menambah XP dan menjaga streak-mu." : "Hebat! Tetap bermain untuk menambah XP, atau tantang temanmu di Arena Duel."}</p>
+                <div class="flex flex-col sm:flex-row justify-center gap-3">
+                  <a href="/kota?ke=${lanjutKe.ke}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> ${pemain.terakhir ? "Lanjutkan di" : "Mulai di"} ${escapeHtml(lanjutKe.nama)}</a>
+                  <a href="/kota?duel=baru" class="bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-lightning-charge-fill text-highlight"></i> Tantang Teman</a>
+                </div>` : user ? `
+                <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">Terima kasih sudah ikut menyusun konten</h2>
+                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">Setiap paket yang terbit langsung dimainkan mahasiswa di gedung-gedung Kota Logos.</p>
+                <div class="flex flex-col sm:flex-row justify-center gap-3">
+                  <a href="${getDashboardPath(user.role)}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-grid-1x2-fill"></i> Buka Dashboard</a>
+                  <a href="/kota" class="bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings text-highlight"></i> Lihat Kota Logos</a>
+                </div>` : `
+                <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">Siap menjelajah Kota Logos?</h2>
+                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">Masuk kota sekarang tanpa daftar, atau buat akun gratis supaya XP, cap gerbang, dan streak-mu tersimpan.</p>
+                <div class="flex flex-col sm:flex-row justify-center gap-3">
+                  <a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
+                  <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-primary hover:bg-primary-dark text-white border-0 font-[inherit] cursor-pointer px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-person-plus-fill text-highlight"></i> Daftar Gratis</button>
+                </div>`}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- ========== FOOTER ========== -->
         <footer class="bg-slate-900 text-slate-400 pt-12 pb-8">
           <div class="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
