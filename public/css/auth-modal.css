@@ -25,7 +25,7 @@
   overflow: hidden;
   width: 800px;
   max-width: 100%;
-  min-height: 500px;
+  min-height: 560px; /* tahap 13: formulir daftar bertambah baris persetujuan privasi */
 }
 
 .auth-container h2 {
@@ -110,6 +110,37 @@
   width: 100%;
   border-radius: 8px;
   font-size: 14px;
+}
+
+/* Persetujuan Kebijakan Privasi di formulir daftar (tahap 13) */
+.auth-container .setuju-privasi {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0 2px;
+  font-size: 12px;
+  text-align: left;
+  color: #475569;
+  cursor: pointer;
+}
+.auth-container .setuju-privasi input {
+  width: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: #1A237E;
+  flex-shrink: 0;
+}
+.auth-container .setuju-privasi a,
+.auth-container .catatan-google a {
+  color: #1A237E;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.auth-container .catatan-google {
+  font-size: 11px;
+  color: #64748B;
+  margin-bottom: 4px;
 }
 
 .form-container {
@@ -269,7 +300,7 @@
 @media (max-width: 768px) {
   .auth-container {
     width: 90%;
-    min-height: 600px;
+    min-height: 660px;
   }
   .overlay-container {
     display: none;

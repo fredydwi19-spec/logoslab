@@ -36,6 +36,7 @@ export const seoRoutes = new Elysia()
     const entries = [
       `  <url><loc>${escapeHtml(base)}/</loc></url>`,
       `  <url><loc>${escapeHtml(base)}/kota</loc></url>`,
+      `  <url><loc>${escapeHtml(base)}/privasi</loc></url>`,
       ...published.map((p) => {
         const path = `/materi/${p.id}`;
         const lastmod = p.updatedAt ? `<lastmod>${new Date(p.updatedAt).toISOString().slice(0, 10)}</lastmod>` : "";

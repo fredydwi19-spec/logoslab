@@ -183,6 +183,13 @@
       "when": 1797523924714,
       "tag": "0025_masukan",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1797528058877,
+      "tag": "0026_persetujuan_privasi",
+      "breakpoints": true
     }
   ]
 }

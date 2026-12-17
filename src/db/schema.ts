@@ -12,6 +12,7 @@ export const users = mysqlTable("users", {
   profilePicture: varchar("profile_picture", { length: 255 }),
   avatarUrl: text("avatar_url"),
   hasOnboarded: boolean("has_onboarded").default(false), // sejak 18 Des 2026: panduan pemain baru Kota Logos sudah dilihat
+  privacyAcceptedAt: timestamp("privacy_accepted_at"), // sejak 18 Des 2026: waktu menyetujui Kebijakan Privasi (kosong = akun lama, belum pernah menyetujui)
   interests: varchar("interests", { length: 500 }), // Tidak dipakai lagi (klasifikasi minat dihapus 16 Des 2026); kolom dibiarkan agar data lama tidak hilang
   totalXp: int("total_xp").default(0),
   currentStreak: int("current_streak").default(0),

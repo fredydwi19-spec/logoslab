@@ -133,7 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
             body: JSON.stringify({
               name: payload.name,
               email: payload.email,
-              password: payload.password
+              password: payload.password,
+              setujuPrivasi: payload.setuju_privasi === '1'
             })
           });
 

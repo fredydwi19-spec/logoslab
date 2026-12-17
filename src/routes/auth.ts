@@ -159,7 +159,8 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
           username: googleUser.email.split('@')[0] + Math.floor(Math.random() * 1000),
           role: "USER", // Default role sesuai permintaan
           googleId: googleUser.id,
-          profilePicture: googleUser.picture
+          profilePicture: googleUser.picture,
+          privacyAcceptedAt: new Date(), // tombol Google di formulir daftar disertai catatan persetujuan Kebijakan Privasi
         });
         
         const insertedId = (result[0] as any).insertId;
@@ -198,7 +199,12 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
   .post(
     "/signup",
     async ({ body, set }) => {
-      const { name, email, password } = body;
+      const { name, email, password, setujuPrivasi } = body;
+      // Persetujuan Kebijakan Privasi wajib (UU No. 27/2022); waktunya dicatat
+      if (setujuPrivasi !== true) {
+        set.status = 400;
+        return { error: "Centang persetujuan Kebijakan Privasi untuk mendaftar." };
+      }
       
       const existingUser = await db.select().from(users).where(eq(users.email, email));
       if (existingUser.length > 0) {
@@ -215,7 +221,8 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         username,
         password: hashedPassword,
         role: "USER",
-        isVerified: false
+        isVerified: false,
+        privacyAcceptedAt: new Date(),
       });
       
       const userId = (result[0] as any).insertId;
@@ -243,6 +250,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         name: t.String(),
         email: t.String(),
         password: t.String(),
+        setujuPrivasi: t.Optional(t.Boolean()),
       }),
     }
   )

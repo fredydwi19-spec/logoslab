@@ -1,6 +1,11 @@
 import { escapeHtml, roleLabel } from "../../utils/html";
+import { KONFIRMASI_HAPUS } from "../../utils/privasi";
 
 export const ProfilePage = ({ user }: { user: any }) => {
+  const foto = user.avatarUrl || user.profilePicture;
+  const inisial = String(user.name || user.username || "?").trim().charAt(0).toUpperCase() || "?";
+  const pemain = user.role === "USER";
+  const punyaPassword = !!user.password; // hanya dipakai untuk menampilkan kolom password; hash tidak pernah ditulis ke HTML
   return `
       <style>
         :root {
@@ -46,7 +51,8 @@ export const ProfilePage = ({ user }: { user: any }) => {
             <div class="bg-white p-5 rounded-[32px] shadow-sm border border-slate-100 flex flex-col items-center text-center">
               <div class="shield-frame mb-6">
                 <div class="shield-inner">
-                  <img id="profile-preview" src="${escapeHtml(user.avatarUrl || user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.username)}&background=1A237E&color=fff`)}" alt="Avatar">
+                  <img id="profile-preview" src="${foto ? escapeHtml(foto) : ""}" alt="Foto profil" class="${foto ? "" : "hidden"}">
+                  <span id="profile-initial" class="${foto ? "hidden" : ""} text-5xl font-black text-primary">${escapeHtml(inisial)}</span>
                 </div>
               </div>
               <h2 class="text-base font-bold text-slate-800">${escapeHtml(user.name)}</h2>
@@ -103,12 +109,65 @@ export const ProfilePage = ({ user }: { user: any }) => {
                 </div>
               </form>
             </div>
+
+            <!-- Data & Privasi (tahap 13, UU No. 27/2022): unduh data dan hapus akun -->
+            <div id="data-privasi" class="bg-white p-6 rounded-[32px] shadow-sm border border-slate-100 scroll-mt-24" x-data="hapusAkun()">
+              <h2 class="text-lg font-bold text-slate-800 mb-2">Data &amp; Privasi</h2>
+              <p class="text-sm text-slate-600 mb-5">Lihat data apa saja yang kami simpan di <a href="/privasi" class="font-bold text-primary underline">Kebijakan Privasi</a>.${user.privacyAcceptedAt ? ` Kamu menyetujuinya pada ${escapeHtml(new Date(user.privacyAcceptedAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }))}.` : ""}</p>
+              <a href="/api/akun/data" class="inline-flex items-center gap-2 bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors"><i class="bi bi-download"></i> Unduh data saya</a>
+              <p class="text-xs text-slate-500 mt-2">Satu file (.json) berisi akun, skor, XP, jurnal, duel, dan masukanmu. Password tidak ikut.</p>
+              ${pemain ? `
+              <div class="mt-6 pt-6 border-t border-slate-100">
+                <h3 class="font-bold text-error flex items-center gap-2"><i class="bi bi-exclamation-octagon"></i> Hapus akun</h3>
+                <p class="text-sm text-slate-600 mt-1">Akun dan seluruh datanya (skor, XP, jurnal, duel, kamus kata, masukan) dihapus permanen dan tidak bisa dikembalikan.</p>
+                <button type="button" x-show="!buka" @click="buka = true" class="mt-3 bg-white border border-error/40 text-error hover:bg-error/10 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors">Hapus akun saya</button>
+                <form x-show="buka" x-cloak @submit.prevent="kirim()" class="mt-4 space-y-3 rounded-2xl border border-error/30 bg-error/5 p-4" style="display:none">
+                  <label class="block text-sm font-bold text-slate-700">Ketik <span class="font-black text-error whitespace-nowrap">${KONFIRMASI_HAPUS}</span> untuk mengonfirmasi
+                    <input type="text" x-model="konfirmasi" autocomplete="off" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-error font-medium">
+                  </label>
+                  ${punyaPassword ? `<label class="block text-sm font-bold text-slate-700">Password akunmu
+                    <input type="password" x-model="password" autocomplete="current-password" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-error font-medium">
+                  </label>` : `<p class="text-xs text-slate-500">Akunmu masuk lewat Google, jadi tidak perlu password.</p>`}
+                  <p x-show="error" x-text="error" class="text-sm font-semibold text-error"></p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="submit" :disabled="sibuk" class="bg-error hover:bg-error/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-60" x-text="sibuk ? 'Menghapus...' : 'Hapus permanen'">Hapus permanen</button>
+                    <button type="button" @click="buka = false; error = ''" class="bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold">Batal</button>
+                  </div>
+                </form>
+              </div>` : `
+              <p class="mt-6 pt-6 border-t border-slate-100 text-sm text-slate-600"><i class="bi bi-info-circle text-primary"></i> Akun tim terkait paket soal dan materi, jadi penghapusannya dilakukan lewat Ketua Tim.</p>`}
+            </div>
           </div>
 
         </div>
       </main>
 
       <script>
+        // Formulir hapus akun (Alpine): kirim konfirmasi ke server, lalu kembali ke beranda
+        function hapusAkun() {
+          return {
+            buka: false, konfirmasi: '', password: '', sibuk: false, error: '',
+            async kirim() {
+              this.error = '';
+              this.sibuk = true;
+              try {
+                const res = await fetch('/api/akun/hapus', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ konfirmasi: this.konfirmasi, password: this.password }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { this.error = data.error || 'Gagal menghapus akun.'; return; }
+                alert('Akunmu sudah dihapus. Terima kasih sudah bermain di Logos LAB.');
+                window.location.href = '/';
+              } catch (e) {
+                this.error = 'Terjadi kesalahan koneksi. Coba lagi.';
+              } finally {
+                this.sibuk = false;
+              }
+            },
+          };
+        }
         const form = document.getElementById('profile-form');
         const fileInput = document.getElementById('profile-picture');
         const preview = document.getElementById('profile-preview');
@@ -118,7 +177,11 @@ export const ProfilePage = ({ user }: { user: any }) => {
           const file = this.files[0];
           if (file) {
             const reader = new FileReader();
-            reader.onload = (e) => preview.src = e.target.result;
+            reader.onload = (e) => {
+              preview.src = e.target.result;
+              preview.classList.remove('hidden');
+              document.getElementById('profile-initial').classList.add('hidden');
+            };
             reader.readAsDataURL(file);
           }
         });
