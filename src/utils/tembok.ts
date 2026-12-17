@@ -14,9 +14,9 @@ export const COMBO_EVERY = 3;                 // setiap 3 jawaban benar berturut
 export const XP_PER_CORRECT = 2;
 export const PERFECT_BONUS_XP = 10;           // ronde sempurna (10/10)
 
-export type BankFtb = { id: number; fullText: string; answers: string; difficulty: BankLevel };
+export type BankFtb = { id: number; fullText: string; answers: string; difficulty: BankLevel; paketId?: number | null };
 export type FtbBlank = { word: string; explanation: string };
-export type FtbQuestion = { id: number; segments: string[]; blanks: FtbBlank[] };
+export type FtbQuestion = { id: number; segments: string[]; blanks: FtbBlank[]; level: BankLevel; paketId: number | null };
 
 export const normalizeWord = (text: unknown) => String(text ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 
@@ -42,7 +42,7 @@ export function parseFtb(row: BankFtb): FtbQuestion | null {
   segments.push(row.fullText.slice(last));
   if (!words.length || words.length !== answers.length) return null;
   if (words.some((w, i) => normalizeWord(w) !== normalizeWord(answers[i]!.word) || !w)) return null;
-  return { id: row.id, segments, blanks: answers };
+  return { id: row.id, segments, blanks: answers, level: row.difficulty, paketId: row.paketId ?? null };
 }
 
 /** Memilih soal acak untuk satu ronde dari bank tingkat yang dipilih. */
@@ -53,6 +53,23 @@ export function pickRound(bank: BankFtb[], level: BankLevel, rand: () => number 
     [pool[i], pool[j]] = [pool[j]!, pool[i]!];
   }
   return pool.slice(0, ROUND_SIZE);
+}
+
+/** "Main per tema": semua soal satu Paket Soal (semua tingkat), diacak, paling banyak satu ronde. */
+export function pickPaketRound(bank: BankFtb[], rand: () => number = Math.random): FtbQuestion[] {
+  const pool = bank.map(parseFtb).filter((q): q is FtbQuestion => !!q);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, ROUND_SIZE);
+}
+
+/** Tingkat yang paling banyak di satu ronde (untuk catatan ronde per tema yang tingkatnya campuran). */
+export function mainLevel(questions: FtbQuestion[]): BankLevel {
+  const counts = new Map<BankLevel, number>();
+  questions.forEach((q) => counts.set(q.level, (counts.get(q.level) ?? 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "MUDAH";
 }
 
 /** Versi soal untuk browser: potongan teks dan panjang setiap bagian kosong, tanpa kata jawaban. */

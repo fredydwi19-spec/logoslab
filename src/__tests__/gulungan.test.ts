@@ -1,7 +1,7 @@
 // Tes permainan TTS Lingkaran Ahli Taurat (src/utils/gulungan.ts) dan hak akses API /api/kota.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
-import { makeGulungan, publicGulungan, clueCells, maxScore, starsFor, GULUNGAN_MIX, type BankTts, type BankLevel } from "../utils/gulungan";
+import { makeGulungan, makeGulunganPaket, publicGulungan, clueCells, maxScore, starsFor, GULUNGAN_MIX, type BankTts, type BankLevel } from "../utils/gulungan";
 import { ttsPbMudah, ttsPbSedang, ttsPbSulit } from "../db/seed/ttsPb";
 
 let id = 0;
@@ -89,5 +89,23 @@ describe("API Kota (Lingkaran Ahli Taurat & Kamus Kata)", () => {
     expect(wrong.answer).toBeUndefined();
     // sesi yang tidak dikenal ditolak
     expect((await post("/api/kota/gulungan/jawab", { sessionId: "salah", clueIndex: 0, answer: "X" }, cookie)).status).toBe(404);
+  });
+});
+
+describe("makeGulunganPaket (main per tema)", () => {
+  const paket = bank.filter(b => b.difficulty === "SEDANG").slice(0, 4).map(b => ({ ...b, paketId: 99 }));
+  it("memakai semua pertanyaan paket, tingkat terbanyak, dan kata rahasia dari Bank", () => {
+    for (let k = 0; k < 10; k++) {
+      const p = makeGulunganPaket(paket, bank)!;
+      expect(p).not.toBeNull();
+      expect(p.level).toBe("SEDANG");
+      expect(p.clues.map(c => c.answer).sort()).toEqual(paket.map(b => b.answer).sort());
+      expect(p.clues.every(c => c.paketId === 99)).toBe(true);
+      expect(p.clues.some(c => c.answer === p.secret.word)).toBe(false);
+      expect(publicGulungan(p).clues.some((c: any) => "paketId" in c)).toBe(false);
+    }
+  });
+  it("menolak paket di bawah 3 pertanyaan", () => {
+    expect(makeGulunganPaket(paket.slice(0, 2), bank)).toBeNull();
   });
 });

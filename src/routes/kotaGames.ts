@@ -4,6 +4,8 @@
 // - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*
 // - Penjaga Gerbang (Quiz, cap di surat jalan) di keempat gerbang kota: /api/kota/gerbang/*
 // - Kamus Kata: kata yang sudah dikumpulkan pemain: /api/kota/kamus
+// Setiap gedung juga bisa dimainkan "per tema" (satu Paket Soal terbit, body.paketId), dan setiap soal membawa
+// keterangan sumber (paket, penyusun, peninjau; null = soal lama) dari src/utils/paketKota.ts.
 // Sesi permainan disimpan di memori server (hilang jika server dimulai ulang; permainan cukup dimulai lagi).
 // Kunci jawaban dan kata rahasia tidak pernah dikirim ke browser sebelum terjawab atau permainan selesai.
 import { Elysia } from "elysia";
@@ -14,16 +16,17 @@ import { bankSoalFtb, bankSoalQuiz, bankSoalTts, bankSoalWordSearch, gerbangAtte
 import { addXp } from "../services/xpService";
 import { recordActivity } from "../services/streakService";
 import {
-  makeGulungan, publicGulungan, clueCells, maxScore, starsFor, type BankLevel, type GulunganPuzzle,
+  makeGulungan, makeGulunganPaket, publicGulungan, clueCells, maxScore, starsFor, type BankLevel, type GulunganPuzzle,
   HINT_COST, MAX_HINTS, SECRET_BASE, SECRET_PER_EMPTY, WRONG_SECRET_COST, MAX_SECRET_GUESSES,
 } from "../utils/gulungan";
 import { cleanAnswer } from "../../public/js/puzzle-grid.js";
 import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIME_LIMIT_SEC, type LantaiFloor, type LantaiTheme } from "../utils/lantaiHuruf";
 import { missionDay } from "../utils/dailyMissions";
 import { weekStart, dayStart } from "../utils/timezone";
-import { pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
+import { pickRound, pickPaketRound, mainLevel, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
+import { paketKota, sumberOf, type Sumber } from "../utils/paketKota";
 import {
-  GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, attemptsLeft, hasPassed, isLate, attemptXp, GERBANG_BADGE_TEXT,
+  GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, pickPaketQuiz, PAKET_MIN, attemptsLeft, hasPassed, isLate, attemptXp, GERBANG_BADGE_TEXT,
   QUIZ_SIZE, PASS_MIN, ANSWER_SEC, DAILY_ATTEMPTS, type GateKey, type BankQuiz,
 } from "../utils/gerbang";
 import { arrangeOptions, randomOptionOrder, toShownLetter, toOriginalLetter } from "../utils/level";
@@ -36,7 +39,7 @@ const LEVELS: BankLevel[] = ["MUDAH", "SEDANG", "SULIT"];
 const LEVEL_NAME: Record<BankLevel, string> = { MUDAH: "Mudah", SEDANG: "Sedang", SULIT: "Sulit" };
 
 type GulunganSession = {
-  id: string; userId: number; createdAt: number; puzzle: GulunganPuzzle;
+  id: string; userId: number; createdAt: number; puzzle: GulunganPuzzle; paket: string | null;
   solved: Set<number>; revealed: Set<string>; hints: number; secretGuesses: number;
   secretSolved: boolean; secretBonus: number; penalty: number; finished: boolean;
 };
@@ -51,7 +54,7 @@ const MAX_MARKS = 300;      // batas tandai per permainan (mencegah menebak semu
 const LATE_GRACE_MS = 3000; // tandai yang terkirim sesaat setelah waktu habis masih diterima
 
 type TembokSession = {
-  id: string; userId: number; createdAt: number; level: BankLevel; questions: FtbQuestion[];
+  id: string; userId: number; createdAt: number; level: BankLevel; questions: FtbQuestion[]; paket: string | null;
   answered: Map<number, boolean>; streak: number; stones: number; finished: boolean;
   counted: boolean; // false = ronde latihan: jawaban tetap dicek, tetapi tidak memasang batu
 };
@@ -68,17 +71,18 @@ const tembokSessions = new Map<string, TembokSession>();
 // (batas 20 detik dicek di server; meminta soal yang sama lagi tidak memulai ulang waktunya).
 type GerbangSession = {
   id: string; userId: number; createdAt: number; gate: GateKey; attemptId: number;
-  questions: { q: BankQuiz; order: string }[]; index: number; shown: boolean; askedAt: number; correct: number; finished: boolean;
+  latihan: boolean; // "Latihan tema" (satu Paket Soal): tanpa cap, tanpa XP, tidak memakai jatah percobaan
+  questions: { q: BankQuiz; order: string; sumber: Sumber | null }[]; index: number; shown: boolean; askedAt: number; correct: number; finished: boolean;
 };
 const gerbangSessions = new Map<string, GerbangSession>();
 
 function gerbangQuestion(s: GerbangSession) {
-  const { q, order } = s.questions[s.index]!;
+  const { q, order, sumber } = s.questions[s.index]!;
   const shown = arrangeOptions(q, order);
   if (!s.shown) { s.shown = true; s.askedAt = Date.now(); }
   const timeLeft = Math.max(0, Math.ceil(ANSWER_SEC - (Date.now() - s.askedAt) / 1000));
   return { number: s.index + 1, total: s.questions.length, timeLimit: ANSWER_SEC, timeLeft, question: q.question,
-    options: { A: shown.optionA, B: shown.optionB, C: shown.optionC, D: shown.optionD } };
+    options: { A: shown.optionA, B: shown.optionB, C: shown.optionC, D: shown.optionD }, sumber };
 }
 
 // Surat jalan seorang pemain: cap tiap gerbang (waktu lulus pertama) dan sisa percobaan hari ini
@@ -116,12 +120,12 @@ function sweepSessions() {
 }
 
 // ---------- Gulungan Rusak: tema dari Bank Word Search ----------
-async function loadThemes(): Promise<LantaiTheme[]> {
-  return db.select({ id: bankSoalWordSearch.id, theme: bankSoalWordSearch.theme, description: bankSoalWordSearch.description, difficulty: bankSoalWordSearch.difficulty, words: bankSoalWordSearch.words })
+async function loadThemes(): Promise<(LantaiTheme & { paketId: number | null })[]> {
+  return db.select({ id: bankSoalWordSearch.id, theme: bankSoalWordSearch.theme, description: bankSoalWordSearch.description, difficulty: bankSoalWordSearch.difficulty, words: bankSoalWordSearch.words, paketId: bankSoalWordSearch.paketId })
     .from(bankSoalWordSearch).orderBy(bankSoalWordSearch.id);
 }
 // Lantai hari ini sama untuk semua pemain; disimpan sebentar supaya tidak disusun ulang di setiap kunjungan Kota
-let todayCache: { key: string; at: number; floor: LantaiFloor | null; themes: { id: number; theme: string; difficulty: string; count: number }[] } | null = null;
+let todayCache: { key: string; at: number; floor: LantaiFloor | null; sumber: Sumber | null; themes: { id: number; theme: string; difficulty: string; count: number; sumber: Sumber | null }[] } | null = null;
 async function todayFloor() {
   const day = missionDay();
   if (todayCache && todayCache.key === day && Date.now() - todayCache.at < 5 * 60 * 1000) return todayCache;
@@ -129,12 +133,13 @@ async function todayFloor() {
   const start = todayThemeIndex(themes.length, day);
   let floor: LantaiFloor | null = null;
   for (let i = 0; i < themes.length && !floor; i++) floor = makeFloor(themes[(start + i) % themes.length]!);
-  const list = themes.map((t) => {
+  const list = await Promise.all(themes.map(async (t) => {
     let count = 0;
     try { count = (JSON.parse(t.words) as unknown[]).length; } catch { /* abaikan */ }
-    return { id: t.id, theme: t.theme, difficulty: t.difficulty, count };
-  });
-  todayCache = { key: day, at: Date.now(), floor, themes: list };
+    return { id: t.id, theme: t.theme, difficulty: t.difficulty, count, sumber: await sumberOf(t.paketId) };
+  }));
+  const todayTheme = floor ? list.find((t) => t.id === floor!.themeId) : undefined;
+  todayCache = { key: day, at: Date.now(), floor, sumber: todayTheme?.sumber ?? null, themes: list };
   return todayCache;
 }
 
@@ -191,7 +196,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .get("/tembok/papan", async () => ({ success: true, ...(await tembokState()) }))
   .get("/lantai/papan", async () => {
     const today = await todayFloor();
-    return { success: true, today: today.floor ? publicFloor(today.floor) : null, themes: today.themes };
+    return { success: true, today: today.floor ? { ...publicFloor(today.floor), sumber: today.sumber } : null, themes: today.themes };
   })
   .derive(async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
@@ -201,22 +206,32 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (!user) { set.status = 401; return { error: "Masuk dulu untuk bermain di gedung ini." }; }
   })
 
+  // ---------- Paket Soal terbit per bentuk soal (pilihan "Main per tema") ----------
+  .get("/paket", async () => ({ success: true, minSoal: PAKET_MIN, paket: await paketKota() }))
+
   // ---------- Lingkaran Ahli Taurat (TTS) ----------
+  // Mulai: tingkat (soal acak dari seluruh Bank) atau paketId (semua soal satu Paket Soal TTS)
   .post("/gulungan/mulai", async ({ body, user, set }) => {
+    const paketId = Number((body as any)?.paketId ?? 0);
     const level = String((body as any)?.tingkat ?? "").toUpperCase() as BankLevel;
-    if (!LEVELS.includes(level)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
-    const bank = await db.select({ id: bankSoalTts.id, clue: bankSoalTts.clue, answer: bankSoalTts.answer, difficulty: bankSoalTts.difficulty, explanation: bankSoalTts.explanation }).from(bankSoalTts);
-    const puzzle = makeGulungan(bank.map(b => ({ ...b, answer: cleanAnswer(b.answer) })), level);
-    if (!puzzle) { set.status = 503; return { error: "Bank Soal TTS belum cukup untuk menyusun diskusi tingkat ini." }; }
+    if (!paketId && !LEVELS.includes(level)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
+    const bank = (await db.select({ id: bankSoalTts.id, clue: bankSoalTts.clue, answer: bankSoalTts.answer, difficulty: bankSoalTts.difficulty, explanation: bankSoalTts.explanation, paketId: bankSoalTts.paketId }).from(bankSoalTts))
+      .map(b => ({ ...b, answer: cleanAnswer(b.answer) }));
+    const paket = paketId ? await sumberOf(paketId) : null;
+    if (paketId && !paket) { set.status = 404; return { error: "Paket tema tidak ditemukan atau sudah ditarik." }; }
+    const puzzle = paketId ? makeGulunganPaket(bank.filter(b => b.paketId === paketId), bank) : makeGulungan(bank, level);
+    if (!puzzle) { set.status = 503; return { error: paketId ? "Paket tema ini belum bisa disusun menjadi diskusi. Coba paket lain." : "Bank Soal TTS belum cukup untuk menyusun diskusi tingkat ini." }; }
     sweepSessions();
     // Satu pemain hanya punya satu gulungan yang sedang dikerjakan
     for (const [id, s] of gulunganSessions) if (s.userId === user!.id) gulunganSessions.delete(id);
     const session: GulunganSession = {
-      id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), puzzle,
+      id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), puzzle, paket: paket?.paket ?? null,
       solved: new Set(), revealed: new Set(), hints: 0, secretGuesses: 0, secretSolved: false, secretBonus: 0, penalty: 0, finished: false,
     };
     gulunganSessions.set(session.id, session);
-    return { success: true, sessionId: session.id, puzzle: publicGulungan(puzzle), state: sessionState(session) };
+    const pub = publicGulungan(puzzle);
+    const clues = await Promise.all(pub.clues.map(async (c, i) => ({ ...c, sumber: await sumberOf(puzzle.clues[i]!.paketId) })));
+    return { success: true, sessionId: session.id, paket, puzzle: { ...pub, clues }, state: sessionState(session) };
   })
 
   .post("/gulungan/jawab", ({ body, user, set }) => {
@@ -280,7 +295,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const max = maxScore(p);
     const stars = starsFor(score, max);
     const perfect = s.solved.size === p.clues.length && s.secretSolved;
-    const title = `Diskusi ${LEVEL_NAME[p.level]}`;
+    const title = s.paket ? `Diskusi tema: ${s.paket}` : `Diskusi ${LEVEL_NAME[p.level]}`;
     const entries = p.clues.filter((_, i) => s.solved.has(i))
       .map(c => ({ word: c.answer, explanation: c.explanation, source: "TTS" as const, sourceTitle: c.clue }));
     if (s.secretSolved) entries.push({ word: p.secret.word, explanation: p.secret.explanation, source: "TTS", sourceTitle: p.secret.clue });
@@ -291,10 +306,10 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
       if (perfect) bonusXp = await dailyBonus(tx, user!.id);
       const xp = newWords.length * KAMUS_XP_PER_WORD + bonusXp;
       await tx.insert(kotaGameResults).values({
-        userId: user!.id, game: "GULUNGAN", title, difficulty: p.level, score, maxScore: max, stars,
+        userId: user!.id, game: "GULUNGAN", title: title.slice(0, 255), difficulty: p.level, score, maxScore: max, stars,
         wordsFound: s.solved.size, wordsTotal: p.clues.length, secretWord: p.secret.word, secretSolved: s.secretSolved, xp, bonusXp,
       });
-      await addXp(tx, user!.id, xp, "GAME", `Lingkaran Ahli Taurat · ${LEVEL_NAME[p.level]}`);
+      await addXp(tx, user!.id, xp, "GAME", `Lingkaran Ahli Taurat · ${s.paket ?? LEVEL_NAME[p.level]}`.slice(0, 255));
       return { newWords, xp, bonusXp };
     });
     await recordActivity(user!.id);
@@ -312,17 +327,19 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .post("/lantai/mulai", async ({ body, user, set }) => {
     const themeId = Number((body as any)?.themeId ?? 0);
     let floor: LantaiFloor | null;
+    let sumber: Sumber | null;
     if (themeId) {
       const [theme] = (await loadThemes()).filter((t) => t.id === themeId);
       if (!theme) { set.status = 404; return { error: "Tema tidak ditemukan." }; }
       floor = makeFloor(theme);
-    } else floor = (await todayFloor()).floor;
+      sumber = await sumberOf(theme.paketId);
+    } else ({ floor, sumber } = await todayFloor());
     if (!floor) { set.status = 503; return { error: "Bank Word Search belum berisi tema yang bisa dipakai." }; }
     sweepSessions();
     for (const [id, s] of lantaiSessions) if (s.userId === user!.id) lantaiSessions.delete(id);
     const session: LantaiSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), floor, found: new Set(), marks: 0, finished: false };
     lantaiSessions.set(session.id, session);
-    return { success: true, sessionId: session.id, floor: publicFloor(floor), state: lantaiState(session) };
+    return { success: true, sessionId: session.id, floor: { ...publicFloor(floor), sumber }, state: lantaiState(session) };
   })
 
   // Tandai: huruf pertama (r1,c1) sampai huruf terakhir (r2,c2)
@@ -373,19 +390,27 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   })
 
   // ---------- Tembok Nehemia ----------
+  // Mulai: tingkat (soal acak dari seluruh Bank) atau paketId (soal satu Paket Soal FTB, semua tingkat).
+  // Ronde per tema mengikuti aturan biasa (jatah harian, batu per tingkat soal).
   .post("/tembok/mulai", async ({ body, user, set }) => {
-    const level = String((body as any)?.tingkat ?? "").toUpperCase() as BankLevel;
-    if (!LEVELS.includes(level)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
-    const bank = await db.select({ id: bankSoalFtb.id, fullText: bankSoalFtb.fullText, answers: bankSoalFtb.answers, difficulty: bankSoalFtb.difficulty })
-      .from(bankSoalFtb).where(eq(bankSoalFtb.difficulty, level));
-    const questions = pickRound(bank, level);
-    if (questions.length < 3) { set.status = 503; return { error: "Bank Soal FTB belum cukup untuk tingkat ini." }; }
+    const paketId = Number((body as any)?.paketId ?? 0);
+    const tingkat = String((body as any)?.tingkat ?? "").toUpperCase() as BankLevel;
+    if (!paketId && !LEVELS.includes(tingkat)) { set.status = 400; return { error: "Tingkat tidak valid" }; }
+    const paket = paketId ? await sumberOf(paketId) : null;
+    if (paketId && !paket) { set.status = 404; return { error: "Paket tema tidak ditemukan atau sudah ditarik." }; }
+    const cols = { id: bankSoalFtb.id, fullText: bankSoalFtb.fullText, answers: bankSoalFtb.answers, difficulty: bankSoalFtb.difficulty, paketId: bankSoalFtb.paketId };
+    const questions = paketId
+      ? pickPaketRound(await db.select(cols).from(bankSoalFtb).where(eq(bankSoalFtb.paketId, paketId)))
+      : pickRound(await db.select(cols).from(bankSoalFtb).where(eq(bankSoalFtb.difficulty, tingkat)), tingkat);
+    if (questions.length < PAKET_MIN) { set.status = 503; return { error: paketId ? "Paket tema ini belum cukup soalnya (minimal 3)." : "Bank Soal FTB belum cukup untuk tingkat ini." }; }
+    const level = paketId ? mainLevel(questions) : tingkat;
     sweepSessions();
     for (const [id, s] of tembokSessions) if (s.userId === user!.id) tembokSessions.delete(id);
     const left = roundsLeft(await roundsToday(user!.id));
-    const session: TembokSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), level, questions, answered: new Map(), streak: 0, stones: 0, finished: false, counted: left > 0 };
+    const session: TembokSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), level, questions, paket: paket?.paket ?? null, answered: new Map(), streak: 0, stones: 0, finished: false, counted: left > 0 };
     tembokSessions.set(session.id, session);
-    return { success: true, sessionId: session.id, level, counted: session.counted, roundsLeft: left, questions: questions.map(publicQuestion) };
+    const shown = await Promise.all(questions.map(async (q) => ({ ...publicQuestion(q), level: q.level, sumber: await sumberOf(q.paketId) })));
+    return { success: true, sessionId: session.id, level, paket, counted: session.counted, roundsLeft: left, questions: shown };
   })
 
   // Jatah ronde hari ini (untuk layar papan)
@@ -405,7 +430,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     const { correct, details } = checkBlanks(q, (body as any).answers);
     s.answered.set(index, correct);
     s.streak = correct ? s.streak + 1 : 0;
-    const stones = correct && s.counted ? stonesFor(s.level, s.streak) : 0;
+    const stones = correct && s.counted ? stonesFor(q.level, s.streak) : 0;
     s.stones += stones;
     const right = [...s.answered.values()].filter(Boolean).length;
     return { success: true, correct, details, stones, streak: s.streak, state: { answered: s.answered.size, total: s.questions.length, correct: right, stones: s.stones } };
@@ -425,7 +450,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
       const stones = counted ? s.stones : 0;
       const xp = roundXp(correct, s.questions.length, counted);
       await tx.insert(tembokRounds).values({ userId: user!.id, level: s.level, correct, total: s.questions.length, stones, xp, counted });
-      if (xp > 0) await addXp(tx, user!.id, xp, "GAME", `Tembok Nehemia · ${LEVEL_NAME[s.level]}`);
+      if (xp > 0) await addXp(tx, user!.id, xp, "GAME", `Tembok Nehemia · ${s.paket ?? LEVEL_NAME[s.level]}`.slice(0, 255));
       return { counted, stones, xp, roundsLeft: roundsLeft(done + (counted ? 1 : 0)) };
     });
     await recordActivity(user!.id);
@@ -445,13 +470,30 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   })
 
   // Percobaan dicatat saat dimulai, jadi percobaan yang ditinggalkan di tengah jalan tetap terhitung
+  // Latihan tema (body.paketId): soal satu Paket Soal Quiz, tanpa cap, tanpa XP, tidak memakai jatah percobaan
   .post("/gerbang/mulai", async ({ body, user, set }) => {
     const gate = String((body as any)?.gerbang ?? "").toUpperCase();
     if (!isGateKey(gate)) { set.status = 400; return { error: "Gerbang tidak dikenal" }; }
     const info = GATE_INFO[gate];
+    const paketId = Number((body as any)?.paketId ?? 0);
+    if (paketId) {
+      const paket = await sumberOf(paketId);
+      if (!paket) { set.status = 404; return { error: "Paket tema tidak ditemukan atau sudah ditarik." }; }
+      const picked = pickPaketQuiz(await db.select().from(bankSoalQuiz).where(eq(bankSoalQuiz.paketId, paketId)) as BankQuiz[]);
+      if (picked.length < PAKET_MIN) { set.status = 503; return { error: "Paket tema ini belum cukup soalnya (minimal 3)." }; }
+      sweepSessions();
+      for (const [id, s] of gerbangSessions) if (s.userId === user!.id) gerbangSessions.delete(id);
+      const s: GerbangSession = {
+        id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), gate, attemptId: 0, latihan: true,
+        questions: picked.map((q) => ({ q, order: randomOptionOrder(), sumber: paket })), index: 0, shown: false, askedAt: 0, correct: 0, finished: false,
+      };
+      gerbangSessions.set(s.id, s);
+      return { success: true, sessionId: s.id, gate, latihan: true, paket, passMin: PASS_MIN, question: gerbangQuestion(s) };
+    }
     const bank = await db.select().from(bankSoalQuiz).where(eq(bankSoalQuiz.difficulty, info.level));
     const picked = pickQuiz(bank as BankQuiz[], info.level);
     if (picked.length < QUIZ_SIZE) { set.status = 503; return { error: "Bank Soal Quiz belum cukup untuk gerbang ini." }; }
+    const withSumber = await Promise.all(picked.map(async (q) => ({ q, order: randomOptionOrder(), sumber: await sumberOf(q.paketId) })));
     sweepSessions();
     for (const [id, s] of gerbangSessions) if (s.userId === user!.id) gerbangSessions.delete(id);
     const attemptId = await db.transaction(async (tx) => {
@@ -463,8 +505,8 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     });
     if (!attemptId) { set.status = 429; return { error: `Kesempatanmu di ${info.name} hari ini sudah habis (${DAILY_ATTEMPTS} kali). Datang lagi besok.` }; }
     const s: GerbangSession = {
-      id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), gate, attemptId,
-      questions: picked.map((q) => ({ q, order: randomOptionOrder() })), index: 0, shown: false, askedAt: 0, correct: 0, finished: false,
+      id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), gate, attemptId, latihan: false,
+      questions: withSumber, index: 0, shown: false, askedAt: 0, correct: 0, finished: false,
     };
     gerbangSessions.set(s.id, s);
     return { success: true, sessionId: s.id, gate, passMin: PASS_MIN, question: gerbangQuestion(s) };
@@ -494,6 +536,13 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
     if (s.index < s.questions.length) return { success: true, ...feedback, score: s.correct, done: false };
     s.finished = true;
     gerbangSessions.delete(s.id);
+    if (s.latihan) {
+      await recordActivity(user!.id);
+      return {
+        success: true, ...feedback, score: s.correct, done: true,
+        result: { latihan: true, correct: s.correct, total: s.questions.length, passed: false, passMin: PASS_MIN, xp: 0, firstStamp: false, badgeNow: false, gates: await suratJalan(user!.id) },
+      };
+    }
     const passed = hasPassed(s.correct);
     const result = await db.transaction(async (tx) => {
       const before = await suratJalan(user!.id, tx);

@@ -31,7 +31,7 @@ export const isGateKey = (v: unknown): v is GateKey => typeof v === "string" && 
 
 export type BankQuiz = {
   id: number; question: string; optionA: string; optionB: string; optionC: string; optionD: string;
-  correctAnswer: "A" | "B" | "C" | "D"; difficulty: QuizLevel; explanation: string | null;
+  correctAnswer: "A" | "B" | "C" | "D"; difficulty: QuizLevel; explanation: string | null; paketId?: number | null;
 };
 
 /** 5 soal acak dari tingkat gerbang itu. */
@@ -44,6 +44,18 @@ export function pickQuiz(bank: BankQuiz[], level: QuizLevel, rand: () => number 
   return pool.slice(0, QUIZ_SIZE);
 }
 
+export const PAKET_PRACTICE_SIZE = 10; // "Latihan tema": paling banyak 10 soal dari satu Paket Soal
+export const PAKET_MIN = 3;            // paket di bawah 3 soal belum bisa dimainkan per tema
+
+/** Latihan tema: soal satu Paket Soal (semua tingkat), diacak, paling banyak 10. */
+export function pickPaketQuiz(bank: BankQuiz[], rand: () => number = Math.random): BankQuiz[] {
+  const pool = bank.filter((b) => b.question.trim());
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, PAKET_PRACTICE_SIZE);
+}
 export const attemptsLeft = (attemptsToday: number) => Math.max(0, DAILY_ATTEMPTS - attemptsToday);
 export const hasPassed = (correct: number) => correct >= PASS_MIN;
 

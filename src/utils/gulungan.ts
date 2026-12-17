@@ -5,11 +5,12 @@
 import { buildCrossword, type CrosswordCell } from "../../public/js/puzzle-grid.js";
 
 export type BankLevel = "MUDAH" | "SEDANG" | "SULIT";
-export type BankTts = { id: number; clue: string; answer: string; difficulty: BankLevel; explanation: string | null };
+export type BankTts = { id: number; clue: string; answer: string; difficulty: BankLevel; explanation: string | null; paketId?: number | null };
 
 export type GulunganClue = {
   number: number; direction: "ACROSS" | "DOWN"; clue: string; answer: string;
   startRow: number; startCol: number; explanation: string; points: number;
+  paketId: number | null; // Paket Soal asal (untuk tulisan "Disusun oleh … · Ditinjau oleh …"); null = soal lama
 };
 export type GulunganPuzzle = {
   level: BankLevel;
@@ -54,35 +55,59 @@ export function makeGulungan(bank: BankTts[], level: BankLevel, rand: () => numb
       if (pool.length < count) return null;
       picked.push(...pool.slice(0, count));
     }
-    const layout = buildCrossword(picked.map(b => ({ clue: b.clue, answer: b.answer, explanation: cleanText(b.explanation) })));
-    if (layout.unplaced.length) continue;
-
-    // Kata rahasia: jawaban bank lain (4-8 huruf) yang semua hurufnya ada di kotak gulungan, satu kotak per huruf
-    const letterCells: [number, number, string][] = [];
-    layout.gridData.forEach((row, r) => row.forEach((cell, c) => { if (!cell.isBlack) letterCells.push([r, c, cell.letter]); }));
-    const used = new Set(picked.map(p => p.answer));
     const nearLevel = (b: BankTts) => level === "SULIT" ? b.difficulty !== "MUDAH" : level === "MUDAH" ? b.difficulty !== "SULIT" : true;
-    const candidates = shuffle(usable.filter(b => !used.has(b.answer) && b.answer.length >= 4 && b.answer.length <= 8 && nearLevel(b)), rand);
-    for (const cand of candidates) {
-      const taken = new Set<string>();
-      const cells: [number, number][] = [];
-      for (const ch of cand.answer) {
-        const options = shuffle(letterCells.filter(([r, c, l]) => l === ch && !taken.has(r + "," + c)), rand);
-        if (!options.length) break;
-        const [r, c] = options[0]!;
-        taken.add(r + "," + c);
-        cells.push([r, c]);
-      }
-      if (cells.length !== cand.answer.length) continue;
-      const byAnswer = new Map(picked.map(b => [b.answer, b]));
-      return {
-        level,
-        gridSize: layout.gridSize,
-        grid: layout.gridData,
-        clues: layout.clues.map(c => ({ ...c, points: CLUE_POINTS[byAnswer.get(c.answer)!.difficulty] })),
-        secret: { word: cand.answer, clue: cand.clue, explanation: cleanText(cand.explanation), cells },
-      };
+    const puzzle = withSecret(picked, usable.filter(b => b.answer.length >= 4 && b.answer.length <= 8 && nearLevel(b)), level, rand);
+    if (puzzle) return puzzle;
+  }
+  return null;
+}
+
+/**
+ * "Main per tema": gulungan dari semua soal satu Paket Soal TTS (paket sudah dicek bisa disilangkan saat disimpan).
+ * Kata rahasia tetap diambil dari jawaban Bank lain. Tingkat = tingkat terbanyak di paket. Null jika tidak bisa disusun.
+ */
+export function makeGulunganPaket(paket: BankTts[], bank: BankTts[], rand: () => number = Math.random): GulunganPuzzle | null {
+  const picked = paket.filter(b => /^[A-Z]{2,15}$/.test(b.answer));
+  if (picked.length < 3) return null;
+  const counts = new Map<BankLevel, number>();
+  picked.forEach(b => counts.set(b.difficulty, (counts.get(b.difficulty) ?? 0) + 1));
+  const level = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  const pool = bank.filter(b => /^[A-Z]{3,8}$/.test(b.answer));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const puzzle = withSecret(picked, pool, level, rand);
+    if (puzzle) return puzzle;
+  }
+  return null;
+}
+
+// Menyusun kotak dari soal terpilih lalu mencari kata rahasia: jawaban bank lain yang semua hurufnya ada di kotak
+// (satu kotak per huruf). Null jika ada jawaban yang tidak bisa disilangkan atau tidak ada kata rahasia yang cocok.
+function withSecret(picked: BankTts[], candidatesPool: BankTts[], level: BankLevel, rand: () => number): GulunganPuzzle | null {
+  const layout = buildCrossword(picked.map(b => ({ clue: b.clue, answer: b.answer, explanation: cleanText(b.explanation) })));
+  if (layout.unplaced.length) return null;
+  const letterCells: [number, number, string][] = [];
+  layout.gridData.forEach((row, r) => row.forEach((cell, c) => { if (!cell.isBlack) letterCells.push([r, c, cell.letter]); }));
+  const used = new Set(picked.map(p => p.answer));
+  const candidates = shuffle(candidatesPool.filter(b => !used.has(b.answer)), rand);
+  for (const cand of candidates) {
+    const taken = new Set<string>();
+    const cells: [number, number][] = [];
+    for (const ch of cand.answer) {
+      const options = shuffle(letterCells.filter(([r, c, l]) => l === ch && !taken.has(r + "," + c)), rand);
+      if (!options.length) break;
+      const [r, c] = options[0]!;
+      taken.add(r + "," + c);
+      cells.push([r, c]);
     }
+    if (cells.length !== cand.answer.length) continue;
+    const byAnswer = new Map(picked.map(b => [b.answer, b]));
+    return {
+      level,
+      gridSize: layout.gridSize,
+      grid: layout.gridData,
+      clues: layout.clues.map(c => ({ ...c, points: CLUE_POINTS[byAnswer.get(c.answer)!.difficulty], paketId: byAnswer.get(c.answer)!.paketId ?? null })),
+      secret: { word: cand.answer, clue: cand.clue, explanation: cleanText(cand.explanation), cells },
+    };
   }
   return null;
 }
@@ -98,7 +123,7 @@ export function publicGulungan(p: GulunganPuzzle) {
     level: p.level,
     gridSize: p.gridSize,
     grid: p.grid.map((row, r) => row.map((cell, c) => ({ isBlack: cell.isBlack, number: cell.number, slot: slotAt.get(r + "," + c) ?? null }))),
-    clues: p.clues.map(({ answer, explanation, ...rest }) => ({ ...rest, length: answer.length })),
+    clues: p.clues.map(({ answer, explanation, paketId, ...rest }) => ({ ...rest, length: answer.length })),
     secret: { length: p.secret.word.length, clue: p.secret.clue },
     maxScore: maxScore(p),
   };

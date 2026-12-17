@@ -2,7 +2,7 @@
 // Tes API butuh server lokal berjalan (bun run dev).
 import { describe, it, expect } from "bun:test";
 import {
-  GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, attemptsLeft, hasPassed, isLate, attemptXp,
+  GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, pickPaketQuiz, PAKET_PRACTICE_SIZE, attemptsLeft, hasPassed, isLate, attemptXp,
   QUIZ_SIZE, PASS_MIN, ANSWER_SEC, LATE_GRACE_MS, DAILY_ATTEMPTS, XP_PER_CORRECT, STAMP_XP, ALL_STAMPS_XP, type BankQuiz,
 } from "../utils/gerbang";
 import { GATES } from "../../public/js/kota-tempat.js";
@@ -89,5 +89,13 @@ describe("API Penjaga Gerbang", () => {
     expect(json.gates.every((g: any) => g.stamped === false && g.attemptsLeft === DAILY_ATTEMPTS)).toBe(true);
     expect(json.badge).toBe(false);
     expect(JSON.stringify(json)).not.toContain("correctAnswer");
+  });
+});
+
+describe("pickPaketQuiz (latihan per tema)", () => {
+  it("mengambil soal semua tingkat dari paket, paling banyak 10", () => {
+    const paket = [soal(1, "MUDAH"), soal(2, "SULIT"), soal(3, "SEDANG")];
+    expect(pickPaketQuiz(paket).map((q) => q.id).sort()).toEqual([1, 2, 3]);
+    expect(pickPaketQuiz(Array.from({ length: 14 }, (_, i) => soal(i + 1, "MUDAH"))).length).toBe(PAKET_PRACTICE_SIZE);
   });
 });

@@ -10,10 +10,10 @@ import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // 
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
 import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=9';
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=9';
-import { createNehemiahWall } from './kota-tembok.js?v=9';
-import { createGatekeepers } from './kota-gerbang.js?v=4';
-import { createScholarCircle } from './kota-alim.js?v=1';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=10';
+import { createNehemiahWall } from './kota-tembok.js?v=10';
+import { createGatekeepers } from './kota-gerbang.js?v=5';
+import { createScholarCircle } from './kota-alim.js?v=2';
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);

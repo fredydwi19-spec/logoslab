@@ -1,8 +1,10 @@
 // Penjaga Gerbang: seorang prajurit berjaga di dalam setiap gerbang kota (Nehemia 7:3). Pemain yang menghadap penjaga
 // diuji dengan 5 soal Quiz dari Bank Soal, satu per satu, 20 detik per soal. Lulus (minimal 4 benar) = cap gerbang
 // di surat jalan; keempat cap = lencana "Peziarah Gerbang". Kunci jawaban dan batas waktu dicek di server.
+// "Latihan per tema": soal dari satu Paket Soal Quiz terbit (tanpa cap, tanpa XP, tidak memakai kesempatan harian).
 // Semua teks dari server dipasang dengan textContent.
 import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=9';
+import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const API = '/api/kota/gerbang/';
 const $ = (id) => document.getElementById(id);
@@ -71,7 +73,7 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
   function hide() { stopTimer(); s.dialog = 'closed'; s.quiz = null; ui.dialog.classList.add('hidden'); }
   function closeDialog() {
     if (s.dialog === 'closed') return;
-    if (s.quiz && !s.quiz.done && !window.confirm('Ujian belum selesai. Kalau ditutup sekarang, percobaan ini tetap terhitung dalam jatah hari ini. Tutup?')) return;
+    if (s.quiz && !s.quiz.done && !window.confirm(s.quiz.latihan ? 'Latihan belum selesai. Tutup sekarang?' : 'Ujian belum selesai. Kalau ditutup sekarang, percobaan ini tetap terhitung dalam jatah hari ini. Tutup?')) return;
     hide();
   }
   const gateOf = (key) => (s.me ? s.me.gates.find((g) => g.key === key) : null);
@@ -152,6 +154,11 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
       ui.body.appendChild(b);
       if (g.stamped) ui.body.appendChild(el('p', 'mt-1.5 text-[11px] text-center text-white/60', 'Gerbang ini sudah memberi cap. Ujian ulang hanya memberi XP jawaban benar.'));
     }
+    paketPicker(ui.body, {
+      bentuk: 'quiz', title: 'Latihan per tema',
+      note: 'Soal dari satu paket tema susunan tim (paling banyak 10). Latihan tidak memberi cap dan XP, dan tidak memakai kesempatan harian.',
+      onPick: (paket) => start(paket),
+    });
   }
 
   async function loadMe() {
@@ -181,14 +188,16 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
     ui.body.appendChild(back);
   }
 
-  async function start() {
+  // paket = Paket Soal pilihan (latihan per tema) atau kosong untuk ujian gerbang biasa
+  async function start(paket) {
     if (s.busy) return;
     s.busy = true;
+    s.lastPaket = paket && paket.paketId ? paket : null;
     ui.body.textContent = '';
     ui.body.appendChild(el('p', 'py-6 text-center text-sm text-white/70', 'Penjaga menyiapkan pertanyaan…'));
     try {
-      const data = await post('mulai', { gerbang: s.place.gate });
-      s.quiz = { id: data.sessionId, score: 0, results: [], done: false };
+      const data = await post('mulai', s.lastPaket ? { gerbang: s.place.gate, paketId: s.lastPaket.paketId } : { gerbang: s.place.gate });
+      s.quiz = { id: data.sessionId, score: 0, results: [], done: false, latihan: !!data.latihan };
       s.dialog = 'quiz';
       renderQuestion(data.question);
     } catch (e) {
@@ -209,7 +218,7 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
     stopTimer();
     const quiz = s.quiz;
     quiz.number = q.number; quiz.answered = false;
-    ui.title.textContent = 'Soal ' + q.number + ' dari ' + q.total;
+    ui.title.textContent = (quiz.latihan ? 'Latihan · soal ' : 'Soal ') + q.number + ' dari ' + q.total;
     ui.body.textContent = '';
     // Penanda lima soal: hijau benar, oranye salah, kuning yang sedang berjalan
     const dots = el('div', 'flex items-center gap-1.5');
@@ -226,6 +235,7 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
     clock.append(icon('bi-stopwatch text-highlight'), bar, secs);
     ui.body.appendChild(clock);
     ui.body.appendChild(el('p', 'mt-4 text-base sm:text-lg font-semibold leading-snug', q.question));
+    ui.body.appendChild(sumberLine(q.sumber, 'mt-1'));
     const list = el('div', 'mt-4 grid gap-2');
     const buttons = {};
     LETTERS.forEach((L) => {
@@ -287,9 +297,29 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
     } finally { s.busy = false; }
   }
 
+  function renderLatihanResult(r) {
+    ui.title.textContent = 'Latihan selesai';
+    ui.body.textContent = '';
+    const top = el('div', 'text-center');
+    const big = el('p', 'text-5xl text-highlight'); big.append(icon('bi-journal-check'));
+    top.append(big, el('p', 'mt-1 font-heading font-extrabold text-2xl', r.correct + ' dari ' + r.total + ' benar'));
+    if (s.lastPaket) top.append(el('p', 'text-sm text-white/80', 'Tema "' + s.lastPaket.paket + '"'));
+    top.append(el('p', 'mt-2 text-[11px] text-white/60', 'Latihan tema tidak memberi cap dan XP. Untuk mendapat cap, ikuti ujian ' + s.place.name + '.'));
+    ui.body.appendChild(top);
+    const actions = el('div', 'mt-4 grid grid-cols-2 gap-2');
+    const again = el('button', 'rounded-xl bg-accent hover:bg-accent-hover px-3 py-2.5 font-black text-sm', 'Latihan lagi'); again.type = 'button';
+    again.addEventListener('click', () => { s.quiz = null; start(s.lastPaket); });
+    const back = el('button', 'rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2.5 font-bold text-sm', 'Kembali ke penjaga'); back.type = 'button';
+    back.addEventListener('click', () => { s.quiz = null; renderStart(); });
+    actions.append(again, back);
+    ui.body.appendChild(actions);
+    s.quiz = null;
+  }
+
   function renderResult(r) {
     s.dialog = 'result';
     if (s.me) s.me.gates = r.gates;
+    if (r.latihan) { renderLatihanResult(r); return; }
     ui.title.textContent = r.passed ? 'Lulus ujian!' : 'Belum lulus';
     ui.body.textContent = '';
     const top = el('div', 'text-center');

@@ -1,7 +1,7 @@
 // Tes permainan Tembok Nehemia (src/utils/tembok.ts) dan API /api/kota/tembok.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
-import { parseFtb, pickRound, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, ROUND_SIZE, TEMBOK_TARGET, STONES_PER_SECTION, TEMBOK_SECTIONS, DAILY_ROUNDS, type BankFtb } from "../utils/tembok";
+import { parseFtb, pickRound, pickPaketRound, mainLevel, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, ROUND_SIZE, TEMBOK_TARGET, STONES_PER_SECTION, TEMBOK_SECTIONS, DAILY_ROUNDS, type BankFtb } from "../utils/tembok";
 
 const row = (id: number, fullText: string, words: string[], difficulty: BankFtb["difficulty"] = "MUDAH"): BankFtb =>
   ({ id, fullText, difficulty, answers: JSON.stringify(words.map((word) => ({ word, explanation: "Lihat ayat." }))) });
@@ -108,5 +108,17 @@ describe("API Tembok Nehemia", () => {
     expect((await post("/api/kota/tembok/jawab", { sessionId: start.sessionId, index: 0, answers: ["QQQQ"] }, cookie)).status).toBe(400);
     expect((await post("/api/kota/tembok/jawab", { sessionId: start.sessionId, index: 99, answers: ["X"] }, cookie)).status).toBe(400);
     expect((await post("/api/kota/tembok/jawab", { sessionId: "salah", index: 1, answers: ["X"] }, cookie)).status).toBe(404);
+  });
+});
+
+describe("pickPaketRound dan mainLevel (bangun per tema)", () => {
+  it("mengambil semua soal paket yang sah (paling banyak 10) dan menyimpan tingkat tiap soal", () => {
+    const paket = [row(1, "A [Satu].", ["Satu"], "MUDAH"), row(2, "B [Dua].", ["Dua"], "SULIT"), row(3, "C [Tiga].", ["Tiga"], "SULIT"), row(4, "Rusak.", ["X"])];
+    const round = pickPaketRound(paket);
+    expect(round.map((q) => q.id).sort()).toEqual([1, 2, 3]);
+    expect(round.find((q) => q.id === 2)!.level).toBe("SULIT");
+    expect(mainLevel(round)).toBe("SULIT");
+    expect(pickPaketRound(Array.from({ length: 15 }, (_, i) => row(i + 1, "A [Kata].", ["Kata"]))).length).toBe(ROUND_SIZE);
+    expect(mainLevel([])).toBe("MUDAH");
   });
 });

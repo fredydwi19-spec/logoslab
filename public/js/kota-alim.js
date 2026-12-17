@@ -3,8 +3,10 @@
 // (Lukas 2:46-47). Gamaliel memegang "topik diskusi" (kata rahasia); empat tokoh lain masing-masing memegang
 // beberapa pertanyaan. Pemain mendatangi seorang tokoh, mendengar pertanyaannya, lalu menjawab; jawaban benar
 // dibalas dengan pemahaman/ayat dan tertulis di gulungan di atas meja. Aturan dan kunci jawaban ada di server
-// (/api/kota/gulungan/*, src/utils/gulungan.ts). Semua teks dari server dipasang dengan textContent.
+// (/api/kota/gulungan/*, src/utils/gulungan.ts). Diskusi bisa per tingkat (soal acak dari Bank) atau per tema
+// (semua soal satu Paket Soal terbit). Semua teks dari server dipasang dengan textContent.
 import { SCHOLARS } from './kota-tempat.js?v=9';
+import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const API = '/api/kota/gulungan/';
 const LEVELS = [
@@ -174,7 +176,7 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
   function renderHud() {
     if (!s.session) { ui.hud.classList.add('hidden'); return; }
     ui.hud.classList.remove('hidden');
-    ui.hudLevel.textContent = 'Diskusi ' + LEVEL_NAME[s.level];
+    ui.hudLevel.textContent = s.paket ? 'Tema: ' + s.paket.paket : 'Diskusi ' + LEVEL_NAME[s.level];
     ui.hudScore.textContent = s.state.score + ' poin';
     ui.hudCount.textContent = s.solved.size + '/' + s.puzzle.clues.length + ' pertanyaan · topik ' + (s.state.secretSolved ? 'terjawab' : 'belum') + ' · petunjuk ' + s.state.hintsLeft;
   }
@@ -220,7 +222,7 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
     ui.body.appendChild(how);
     if (!loggedIn) { loginLink(ui.body); return; }
     if (s.session) {
-      ui.body.appendChild(el('p', 'mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm font-bold', 'Diskusi tingkat ' + LEVEL_NAME[s.level] + ' sedang berjalan: ' + s.solved.size + ' dari ' + s.puzzle.clues.length + ' pertanyaan terjawab.'));
+      ui.body.appendChild(el('p', 'mt-4 rounded-xl bg-white/10 px-3 py-2 text-sm font-bold', (s.paket ? 'Diskusi tema "' + s.paket.paket + '"' : 'Diskusi tingkat ' + LEVEL_NAME[s.level]) + ' sedang berjalan: ' + s.solved.size + ' dari ' + s.puzzle.clues.length + ' pertanyaan terjawab.'));
       const stop = el('button', 'mt-2 w-full rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-black', 'Akhiri diskusi dan lihat hasil');
       stop.type = 'button'; stop.addEventListener('click', finish);
       ui.body.appendChild(stop);
@@ -236,15 +238,21 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
       grid.appendChild(b);
     });
     ui.body.appendChild(grid);
+    paketPicker(ui.body, {
+      bentuk: 'tts', title: 'Atau diskusi per tema', unit: 'pertanyaan',
+      note: 'Semua pertanyaan dari satu paket tema susunan tim. Topik diskusi (kata rahasia) tetap dipegang Gamaliel.',
+      onPick: (paket) => start(null, paket),
+    });
   }
 
-  async function start(level) {
+  // level = tingkat (soal acak dari Bank) atau paket = Paket Soal pilihan (per tema)
+  async function start(level, paket) {
     if (s.busy) return;
     s.busy = true;
     message('Para ahli Taurat menyiapkan pertanyaan…');
     try {
-      const data = await post('mulai', { tingkat: level });
-      Object.assign(s, { session: data.sessionId, puzzle: data.puzzle, state: data.state, level, solved: new Map(), revealed: new Map(), secret: null, result: null, reply: null });
+      const data = await post('mulai', paket ? { paketId: paket.paketId } : { tingkat: level });
+      Object.assign(s, { session: data.sessionId, puzzle: data.puzzle, state: data.state, level: data.puzzle.level, paket: data.paket || null, solved: new Map(), revealed: new Map(), secret: null, result: null, reply: null });
       refresh();
       closeDialog();
       toast('Diskusi dimulai! Datangi tokoh bertanda ? untuk mendengar pertanyaannya.');
@@ -317,6 +325,7 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
     speech(ui.body, who, [p.ask[i % p.ask.length], q, meta]);
     const box = el('div', 'mt-3 rounded-2xl bg-white/5 p-3');
     pattern(box, cellsOf(c));
+    box.append(sumberLine(c.sumber));
     ui.body.appendChild(box);
     if (s.reply && s.reply.i === i) {
       const r = el('div', 'mt-3 rounded-2xl px-3 py-2.5 text-sm ' + (s.reply.ok ? 'bg-success/25' : 'bg-accent/25'));
@@ -426,7 +435,7 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
     const r = s.result;
     s.dialog = 'result';
     ui.title.textContent = 'Hasil Diskusi';
-    ui.sub.textContent = 'Lingkaran Ahli Taurat · ' + LEVEL_NAME[s.level];
+    ui.sub.textContent = 'Lingkaran Ahli Taurat · ' + (s.paket ? 'Tema "' + s.paket.paket + '"' : LEVEL_NAME[s.level]);
     ui.body.textContent = '';
     const top = el('div', 'text-center');
     const stars = el('div', 'text-3xl text-highlight space-x-1');

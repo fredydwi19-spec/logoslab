@@ -2,8 +2,10 @@
 // (Nehemia 3-4). Setiap jawaban benar soal Fill the Blank memasang batu; jumlah batu semua pemain (dari server)
 // menentukan bagian mana yang sedang dibangun dan setinggi apa. Satu blok batu di layar = 5 batu.
 // Tempat kerja (perancah, papan mandor, papan nama) pindah ke bagian berikutnya setiap kali satu bagian pulih.
+// Ronde bisa per tingkat (soal acak dari Bank) atau per tema (satu Paket Soal terbit, semua tingkat).
 // Semua teks dari server dipasang dengan textContent.
 import { BREACHES, insideWall } from './kota-tempat.js?v=9';
+import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const COURSES = 20;            // lapis batu per bagian
 const PER_COURSE = 30;         // blok per lapis (20 x 30 = 600 blok)
@@ -328,6 +330,11 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
         grid.appendChild(b);
       });
       ui.body.appendChild(grid);
+      paketPicker(ui.body, {
+        bentuk: 'ftb', title: practice ? 'Latihan per tema' : 'Atau bangun per tema',
+        note: 'Soal dari satu paket tema susunan tim (semua tingkat, paling banyak 10). Jatah harian sama; batu sesuai tingkat setiap soal.',
+        onPick: (paket) => start(null, paket),
+      });
     }
     leaderboard(ui.body);
   }
@@ -338,12 +345,13 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
     loadMe();
   }
 
-  async function start(level) {
+  // level = tingkat (soal acak dari Bank) atau paket = Paket Soal pilihan (per tema)
+  async function start(level, paket) {
     ui.body.textContent = '';
     ui.body.appendChild(el('p', 'py-6 text-center text-sm text-white/70', 'Menyiapkan soal…'));
     try {
-      const data = await post('mulai', { tingkat: level });
-      s.round = { id: data.sessionId, level, counted: data.counted, questions: data.questions, index: 0, answered: 0, correct: 0, stones: 0, streak: 0, last: null, finishing: false };
+      const data = await post('mulai', paket ? { paketId: paket.paketId } : { tingkat: level });
+      s.round = { id: data.sessionId, level: data.level, paket: data.paket || null, counted: data.counted, questions: data.questions, index: 0, answered: 0, correct: 0, stones: 0, streak: 0, last: null, finishing: false };
       s.dialog = 'round';
       renderQuestion();
     } catch (e) {
@@ -359,7 +367,8 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
     ui.title.textContent = 'Soal ' + (r.index + 1) + ' dari ' + r.questions.length;
     ui.body.textContent = '';
     const stat = el('div', 'flex flex-wrap gap-1.5 text-[11px] font-black');
-    stat.append(el('span', 'rounded-full bg-white/10 px-2.5 py-1', LEVELS.find((l) => l.key === r.level).name));
+    if (r.paket) stat.append(el('span', 'max-w-[12rem] truncate rounded-full bg-white/10 px-2.5 py-1', 'Tema: ' + r.paket.paket));
+    stat.append(el('span', 'rounded-full bg-white/10 px-2.5 py-1', LEVELS.find((l) => l.key === q.level).name));
     if (r.counted) {
       const st = el('span', 'rounded-full bg-highlight text-primary-dark px-2.5 py-1'); st.append(icon('bi-bricks mr-1'), document.createTextNode(r.stones + ' batu'));
       stat.append(st);
@@ -384,6 +393,7 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
     });
     form.append(sentence);
     form.append(el('p', 'mt-2 text-[11px] text-white/60', 'Titik-titik menunjukkan jumlah huruf. Huruf besar/kecil tidak masalah.'));
+    form.append(sumberLine(q.sumber, 'mt-1'));
     const feedback = el('div', 'mt-3');
     const btn = el('button', 'mt-4 w-full rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 font-black disabled:opacity-60');
     btn.type = 'submit'; btn.append(icon('bi-bricks mr-1'), document.createTextNode(r.counted ? 'Pasang Batu' : 'Periksa Jawaban'));
@@ -411,7 +421,7 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
         const head = el('p', 'font-black');
         head.append(icon(data.correct ? 'bi-check-circle-fill text-green-300 mr-1' : 'bi-x-circle-fill text-accent mr-1'),
           document.createTextNode(!data.correct ? (r.counted ? 'Belum tepat, batu tidak terpasang.' : 'Belum tepat.')
-            : !r.counted ? 'Benar!' : 'Benar! +' + data.stones + ' batu' + (data.stones > LEVELS.find((l) => l.key === r.level).stones ? ' (termasuk bonus beruntun)' : '')));
+            : !r.counted ? 'Benar!' : 'Benar! +' + data.stones + ' batu' + (data.stones > LEVELS.find((l) => l.key === q.level).stones ? ' (termasuk bonus beruntun)' : '')));
         box.append(head);
         data.details.forEach((d) => {
           const line = el('p', 'mt-1 text-xs text-white/85');

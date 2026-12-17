@@ -6,6 +6,7 @@ import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
 import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
 import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
+import { clearPaketKota } from "../utils/paketKota";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
@@ -475,6 +476,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
           await tx.update(projects).set({ status: "PUBLISHED", levelReviewStatus: null, publishedLevelCount }).where(eq(projects.id, projectId));
           if (project.type === "GAME") await copyPaketToBank(tx, project);
         });
+        clearPaketKota();
       } else if (isNewLevelReview) {
         await db.update(projects).set({ levelReviewStatus: newStatus as any }).where(eq(projects.id, projectId));
       } else {
@@ -586,6 +588,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       await tx.delete(materialGlossary).where(eq(materialGlossary.projectId, projectId));
       await tx.delete(projects).where(eq(projects.id, projectId));
     });
+    clearPaketKota();
     await removeMateriFolder(projectId);
     return { success: true, message: "Proyek berhasil dihapus" };
   })
@@ -611,6 +614,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       await tx.update(projects).set({ status: "DRAFT", levelReviewStatus: null, publishedLevelCount: 0 }).where(eq(projects.id, projectId));
       await removePaketFromBank(tx, projectId);
     });
+    clearPaketKota();
 
     const message = `${project.type === "MATERI" ? "Materi" : "Paket Soal"} "${project.title}" ditarik dari publikasi oleh Ketua Tim dan dikembalikan menjadi Draf. Alasan: ${reason}`;
     await db.insert(notifications).values([

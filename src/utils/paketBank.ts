@@ -4,6 +4,7 @@
 import { db } from "../db/db";
 import { projects, questionBank, gameFillTheBlank, gameWordSearch, gameCrossword, bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch } from "../db/schema";
 import { eq } from "drizzle-orm";
+import { clearPaketKota } from "./paketKota";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Paket = typeof projects.$inferSelect;
@@ -48,6 +49,7 @@ const parseList = (raw: string): any[] => { try { const v = JSON.parse(raw); ret
 
 /** Menghapus semua soal Bank yang berasal dari paket ini (dipakai saat tarik, hapus, dan sebelum terbit ulang). */
 export async function removePaketFromBank(tx: Tx, paketId: number) {
+  clearPaketKota();
   await tx.delete(bankSoalQuiz).where(eq(bankSoalQuiz.paketId, paketId));
   await tx.delete(bankSoalFtb).where(eq(bankSoalFtb.paketId, paketId));
   await tx.delete(bankSoalTts).where(eq(bankSoalTts.paketId, paketId));

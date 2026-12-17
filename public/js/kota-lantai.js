@@ -6,6 +6,7 @@
 // berjalan ke huruf terakhir dan menekan E lagi. Server memeriksa kata; letak kata tidak pernah dikirim sebelum selesai.
 // Semua teks dari server dimasukkan dengan textContent (bukan innerHTML).
 import { LETTER_FLOOR, SCRIBE_HALL } from './kota-tempat.js?v=9';
+import { sumberLine } from './kota-paket.js?v=1';
 
 export const MAX_SIDE = 19.2;            // lebar lantai paling besar (meter); grid besar memakai kotak lebih kecil
 const LEVEL_NAME = { MUDAH: 'Mudah', SEDANG: 'Sedang', SULIT: 'Sulit' };
@@ -510,6 +511,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
     const box = el('span', 'flex-1 min-w-0');
     box.append(el('span', 'block truncate ' + (primary ? '' : 'font-bold text-sm'), primary ? 'Mulai: ' + t.theme : t.theme));
     box.append(el('span', 'block text-[11px] font-bold ' + (primary ? 'text-white/80' : 'text-white/60'), LEVEL_NAME[t.level || t.difficulty] + ' · ' + (t.words ? t.words.length : t.count) + ' kata'));
+    if (!primary) box.append(el('span', 'block truncate text-[11px] text-white/50', t.sumber ? 'Disusun oleh ' + t.sumber.penyusun + ' · Ditinjau oleh ' + t.sumber.peninjau : 'Tema lama · belum ditinjau Pakar'));
     b.append(box);
     b.addEventListener('click', () => start(primary ? 0 : t.id));
     return b;
@@ -539,6 +541,7 @@ export function createLetterFloor({ THREE, scene, groundHeight, label, toast, lo
     card.append(el('p', 'font-heading font-extrabold text-lg leading-tight', today.theme));
     if (today.description) card.append(el('p', 'text-xs text-white/70', today.description));
     card.append(el('p', 'mt-1 text-xs font-bold text-white/80', LEVEL_NAME[today.level] + ' · ' + today.words.length + ' kata · ' + Math.round(today.timeLimit / 60) + ' menit · ' + today.pointsPerWord + ' poin per kata'));
+    card.append(sumberLine(today.sumber, 'mt-1'));
     ui.body.appendChild(card);
     if (!loggedIn) {
       const a = el('a', 'mt-3 flex items-center justify-center gap-2 rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 font-black');
