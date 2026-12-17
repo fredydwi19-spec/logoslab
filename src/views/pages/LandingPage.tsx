@@ -1,6 +1,8 @@
 import { MainLayout } from "../layouts/MainLayout";
 import { escapeHtml, roleLabel } from "../../utils/html";
 import { GEDUNG_KOTA, type GedungKota } from "../../utils/gedungKota";
+import { waktuLalu } from "../../utils/ringkasanPemain";
+import type { RingkasanPemain } from "../../services/ringkasanPemainService";
 
 type LandingStats = { players: number; plays: number; playsByType: { gameType: string; total: number }[] };
 type HeroDemo = { id: number; token: string; sumber: { paket: string; penyusun: string; peninjau: string } | null; question: { question: string; optionA: string; optionB: string; optionC: string; optionD: string } };
@@ -122,6 +124,48 @@ const renderHeroDemo = (demo: HeroDemo) => `
               @media (prefers-reduced-motion: reduce) { .anim-pop, .anim-shake { animation: none; } }
             </style>`;
 
+// Kotak pribadi pemain yang sudah login (pengganti contoh soal di hero). Semua angka dari database (ringkasanPemain).
+const renderKotakPemain = (user: any, p: RingkasanPemain) => {
+  const ikon = (nama: string) => GEDUNG_KOTA.find((g) => g.name === nama)?.icon ?? "bi-buildings";
+  const tile = (icon: string, warna: string, angka: string, label: string) => `
+                  <div class="bg-slate-50 rounded-2xl p-3 text-center border border-slate-100">
+                    <i class="bi ${icon} ${warna} text-xl"></i>
+                    <p class="font-black text-primary text-xl md:text-2xl leading-tight mt-1">${angka}</p>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500 leading-tight">${label}</p>
+                  </div>`;
+  const catatanStreak = p.streak === 0
+    ? "Selesaikan satu permainan hari ini untuk memulai streak."
+    : p.aktifHariIni
+      ? `Kamu sudah bermain hari ini. Datang lagi besok supaya streak jadi ${p.streak + 1} hari.`
+      : `Main hari ini supaya streak ${p.streak} harimu tidak putus.`;
+  return `
+            <div class="w-full max-w-lg mx-auto lg:mx-0 lg:justify-self-end bg-white text-slate-800 rounded-3xl shadow-2xl p-6">
+              <div class="flex items-center gap-3">
+                <div class="h-12 w-12 shrink-0 rounded-full bg-primary text-highlight flex items-center justify-center text-xl font-black">${escapeHtml(String(user.name || "?").trim().charAt(0).toUpperCase())}</div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Kemajuanmu</p>
+                  <p class="font-black text-primary text-lg leading-tight truncate">${escapeHtml(user.name)}</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3 mt-5">
+                ${tile("bi-star-fill", "text-highlight", p.xp.toLocaleString("id-ID"), "XP")}
+                ${tile("bi-fire", "text-accent", String(p.streak), "hari beruntun")}
+                ${tile("bi-bullseye", "text-success", `${p.misiSelesai}/${p.misiTotal}`, "misi hari ini")}
+              </div>
+              <p class="mt-4 text-xs font-semibold rounded-xl px-3 py-2 ${p.streak > 0 && !p.aktifHariIni ? "bg-orange-50 text-orange-800" : "bg-slate-50 text-slate-600"}"><i class="bi bi-fire"></i> ${catatanStreak}</p>
+              ${p.terakhir ? `
+              <div class="mt-4 rounded-2xl border border-slate-100 p-4 flex items-center gap-3">
+                <div class="h-11 w-11 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-xl"><i class="bi ${ikon(p.terakhir.nama)}"></i></div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Terakhir bermain</p>
+                  <p class="font-black text-primary leading-tight truncate">${escapeHtml(p.terakhir.nama)}</p>
+                  <p class="text-xs text-slate-500">${waktuLalu(p.terakhir.waktu)}</p>
+                </div>
+              </div>` : `
+              <p class="mt-4 text-sm text-slate-600 rounded-2xl border border-slate-100 p-4"><i class="bi bi-signpost-split-fill text-accent"></i> Kamu belum bermain di gedung Kota. Mulailah dari <strong class="text-primary">Penjaga Gerbang</strong>: 5 soal Quiz di gerbang kota.</p>`}
+            </div>`;
+};
+
 const renderMaterialCard = (m: any) => `
                   <a href="/materi/${Number(m.id)}" class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden flex flex-col group">
                     <div class="h-32 bg-primary-dark relative flex items-center justify-center overflow-hidden">
@@ -152,7 +196,10 @@ const renderPlaysByType = (stats: LandingStats) => {
   }).join("");
 };
 
-export const LandingPage = ({ materials, user, stats, demo = null }: { materials: any[], user?: any, stats: LandingStats, demo?: HeroDemo | null }) => {
+export const LandingPage = ({ materials, user, stats, demo = null, pemain = null }: { materials: any[], user?: any, stats: LandingStats, demo?: HeroDemo | null, pemain?: RingkasanPemain | null }) => {
+  // Kolom kanan hero: kotak pribadi untuk pemain yang login, contoh soal untuk yang lain
+  const kanan = pemain ? renderKotakPemain(user, pemain) : demo ? renderHeroDemo(demo) : "";
+  const lanjutKe = pemain?.terakhir ?? { ke: "GERBANG", nama: "Penjaga Gerbang" };
   return MainLayout({
     title: "Logos LAB — Edukasi Alkitab dan Berpikir Kritis",
     children: `
@@ -225,8 +272,8 @@ export const LandingPage = ({ materials, user, stats, demo = null }: { materials
           <i class="bi bi-patch-question-fill absolute -left-10 top-10 text-[12rem] text-white opacity-5"></i>
           <i class="bi bi-signpost-split-fill absolute -right-10 bottom-0 text-[14rem] text-white opacity-5"></i>
           <!-- Ada contoh soal: dua kolom di desktop (ajakan kiri, soal kanan); di HP soal tampil di bawah tombol -->
-          <div class="container mx-auto px-6 relative z-10 grid gap-12 ${demo ? "lg:grid-cols-2 lg:items-center" : ""}">
-          <div class="flex flex-col items-center text-center ${demo ? "lg:items-start lg:text-left" : ""}">
+          <div class="container mx-auto px-6 relative z-10 grid gap-12 ${kanan ? "lg:grid-cols-2 lg:items-center" : ""}">
+          <div class="flex flex-col items-center text-center ${kanan ? "lg:items-start lg:text-left" : ""}">
             <div class="inline-flex items-center gap-2 bg-white/15 px-4 py-1.5 rounded-full text-sm font-semibold mb-6 border border-white/25">
               <i class="bi bi-controller text-highlight"></i> Game edukasi Alkitab untuk mahasiswa
             </div>
@@ -241,21 +288,44 @@ export const LandingPage = ({ materials, user, stats, demo = null }: { materials
             <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               ${user
                 ? (user.role === "USER"
-                  ? `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> Lanjutkan Bermain</a>`
+                  ? `<a href="/kota?ke=${lanjutKe.ke}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> ${pemain?.terakhir ? "Lanjutkan di" : "Mulai di"} ${escapeHtml(lanjutKe.nama)}</a>
+                     <a href="${getDashboardPath(user.role)}" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all flex items-center justify-center gap-2"><i class="bi bi-bar-chart-fill"></i> Lihat Progres</a>`
                   : `<a href="${getDashboardPath(user.role)}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-grid-1x2-fill"></i> Buka Dashboard</a>`)
                 : `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
                    <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all">Daftar Gratis</button>`}
             </div>
             ${user ? "" : `<p class="mt-4 text-sm text-white/70"><i class="bi bi-check-circle-fill text-highlight"></i> Gratis: jelajahi kota tanpa daftar, lalu masuk akun untuk bermain dan mengumpulkan XP</p>`}
-            <div class="mt-10 flex flex-wrap justify-center ${demo ? "lg:justify-start" : ""} gap-2 text-xs font-bold">
+            <div class="mt-10 flex flex-wrap justify-center ${kanan ? "lg:justify-start" : ""} gap-2 text-xs font-bold">
               ${Object.entries(GAME_TYPE_LABELS).map(([type, label]) => `<span class="bg-white/10 border border-white/20 px-3 py-1.5 rounded-full flex items-center gap-1"><i class="bi ${coverOf(type).icon} text-highlight"></i> ${label}</span>`).join("")}
             </div>
           </div>
-          ${demo ? renderHeroDemo(demo) : ""}
+          ${kanan}
           </div>
         </section>
 
-        <!-- ========== CARA BERMAIN ========== -->
+        <!-- ========== GAMBAR KOTA LOGOS ========== -->
+        <section class="bg-white pt-16">
+          <div class="container mx-auto px-6">
+            <div class="text-center mb-8 max-w-3xl mx-auto">
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Begini Kota Logos</h2>
+              <p class="text-slate-500 text-lg">Berjalan dengan tokohmu di Yerusalem zaman Alkitab, bertemu pemain lain, lalu masuk ke gedung untuk menjawab soal.</p>
+            </div>
+            <a href="/kota" class="block relative max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl group" aria-label="Masuk Kota Logos">
+              <img src="/public/images/kota-logos.jpg" width="1280" height="640" loading="lazy" alt="Pasar Kota di Kota Logos: sumur, kios pasar, pohon kurma, tokoh pemain, dan papan Arena Duel" class="block w-full h-auto group-hover:scale-[1.02] transition-transform duration-500">
+              <span class="absolute inset-0 bg-gradient-to-t from-primary-dark/80 via-transparent to-transparent"></span>
+              <span class="absolute inset-0 flex items-center justify-center">
+                <span class="h-16 w-16 md:h-20 md:w-20 rounded-full bg-accent group-hover:bg-accent-hover text-white flex items-center justify-center text-4xl md:text-5xl shadow-2xl transition-colors"><i class="bi bi-play-fill"></i></span>
+              </span>
+              <span class="absolute bottom-3 left-3 right-3 md:bottom-6 md:left-6 flex flex-wrap gap-2 text-[11px] md:text-xs font-bold text-white">
+                <span class="bg-white/15 backdrop-blur border border-white/25 px-3 py-1.5 rounded-full"><i class="bi bi-buildings text-highlight"></i> ${GEDUNG_KOTA.length} gedung permainan</span>
+                <span class="bg-white/15 backdrop-blur border border-white/25 px-3 py-1.5 rounded-full"><i class="bi bi-people-fill text-highlight"></i> Bersama pemain lain</span>
+                <span class="bg-white/15 backdrop-blur border border-white/25 px-3 py-1.5 rounded-full"><i class="bi bi-phone text-highlight"></i> Bisa di HP</span>
+              </span>
+            </a>
+          </div>
+        </section>
+
+${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemain yang sudah login) ========== -->
         <section class="py-16 bg-white">
           <div class="container mx-auto px-6">
             <h2 class="text-3xl font-black text-primary text-center mb-10">Cara bermain</h2>
@@ -272,7 +342,7 @@ export const LandingPage = ({ materials, user, stats, demo = null }: { materials
               </div>`).join("")}
             </div>
           </div>
-        </section>
+        </section>`}
 
         <!-- ========== GAME PILIHAN ========== -->
         <section id="showcase" class="py-20 bg-slate-50">

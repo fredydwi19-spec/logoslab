@@ -448,7 +448,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=56"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=57"></script>
 </body>
 </html>`;
 }

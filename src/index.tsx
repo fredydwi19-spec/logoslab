@@ -26,6 +26,7 @@ import { Layout } from "./views/layouts/Layout";
 import { Navbar } from "./views/components/Navbar";
 import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
+import { ringkasanPemain } from "./services/ringkasanPemainService";
 import { db } from "./db/db";
 import { users, projects, notifications, materiContents, materialSections, materialGlossary, materialAccessLogs, materiReadProgress, bankSoalQuiz, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
 import { contohToken } from "./utils/contohSoal";
@@ -150,7 +151,10 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         }
       : null;
 
-    const html = LandingPage({ materials: publicMaterials, user, stats, demo });
+    // Kotak pribadi untuk pemain yang sudah login (XP, streak, misi, gedung terakhir)
+    const pemain = user?.role === "USER" ? await ringkasanPemain(user.id) : null;
+
+    const html = LandingPage({ materials: publicMaterials, user, stats, demo, pemain });
     
     return new Response(html, {
       headers: { "Content-Type": "text/html; charset=utf-8" }

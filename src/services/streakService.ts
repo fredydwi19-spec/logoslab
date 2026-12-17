@@ -28,3 +28,14 @@ export async function currentStreak(userId: number): Promise<number> {
   }).from(users).where(eq(users.id, userId));
   return Number(row?.streak ?? 0);
 }
+
+// Streak untuk kotak pribadi di halaman depan, beserta apakah pemain sudah aktif hari ini
+// (belum aktif = streak akan putus besok jika hari ini tidak bermain).
+export async function streakHariIni(userId: number): Promise<{ streak: number; aktifHariIni: boolean }> {
+  const [row] = await db.select({
+    streak: sql<number>`CASE WHEN ${localDate(users.lastActiveAt)} >= ${today()} - INTERVAL 1 DAY THEN COALESCE(${users.currentStreak}, 0) ELSE 0 END`,
+    aktif: sql<number>`${localDate(users.lastActiveAt)} = ${today()}`,
+  }).from(users).where(eq(users.id, userId));
+  const streak = Number(row?.streak ?? 0);
+  return { streak, aktifHariIni: streak > 0 && Number(row?.aktif ?? 0) === 1 };
+}

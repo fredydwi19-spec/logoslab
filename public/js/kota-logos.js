@@ -1517,6 +1517,14 @@ if (duelParam) {
   duel.open(/^[0-9a-f-]{36}$/i.test(duelParam) ? duelParam : null);
   history.replaceState(null, '', '/kota');
 }
+// Tombol "Lanjutkan di <gedung>" di halaman depan (/kota?ke=TEMBOK): pemain diantar ke pintu gedung itu.
+// Jendela gedung tidak dibuka otomatis; pemain menekan Masuk sendiri. Hanya jenis gedung permainan yang diterima.
+const keParam = new URLSearchParams(location.search).get('ke');
+if (!duelParam && keParam) {
+  const keDoor = ['GERBANG', 'TANGGA', 'DUEL', 'TEMBOK', 'ALIM', 'LANTAI'].includes(keParam) && doors.find((d) => d.place.kind === keParam);
+  if (keDoor) goToDoor(keDoor);
+  history.replaceState(null, '', '/kota');
+}
 state.px = state.x; state.pz = state.z; // posisi sebelumnya (untuk penghalang garis)
 
 // ---------- Masukan (keyboard, joystick, geser kamera) ----------
