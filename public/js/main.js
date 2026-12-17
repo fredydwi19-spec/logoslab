@@ -219,7 +219,7 @@ function initRevealAnimations() {
 /* --- Stats Counters --- */
 // Angka statistik dikirim server (data-count) dan hanya dianimasikan dari 0; tidak ada angka tambahan.
 function initCounters() {
-  document.querySelectorAll('.stat-card__number[data-count]').forEach(el => {
+  document.querySelectorAll('[data-count]').forEach(el => {
     const target = parseInt(el.dataset.count, 10);
     if (Number.isFinite(target) && target > 0) animateCounter(el, 0, target, 2000);
   });

@@ -28,7 +28,7 @@ import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
 import { ringkasanPemain } from "./services/ringkasanPemainService";
 import { db } from "./db/db";
-import { users, projects, notifications, materiContents, materialSections, materialGlossary, materialAccessLogs, materiReadProgress, bankSoalQuiz, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
+import { users, projects, notifications, materiContents, materialSections, materialGlossary, materialAccessLogs, materiReadProgress, bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
 import { contohToken } from "./utils/contohSoal";
 import { kinerjaPembuat, kinerjaPakar } from "./services/kolaborasiService";
 import { sumberOf } from "./utils/paketKota";
@@ -139,7 +139,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const stats = {
       players: Number(playerRow?.total ?? 0),
       plays: playsByType.reduce((sum, r) => sum + r.total, 0),
-      playsByType,
+      soalBank: await count(bankSoalQuiz) + await count(bankSoalFtb) + await count(bankSoalTts) + await count(bankSoalWordSearch),
+      paketTerbit: await count(projects, and(eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED"))),
     };
 
     // Contoh soal di hero: satu soal Quiz Mudah acak dari Bank Soal, tanpa kunci jawaban (dicek lewat /api/kota/contoh/jawab)

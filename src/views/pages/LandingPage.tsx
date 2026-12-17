@@ -4,7 +4,11 @@ import { GEDUNG_KOTA, type GedungKota } from "../../utils/gedungKota";
 import { waktuLalu } from "../../utils/ringkasanPemain";
 import type { RingkasanPemain } from "../../services/ringkasanPemainService";
 
-type LandingStats = { players: number; plays: number; playsByType: { gameType: string; total: number }[] };
+type LandingStats = { players: number; plays: number; soalBank: number; paketTerbit: number };
+
+// Baris angka di halaman depan baru tampil setelah pemain terdaftar sebanyak ini, supaya angka awal yang masih kecil
+// tidak terkesan sepi. Semua angka tetap asli dari database (lihat route "/" di src/index.tsx).
+export const STATISTIK_MIN_PEMAIN = 20;
 type HeroDemo = { id: number; token: string; sumber: { paket: string; penyusun: string; peninjau: string } | null; question: { question: string; optionA: string; optionB: string; optionC: string; optionD: string } };
 
 const GAME_TYPE_LABELS: Record<string, string> = {
@@ -178,23 +182,13 @@ const renderMaterialCard = (m: any) => `
                     </div>
                   </a>`;
 
-// Persentase asli permainan per jenis game, dihitung dari log permainan
-const renderPlaysByType = (stats: LandingStats) => {
-  if (stats.plays === 0) return `<p class="engagement__footer">Belum ada permainan yang tercatat.</p>`;
-  return stats.playsByType.map(({ gameType, total }) => {
-    const percent = Math.round((total * 100) / stats.plays);
-    return `
-                  <div class="progress-group">
-                    <div class="progress-group__info">
-                      <span>${GAME_TYPE_LABELS[gameType] ?? gameType}</span>
-                      <span>${percent}%</span>
-                    </div>
-                    <div class="progress-bar">
-                      <div class="progress-bar__fill" style="width: ${percent}%"></div>
-                    </div>
-                  </div>`;
-  }).join("");
-};
+// Satu kotak angka di bagian ayat. data-count dibaca public/js/main.js hanya untuk animasi dari 0 ke angka asli.
+const renderAngka = (icon: string, angka: number, label: string) => `
+                <div class="bg-white/10 border border-white/15 rounded-2xl p-5">
+                  <i class="bi ${icon} text-highlight text-2xl"></i>
+                  <p class="text-3xl md:text-4xl font-black mt-2" data-count="${angka}">${angka.toLocaleString("id-ID")}</p>
+                  <p class="text-[11px] font-bold uppercase tracking-widest text-white/70 mt-1">${label}</p>
+                </div>`;
 
 export const LandingPage = ({ materials, user, stats, demo = null, pemain = null }: { materials: any[], user?: any, stats: LandingStats, demo?: HeroDemo | null, pemain?: RingkasanPemain | null }) => {
   // Kolom kanan hero: kotak pribadi untuk pemain yang login, contoh soal untuk yang lain
@@ -380,44 +374,6 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
           </div>
         </section>
 ` : ""}
-        <!-- ========== ENGAGEMENT & STATS SECTION (RESTORED) ========== -->
-        <section class="section stats-engagement" id="engagement">
-          <div class="container">
-            <div class="stats-engagement__grid">
-              
-              <!-- Column 1: Engagement Platform -->
-              <div class="engagement reveal">
-                <div class="engagement__header">
-                  <h2 class="engagement__title">Game Paling Sering Dimainkan</h2>
-                  <div class="engagement__line"></div>
-                </div>
-                <div class="engagement__list">${renderPlaysByType(stats)}
-                </div>
-                <p class="engagement__footer">Persentase dari seluruh permainan yang tercatat di Logos LAB.</p>
-              </div>
-
-              <!-- Column 2: Live Stats -->
-              <div class="live-stats reveal">
-                <div class="section__header" style="text-align: left; margin-bottom: var(--space-xl);">
-                  <h2 class="section__title">Statistik Live</h2>
-                  <p class="section__subtitle">Pertumbuhan komunitas Logos LAB</p>
-                </div>
-                <div class="live-stats__cards">
-                  <div class="stat-card">
-                    <span class="stat-card__number" data-count="${stats.players}">${stats.players.toLocaleString("id-ID")}</span>
-                    <span class="stat-card__label">Pemain Terdaftar</span>
-                  </div>
-                  <div class="stat-card">
-                    <span class="stat-card__number" data-count="${stats.plays}">${stats.plays.toLocaleString("id-ID")}</span>
-                    <span class="stat-card__label">Total Permainan</span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
         <!-- ========== PENJAMINAN MUTU SECTION ========== -->
         <section class="py-24 bg-white relative overflow-hidden">
           <div class="container mx-auto px-6 relative z-10">
@@ -483,33 +439,41 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
         </section>
 
 
-        <!-- ========== BIBLE VERSE SECTION (RESTORED) ========== -->
-        <section class="verse-section" id="verse">
-          <div class="verse-section__overlay"></div>
-          <div class="container">
-            <div class="verse-section__content reveal">
-              <h2 class="verse-section__title">Membangun Generasi Berakal Budi</h2>
-              <p class="verse-section__text">
-                "Tetapi ujilah segala sesuatu dan peganglah yang baik." — 1 Tesalonika 5:21
-              </p>
-            </div>
+        <!-- ========== AYAT DAN ANGKA ========== -->
+        <section class="bg-gradient-to-br from-primary to-primary-dark text-white py-16 lg:py-20">
+          <div class="container mx-auto px-6 text-center">
+            <h2 class="text-xs font-black uppercase tracking-widest text-white/70 mb-4">Membangun generasi berakal budi</h2>
+            <p class="text-2xl md:text-3xl font-black leading-snug max-w-3xl mx-auto"><i class="bi bi-quote text-highlight"></i> Tetapi ujilah segala sesuatu dan peganglah yang baik.</p>
+            <p class="mt-3 text-highlight font-bold uppercase tracking-widest text-sm">1 Tesalonika 5:21</p>
+            ${stats.players >= STATISTIK_MIN_PEMAIN ? `
+            <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+              ${renderAngka("bi-people-fill", stats.players, "Pemain terdaftar")}
+              ${renderAngka("bi-controller", stats.plays, "Permainan selesai")}
+              ${renderAngka("bi-collection-fill", stats.soalBank, "Soal di Bank Soal")}
+              ${renderAngka("bi-patch-check-fill", stats.paketTerbit, "Paket soal terbit")}
+            </div>` : ""}
           </div>
         </section>
 
         <!-- ========== FOOTER ========== -->
-        <footer class="bg-slate-900 text-slate-400 py-12">
-          <div class="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+        <footer class="bg-slate-900 text-slate-400 pt-12 pb-8">
+          <div class="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
             <div class="flex items-center gap-3">
-              <img src="/public/assets/logo.png" alt="Logos LAB Logo" class="h-8 w-8 opacity-80 grayscale">
-              <span class="font-bold text-white text-xl">Logos LAB</span>
+              <img src="/public/assets/logo.png" alt="Logos LAB Logo" class="h-9 w-9 opacity-80 grayscale">
+              <div>
+                <span class="block font-bold text-white text-xl leading-tight">Logos LAB</span>
+                <span class="block text-xs">Pengetahuan Alkitab &amp; Berpikir Kritis</span>
+              </div>
             </div>
-            <p class="text-sm">© 2026 Faith Meets Technology. All rights reserved.</p>
-            <div class="flex gap-4">
-              <a href="#" class="hover:text-white transition-colors"><i class="bi bi-instagram"></i></a>
-              <a href="#" class="hover:text-white transition-colors"><i class="bi bi-youtube"></i></a>
-              <a href="#" class="hover:text-white transition-colors"><i class="bi bi-globe"></i></a>
-            </div>
+            <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold" aria-label="Tautan bawah">
+              <a href="/kota" class="hover:text-white transition-colors"><i class="bi bi-buildings"></i> Kota Logos</a>
+              ${materials.length > 0 ? `<a href="#materi" class="hover:text-white transition-colors"><i class="bi bi-book-half"></i> Materi</a>` : ""}
+              ${user
+                ? `<a href="${getDashboardPath(user.role)}" class="hover:text-white transition-colors"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>`
+                : `<button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-transparent border-0 p-0 font-[inherit] text-sm font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"><i class="bi bi-box-arrow-in-right"></i> Masuk / Daftar</button>`}
+            </nav>
           </div>
+          <p class="container mx-auto px-6 mt-8 pt-6 border-t border-solid border-0 border-t-slate-800 text-xs text-center">© 2026 Logos LAB · Faith Meets Technology</p>
         </footer>
 
         <!-- ========== UNIFIED AUTH MODAL ========== -->
