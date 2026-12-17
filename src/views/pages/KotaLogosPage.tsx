@@ -19,7 +19,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">${FAVICON_TAGS}
   <title>Kota Logos - Logos Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="/public/js/tailwind-config.js"></script>
+  <script src="/public/js/tailwind-config.js?v=2"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>

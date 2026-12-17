@@ -554,7 +554,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             <!-- Right: Achievements -->
             <div id="koleksi-lencana" class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100 scroll-mt-24">
               <h3 class="text-sm font-black text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
-                <div class="w-1.5 h-4 bg-purple-500 rounded-full"></div> Koleksi Lencana
+                <div class="w-1.5 h-4 bg-highlight rounded-full"></div> Koleksi Lencana
               </h3>
               
               <div class="grid grid-cols-4 gap-4">

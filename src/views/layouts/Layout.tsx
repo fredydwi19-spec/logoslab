@@ -24,21 +24,35 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />${FAVICON_TAGS}
       <title>${safeTitle} | Logos LAB Dashboard</title>
       <script src="https://cdn.tailwindcss.com"></script>
-      <script src="/public/js/tailwind-config.js"></script>
+      <script src="/public/js/tailwind-config.js?v=2"></script>
       <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       <style>
         body { font-family: 'Inter', sans-serif; }
         h1, h2, h3, h4 { font-family: 'Poppins', sans-serif; }
         ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-track { background: #F4F5FB; }
         ::-webkit-scrollbar-thumb { background: #1A237E; border-radius: 10px; }
         ::-webkit-scrollbar-thumb:hover { background: #FFC107; }
+        /* Gaya "Disegarkan" (DESIGN_SYSTEM §06): kartu putih di dashboard bergaris navy muda dan berbayang lembut kebiruan.
+           Panel di dalam jendela (modal, posisi fixed) tidak ikut. */
+        main .bg-white:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2"]):not(.fixed *) {
+          border-color: #E8EAF6; box-shadow: 0 6px 18px rgba(26, 35, 126, .06);
+        }
+        main .bg-white:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2"]):not(.fixed *):is(a, button):hover {
+          box-shadow: 0 10px 24px rgba(26, 35, 126, .12);
+        }
+        /* Banner navy (judul halaman, kepala jendela): gradasi navy, cahaya biru terang di kiri dan kilau kuning tipis di kanan atas */
+        .bg-primary.border-b-4.border-highlight {
+          background-image: radial-gradient(ellipse at 100% 0%, rgba(255, 193, 7, .16), transparent 40%),
+            radial-gradient(ellipse at 0% 0%, rgba(92, 107, 192, .45), transparent 55%),
+            linear-gradient(135deg, #1A237E, #121858);
+        }
       </style>
       <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
       <script>window.USER_ROLE = "${role}";</script>
     </head>
-    <body class="bg-[#F8FAFC] text-slate-900" x-data="{ mobileNavOpen: false }" @keydown.escape.window="mobileNavOpen = false">
+    <body class="bg-page text-slate-900" x-data="{ mobileNavOpen: false }" @keydown.escape.window="mobileNavOpen = false">
       <div class="flex">
         ${Sidebar({ username, role })}
 
@@ -47,11 +61,11 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
 
         <div class="flex-1 lg:ml-48 min-w-0 min-h-screen flex flex-col">
           <!-- Main Header -->
-          <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 md:px-8 py-4 flex items-center justify-between gap-4 shadow-sm">
+          <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-primary-soft px-4 md:px-8 py-4 flex items-center justify-between gap-4 shadow-sm">
             <div class="flex items-center gap-3 min-w-0">
                <button type="button" @click="mobileNavOpen = true" class="lg:hidden text-primary text-2xl leading-none" aria-label="Buka menu"><i class="bi bi-list"></i></button>
                ${(title.toLowerCase() !== 'dashboard' && !title.toLowerCase().startsWith('bank soal')) ? `
-               <div class="h-6 w-1 bg-highlight rounded-full shrink-0"></div>
+               <div class="h-6 w-1.5 bg-gradient-to-b from-accent to-highlight rounded-full shrink-0"></div>
                <h1 class="text-lg md:text-xl font-bold text-primary uppercase tracking-widest leading-tight truncate">${safeTitle}</h1>
                ` : ''}
             </div>

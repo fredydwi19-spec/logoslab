@@ -524,7 +524,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 </div>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
                   <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi per Paket</p>
-                  <p class="text-2xl font-black text-purple-600" x-text="analytics.creatorKpi.avgRevisionCount"></p>
+                  <p class="text-2xl font-black text-accent-hover" x-text="analytics.creatorKpi.avgRevisionCount"></p>
                 </div>
               </div>
               <!-- Tabel Peringkat Kecepatan Pengerjaan -->

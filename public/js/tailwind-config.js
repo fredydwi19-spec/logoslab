@@ -5,9 +5,11 @@ tailwind.config = {
   theme: {
     extend: {
       colors: {
-        primary: { DEFAULT: '#1A237E', dark: '#121858' },
-        accent: { DEFAULT: '#FF5722', hover: '#E64A19' },
-        highlight: '#FFC107',
+        // soft = versi muda warna yang sama (gaya "Disegarkan", 18 Des 2026): latar ikon, tombol sekunder, badge lembut
+        primary: { DEFAULT: '#1A237E', dark: '#121858', soft: '#E8EAF6' },
+        accent: { DEFAULT: '#FF5722', hover: '#E64A19', soft: '#FFE6DD' },
+        highlight: { DEFAULT: '#FFC107', soft: '#FFF3CD' },
+        page: '#F4F5FB', // latar halaman dashboard (kebiruan sangat muda)
         success: '#16A34A',
         error: '#DC2626',
         muted: '#64748B',

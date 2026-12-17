@@ -363,7 +363,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
               </div>
               <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-center items-center text-center">
                 <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Rata-rata Revisi per Proyek</p>
-                <p class="text-2xl font-black text-purple-600" x-text="analytics.creatorKpi.avgRevisionCount"></p>
+                <p class="text-2xl font-black text-accent-hover" x-text="analytics.creatorKpi.avgRevisionCount"></p>
               </div>
             </div>
             <!-- Tabel Peringkat Kecepatan Pengerjaan -->
@@ -569,10 +569,10 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
           <!-- Uploader Area (For TEKS/VIDEO) -->
           <div x-show="activeProject?.materiType !== 'MANUAL'">
             <div class="p-8 bg-slate-50" x-show="!isReadOnly()">
-            <div class="bg-white border-2 border-dashed border-indigo-200 rounded-2xl p-8 text-center transition-all hover:border-indigo-400 hover:bg-indigo-50/50 group relative">
+            <div class="bg-white border-2 border-dashed border-primary/20 rounded-2xl p-8 text-center transition-all hover:border-primary/50 hover:bg-primary-soft/50 group relative">
               <input type="file" multiple @change="handleFileUpload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" :accept="activeProject?.materiType === 'VIDEO' ? '.mp4,.webm' : '.pdf,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.gif'">
               <div class="space-y-4">
-                <div class="w-16 h-16 bg-indigo-100 text-indigo-500 rounded-full flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
+                <div class="w-16 h-16 bg-primary-soft text-primary rounded-full flex items-center justify-center mx-auto group-hover:scale-110 transition-transform">
                   <span class="text-3xl text-primary">↑</span>
                 </div>
                 <h4 class="text-lg font-black text-primary">Pilih file atau tarik ke sini</h4>
@@ -595,7 +595,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
               <template x-for="(content, idx) in materiContents" :key="idx">
                 <div class="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl shadow-sm hover:shadow-md transition-shadow">
                   <div class="flex items-center gap-4 overflow-hidden">
-                    <div class="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-500 shrink-0 font-bold" x-text="content.contentType"></div>
+                    <div class="w-10 h-10 rounded-lg bg-primary-soft flex items-center justify-center text-primary shrink-0 font-bold" x-text="content.contentType"></div>
                     <div class="truncate">
                       <p class="font-bold text-slate-800 truncate" x-text="content.fileName || content.fileUrl"></p>
                       <p class="text-xs text-slate-500 font-semibold" x-text="content.fileSize ? (content.fileSize / 1024 / 1024).toFixed(2) + ' MB' : ''"></p>

@@ -17,8 +17,11 @@
 | Primary Dark | #121858 | Gradasi dan latar gelap |
 | Accent | #FF5722 | Tombol utama (CTA), badge notifikasi (Vibrant Orange) |
 | Accent Hover | #E64A19 | Tombol utama saat disorot |
-| Highlight | #FFC107 | Penanda progres, garis aksen judul, ikon kuis (Electric Gold) |
-| Background | #F5F5F5 | Latar halaman (Soft Grey) |
+| Highlight | #FFC107 | Penanda progres, garis aksen judul, ikon kuis, menu aktif sidebar (Electric Gold) |
+| Primary Soft | #E8EAF6 | Versi muda Primary: kotak ikon, tombol sekunder lembut, garis kartu (`bg-primary-soft`) |
+| Accent Soft | #FFE6DD | Versi muda Accent: kotak ikon, badge revisi lembut (`bg-accent-soft`) |
+| Highlight Soft | #FFF3CD | Versi muda Highlight: kotak ikon, badge lembut (`bg-highlight-soft`) |
+| Background | #F4F5FB | Latar halaman dashboard (`bg-page`, kebiruan sangat muda; sebelum 18 Des 2026 #F5F5F5/#F8FAFC) |
 | Surface | #FFFFFF | Latar kartu dan form |
 | Text | #1E293B | Teks utama |
 | Muted | #64748B | Teks keterangan |
@@ -121,6 +124,13 @@ Bootstrap Icons (`<i class="bi bi-..."></i>`). Pakai itu saja; jangan memakai em
 - Tablet: 640–1024px
 - Desktop: di atas 1024px
 - **Sidebar dashboard:** di layar 1024px ke atas selalu tampil di kiri (lebar 192px). Di bawah 1024px tersembunyi dan dibuka lewat tombol ☰ di header, tampil sebagai panel geser dengan latar gelap; ditutup dengan ✕, klik latar, atau tombol Esc. Status buka/tutup disimpan di `mobileNavOpen` pada `<body>` di `Layout.tsx`.
+- **Gaya "Disegarkan" (sejak 18 Des 2026, keputusan pemilik):** warna tetap sama, cara pakainya lebih berlapis. Dasarnya di `Layout.tsx` dan `Sidebar.tsx`, jadi berlaku di semua halaman dashboard:
+  - Sidebar bergradasi `from-primary to-primary-dark`; menu berbentuk pil `rounded-xl`, menu halaman yang sedang dibuka berlatar Highlight dengan teks Primary (ditandai otomatis oleh `tandaiMenuAktif` di browser). Nama menu 11px satu baris.
+  - Judul halaman di header: garis tegak bergradasi Accent → Highlight.
+  - Kartu putih `rounded-2xl`/`rounded-3xl` di dalam `<main>` otomatis bergaris Primary Soft dan berbayang lembut kebiruan (`0 6px 18px rgba(26,35,126,.06)`); panel di dalam jendela (`fixed`) tidak ikut.
+  - Banner `bg-primary border-b-4 border-highlight` otomatis bergradasi navy dengan cahaya biru muda di kiri atas dan kilau kuning tipis di kanan atas. Jangan memberi cahaya oranye di atas navy yang lebar (warnanya jadi cokelat keruh).
+  - Oranye (Accent) disimpan untuk tombol terpenting; tombol pendamping memakai `bg-primary-soft text-primary` atau garis abu-abu.
+  - Warna di luar palet (ungu, indigo) tidak dipakai; angka rata-rata revisi memakai Accent Hover.
 - **Banner halaman di HP:** judul di atas, tombol di bawahnya dengan lebar sama (`flex-col md:flex-row`, tombol `flex-1 md:flex-none`).
 
 ## 09 Framework CSS
