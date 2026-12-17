@@ -16,7 +16,6 @@ import { chatRoutes, projectChatRoutes } from "./routes/chat";
 import { userDashboardRoutes } from "./routes/userDashboard";
 import { quizDuelsRoutes } from "./routes/quizDuels";
 import { journalsRoutes } from "./routes/journals";
-import { levelRoutes, cleanupStaleAttempts, buildCatalogInfo, buildProgress } from "./routes/levels";
 import { sendMissionReminders } from "./services/dailyMissionService";
 import { awardWeeklyChampions } from "./services/weeklyChampionService";
 import { kotaLiveRoutes } from "./routes/kotaLive";
@@ -25,13 +24,12 @@ import { isRoomCode } from "./utils/tangga";
 import { pool } from "./db/db";
 import { Layout } from "./views/layouts/Layout";
 import { Navbar } from "./views/components/Navbar";
-import { GamesSection } from "./views/components/GamesSection";
-import { PublicGamePlayer } from "./views/components/PublicGamePlayer";
 import { ProfilePage } from "./views/pages/EditProfile";
 import { LandingPage } from "./views/pages/LandingPage";
 import { db } from "./db/db";
-import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, questionBank, materiReadProgress } from "./db/schema";
-import { publicQuizQuestion } from "./utils/level";
+import { users, projects, notifications, materiContents, materialSections, materialGlossary, gamePlayLogs, materialAccessLogs, materiReadProgress, bankSoalQuiz, gerbangAttempts, quizDuels, tembokRounds, kotaGameResults } from "./db/schema";
+import { contohToken } from "./utils/contohSoal";
+import { sumberOf } from "./utils/paketKota";
 import { KetuaTimDashboard } from "./views/components/KetuaTimDashboard";
 import { PembuatGameDashboard } from "./views/components/PembuatGameDashboard";
 import { PembuatMateriDashboard } from "./views/components/PembuatMateriDashboard";
@@ -48,7 +46,7 @@ import { menaraPantauRoutes } from "./routes/menaraPantau";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
-import { eq, inArray, and, desc, sql, ne } from "drizzle-orm";
+import { eq, inArray, and, desc, sql, ne, isNotNull } from "drizzle-orm";
 import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
 import { chatReportRoutes } from "./routes/chatReports";
@@ -122,51 +120,36 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       }
     }
 
-    // Game dan materi terbit untuk halaman depan (terbaru lebih dulu)
-    const publicGames = await db.select().from(projects)
-      .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME")))
-      .orderBy(desc(projects.id)).limit(6);
+    // Materi terbit untuk halaman depan (terbaru lebih dulu). Permainan ada di gedung-gedung Kota (GEDUNG_KOTA).
     const publicMaterials = await db.select().from(projects)
       .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "MATERI")))
       .orderBy(desc(projects.id)).limit(4);
 
-    // Statistik halaman depan: semua angka diambil dari database (tanpa angka tambahan)
+    // Statistik halaman depan: semua angka diambil dari database (permainan yang selesai di gedung Kota)
     const [playerRow] = await db.select({ total: sql<number>`count(*)` }).from(users).where(eq(users.role, "USER"));
-    const playsByType = await db.select({ gameType: projects.gameType, total: sql<number>`count(*)` })
-      .from(gamePlayLogs)
-      .innerJoin(projects, eq(gamePlayLogs.projectId, projects.id))
-      .groupBy(projects.gameType);
+    const count = async (table: any, where?: any) => Number((await db.select({ n: sql<number>`count(*)` }).from(table).where(where))[0]?.n ?? 0);
+    const playsByType = [
+      { gameType: "QUIZ", total: await count(gerbangAttempts) + await count(quizDuels) + await count(quizDuels, isNotNull(quizDuels.opponentId)) },
+      { gameType: "FILL_THE_BLANK", total: await count(tembokRounds) },
+      { gameType: "CROSSWORD", total: await count(kotaGameResults, eq(kotaGameResults.game, "GULUNGAN")) },
+      { gameType: "WORD_SEARCH", total: await count(kotaGameResults, eq(kotaGameResults.game, "LANTAI")) },
+    ].filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
     const stats = {
       players: Number(playerRow?.total ?? 0),
-      // Hanya log yang proyeknya masih ada (log lama milik proyek terhapus tidak dihitung)
-      plays: playsByType.reduce((sum, r) => sum + Number(r.total), 0),
-      playsByType: playsByType.map(r => ({ gameType: r.gameType ?? "LAINNYA", total: Number(r.total) })).sort((a, b) => b.total - a.total),
+      plays: playsByType.reduce((sum, r) => sum + r.total, 0),
+      playsByType,
     };
 
-    // Info kartu game: jumlah soal & level (sama dengan katalog pemain) dan berapa kali dimainkan
-    const catalogInfo = await buildCatalogInfo(publicGames, user?.id ?? 0);
-    const playRows = publicGames.length === 0 ? [] : await db.select({ projectId: gamePlayLogs.projectId, total: sql<number>`count(*)` })
-      .from(gamePlayLogs).where(inArray(gamePlayLogs.projectId, publicGames.map(g => g.id))).groupBy(gamePlayLogs.projectId);
-    const playsByGame = new Map(playRows.map(r => [r.projectId, Number(r.total)]));
-    const gameInfo = Object.fromEntries(publicGames.map(g => [g.id, {
-      questionCount: catalogInfo.get(g.id)?.questionCount ?? null,
-      levelCount: g.publishedLevelCount,
-      plays: playsByGame.get(g.id) ?? 0,
-    }]));
-
-    // Contoh soal di hero: satu soal acak dari Level 1 Quiz terbit terbaru (tanpa kunci jawaban;
-    // jawaban dicek lewat sesi main biasa di server)
-    const [demoGame] = await db.select().from(projects)
-      .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME"), eq(projects.gameType, "QUIZ"), sql`${projects.publishedLevelCount} >= 1`))
-      .orderBy(desc(projects.id)).limit(1);
-    const [demoQuestion] = demoGame
-      ? await db.select().from(questionBank).where(and(eq(questionBank.projectId, demoGame.id), eq(questionBank.level, 1))).orderBy(sql`RAND()`).limit(1)
-      : [];
-    const demo = demoGame && demoQuestion
-      ? { projectId: demoGame.id, title: demoGame.title, questionCount: catalogInfo.get(demoGame.id)?.questionCount ?? null, question: publicQuizQuestion(demoQuestion) }
+    // Contoh soal di hero: satu soal Quiz Mudah acak dari Bank Soal, tanpa kunci jawaban (dicek lewat /api/kota/contoh/jawab)
+    const [demoQuestion] = await db.select().from(bankSoalQuiz).where(eq(bankSoalQuiz.difficulty, "MUDAH")).orderBy(sql`RAND()`).limit(1);
+    const demo = demoQuestion
+      ? {
+          id: demoQuestion.id, token: contohToken(demoQuestion.id), sumber: await sumberOf(demoQuestion.paketId),
+          question: { question: demoQuestion.question, optionA: demoQuestion.optionA, optionB: demoQuestion.optionB, optionC: demoQuestion.optionC, optionD: demoQuestion.optionD },
+        }
       : null;
 
-    const html = LandingPage({ games: publicGames, materials: publicMaterials, user, stats, gameInfo, demo });
+    const html = LandingPage({ materials: publicMaterials, user, stats, demo });
     
     return new Response(html, {
       headers: { "Content-Type": "text/html; charset=utf-8" }
@@ -230,7 +213,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(userDashboardRoutes)
   .use(quizDuelsRoutes)
   .use(journalsRoutes)
-  .use(levelRoutes)
   .use(kotaGameRoutes)
   .use(menaraPantauRoutes)
   .use(kotaLiveRoutes)
@@ -286,7 +268,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           role: userRole,
           children: DuelHubPage(),
           notifications: userNotifications,
-          currentPage: "Mode Duel 1v1",
+          currentPage: "Arena Duel",
           email: (user as any).email,
           avatarUrl: (user as any).avatarUrl || (user as any).profilePicture
         });
@@ -329,21 +311,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         const userId = Number((user as any).id);
         const userNotifications = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
         
-        const publishedGames = await db.select().from(projects).where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME")));
-        // Info katalog: jumlah level & soal serta progres pemain ini
-        const catalogInfo = await buildCatalogInfo(publishedGames, userId);
-        const games = publishedGames.map(g => ({
-          id: g.id, title: g.title, description: g.description, gameType: g.gameType,
-          ...catalogInfo.get(g.id),
-        }));
-
         const htmlResponse = Layout({
-          title: "Jelajah Game",
+          title: "Gedung Permainan",
           username,
           role: userRole,
-          children: UserGamesPage({ games }),
+          children: UserGamesPage(),
           notifications: userNotifications,
-          currentPage: "Jelajah Game",
+          currentPage: "Gedung Permainan",
           email: (user as any).email,
           avatarUrl: (user as any).avatarUrl || (user as any).profilePicture
         });
@@ -865,62 +839,11 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       headers: { "Content-Type": "text/html; charset=utf-8" }
     });
   })
-  .get("/play/:id", async ({ params, jwt, cookie, set }) => {
-    // Auth check
-    const auth = cookie.auth;
-    let user = null;
-    if (auth?.value) {
-      const payload = await jwt.verify(auth.value as string);
-      if (payload) user = payload;
-    }
-
-    const projectId = Number(params.id);
-    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
-    if (!project || project.type !== "GAME") {
-      set.status = 404;
-      return "Game tidak ditemukan";
-    }
-
-    // Insert to gamePlayLogs
-    // played_at diisi MySQL (jam lokal), sama seperti kolom waktu lainnya
-    await db.insert(gamePlayLogs).values({ projectId });
-
-    const pageHtml = `
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-        <title>${escapeHtml(project.title)} - Logos Lab</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="/public/js/tailwind-config.js"></script>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
-        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-      </head>
-      <body class="bg-slate-100 font-sans antialiased h-screen flex flex-col">
-        ${Navbar({ user })}
-        <main class="flex-1 overflow-hidden">
-          ${PublicGamePlayer()}
-        </main>
-        
-        <script>
-          document.addEventListener('alpine:initialized', () => {
-             // Delay slightly to ensure component is fully mounted
-             setTimeout(() => {
-                if (typeof window.triggerPublicGame === 'function') {
-                    window.triggerPublicGame(${projectId});
-                }
-             }, 100);
-          });
-        </script>
-      </body>
-      </html>
-    `;
-
-    return new Response(pageHtml, {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
-    });
+  // Halaman main per proyek dihapus (17 Des 2026): semua permainan ada di gedung-gedung Kota Logos
+  .get("/play/:id", ({ set }) => {
+    set.status = 302;
+    set.headers["Location"] = "/kota";
+    return "";
   })
   // Kota Logos: dunia 3D untuk menjelajah dan masuk ke game/materi yang sudah terbit. Terbuka untuk semua;
   // aturan masuk (misalnya wajib login untuk Menara Pantau) tetap dicek di halaman game masing-masing.
@@ -932,25 +855,18 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       const [me] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
       if (me) { userId = me.id; playerName = me.name || playerName; }
     }
-    const published = await db.select().from(projects).where(eq(projects.status, "PUBLISHED")).orderBy(projects.id);
-    // Kemajuan pemain per gedung (hanya jika login): jumlah level lulus untuk game, persen baca untuk materi
+    // Materi terbit = gulungan di Rumah Ibadat. Gedung permainan mengambil soal sendiri dari Bank Soal (/api/kota/*).
+    const published = await db.select().from(projects).where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "MATERI"))).orderBy(projects.id);
+    // Kemajuan baca pemain per materi (hanya jika login)
     const readRows = userId
       ? await db.select().from(materiReadProgress).where(eq(materiReadProgress.userId, userId))
       : [];
-    const places = await Promise.all(published.map(async (p) => {
-      const kind = p.type === "MATERI" ? "MATERI" : (p.gameType || "QUIZ");
-      if (p.type === "MATERI") {
-        const rows = readRows.filter((r) => r.projectId === p.id);
-        const done = rows.some((r) => r.isCompleted);
-        const percent = done ? 100 : Math.max(0, ...rows.map((r) => Math.max(r.scrollPercentage ?? 0, r.videoWatchedPercentage ?? 0)));
-        return { id: p.id, title: p.title, kind, progress: userId ? { done: done ? 1 : 0, total: 1, percent } : null };
-      }
-      if (!userId) return { id: p.id, title: p.title, kind, progress: null, levels: p.publishedLevelCount };
-      const { levels } = await buildProgress(p, userId);
-      const passed = levels.filter((l) => l.passed).length;
-      const percent = levels.length ? Math.round((passed * 100) / levels.length) : 0;
-      return { id: p.id, title: p.title, kind, progress: { done: passed, total: levels.length, percent }, levels: levels.length };
-    }));
+    const places = published.map((p) => {
+      const rows = readRows.filter((r) => r.projectId === p.id);
+      const done = rows.some((r) => r.isCompleted);
+      const percent = done ? 100 : Math.max(0, ...rows.map((r) => Math.max(r.scrollPercentage ?? 0, r.videoWatchedPercentage ?? 0)));
+      return { id: p.id, title: p.title, kind: "MATERI", progress: userId ? { done: done ? 1 : 0, total: 1, percent } : null };
+    });
     return new Response(KotaLogosPage({ places, playerName, loggedIn: userId !== null }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // TTS kini dimainkan langsung di Kota (Lingkaran Ahli Taurat, public/js/kota-alim.js); alamat lama diarahkan ke Kota
@@ -1047,13 +963,6 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .listen(Number(process.env.PORT) || 8000);
 
 console.log(`🚀 Logos LAB Server is running at localhost:${Number(process.env.PORT) || 8000}`);
-
-// Bersihkan sesi main yang sudah tidak dipakai: saat server menyala, lalu setiap 1 jam
-const runAttemptCleanup = () => cleanupStaleAttempts()
-  .then(count => { if (count > 0) console.log(`🧹 ${count} sesi main lama dihapus`); })
-  .catch(err => console.error("Gagal membersihkan sesi main:", err));
-runAttemptCleanup();
-setInterval(runAttemptCleanup, 60 * 60 * 1000);
 
 // Pengingat misi harian Kota Logos: dicek setiap 15 menit, terkirim mulai pukul 16.00 WITA (sekali sehari per pemain)
 const runMissionReminders = () => sendMissionReminders()

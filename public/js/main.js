@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Dibuka dari halaman lain (/play, /materi, /duel): ?auth=masuk atau ?auth=daftar langsung membuka jendela login/daftar
+    // Dibuka dari halaman lain (/kota, /materi): ?auth=masuk atau ?auth=daftar langsung membuka jendela login/daftar
     const authParam = new URLSearchParams(window.location.search).get('auth');
     if (authParam === 'masuk' || authParam === 'daftar') {
       authModal.classList.add('active');

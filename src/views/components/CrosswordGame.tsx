@@ -46,10 +46,7 @@ export const CrosswordGameScript = () => `
           currentAnswer: '',
           showSummary: false,
           isReadOnly: isReadOnly,
-          // Di /play: huruf jawaban tidak dikirim ke browser, kata yang sudah terisi dicek ke server lewat sesi main ini
-          attemptId: gameData?.attemptId || null,
           level: gameData?.level || 1,
-          checkingClues: {},
           
           init() {
             this.parseData();
@@ -156,10 +153,6 @@ export const CrosswordGameScript = () => `
             ['ACROSS', 'DOWN'].forEach(dir => {
               const clue = this.findClueForCell(r, c, dir);
               if (!clue || clue.alreadyFound) return;
-              if (this.attemptId) {
-                if (this.isWordFilled(clue)) this.checkWordOnServer(clue);
-                return;
-              }
               if (this.isWordCorrect(clue)) {
                 clue.alreadyFound = true;
                 this.handleSuccess(clue, clue.answer, clue.explanation);
@@ -175,33 +168,6 @@ export const CrosswordGameScript = () => `
             const startR = parseInt(clue.startRow);
             const startC = parseInt(clue.startCol);
             return Array.from({ length: this.clueLength(clue) }, (_, i) => clue.direction === 'ACROSS' ? [startR, startC + i] : [startR + i, startC]);
-          },
-
-          isWordFilled(clue) {
-            return this.wordCells(clue).every(([r, c]) => this.userGrid[r] && this.userGrid[r][c]);
-          },
-
-          async checkWordOnServer(clue) {
-            const clueIndex = this.clues.indexOf(clue);
-            const word = this.wordCells(clue).map(([r, c]) => this.userGrid[r][c]).join('');
-            if (this.checkingClues[clueIndex] === word) return;
-            this.checkingClues[clueIndex] = word;
-            try {
-              const res = await fetch('/api/projects/' + this.activeProject.id + '/levels/' + this.level + '/answer', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ attemptId: this.attemptId, clueIndex, answer: word })
-              });
-              const json = await res.json();
-              if (res.ok && json.isCorrect && !clue.alreadyFound) {
-                clue.alreadyFound = true;
-                this.handleSuccess(clue, json.answer, json.explanation);
-              }
-            } catch (e) {
-              console.error('Gagal mengecek jawaban TTS:', e);
-            } finally {
-              delete this.checkingClues[clueIndex];
-            }
           },
 
           isCellInFoundClue(r, c) {
@@ -265,15 +231,7 @@ export const CrosswordGameScript = () => `
             if (this.clues.every(c => c.alreadyFound)) {
               this.showSummary = true;
               clearInterval(this.timerInterval);
-              this.finishLevel();
             }
-          },
-
-          // Kirim jawaban clue yang sudah ditemukan ke pemutar level (/play); server yang menilai
-          finishLevel() {
-            clearInterval(this.timerInterval);
-            // Di /play jawaban yang benar sudah tercatat di sesi main server, jadi tidak perlu dikirim lagi
-            this.$dispatch('game-level-finish', {});
           },
 
           getCellStatus(r, c) {
@@ -334,7 +292,6 @@ export const CrosswordGame = ({ projectVar = 'activeProject', gameDataVar = 'gam
            </div>
         </div>
         
-        <button type="button" x-show="window.location.pathname.startsWith('/play/')" @click="finishLevel()" class="w-full md:w-auto bg-accent text-white px-5 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-accent-hover transition-all">Selesai &amp; Lihat Hasil</button>
         <div class="grid grid-cols-2 gap-4 w-full md:w-auto">
           <div class="bg-white p-3 px-6 rounded-2xl border-2 border-slate-100 shadow-sm text-center">
             <div class="text-[8px] font-black text-slate-400 uppercase tracking-widest">WAKTU</div>

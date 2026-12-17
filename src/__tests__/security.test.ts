@@ -110,7 +110,7 @@ describe("Situs publik", () => {
     expect(xml).toContain("<urlset");
     const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => new URL(m[1]!).pathname);
     expect(locs).toContain("/");
-    for (const path of locs) expect(path).toMatch(/^\/($|play\/\d+$|materi\/\d+$)/);
+    for (const path of locs) expect(path).toMatch(/^\/($|kota$|materi\/\d+$)/);
   });
 
   it("favicon tersedia", async () => {

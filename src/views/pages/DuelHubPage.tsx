@@ -1,4 +1,4 @@
-// Halaman "Mode Duel" di dashboard pemain: riwayat duel dan tombol ke Arena Duel di Kota Logos.
+// Halaman "Arena Duel" di dashboard pemain: riwayat duel dan tombol ke Arena Duel di Kota Logos.
 // Duel dibuat dan dimainkan di Kota (public/js/kota-duel.js); di sini hanya daftar dan tautan tantangan.
 export const DuelHubPage = () => {
   return `

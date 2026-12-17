@@ -41,9 +41,9 @@ function seed(text: string): number {
 }
 
 const ACTIVITIES: Record<ActivityKind, { title: string; hint: string }> = {
-  LEVEL: { title: "Selesaikan 1 level game", hint: "Masuk ke salah satu bangunan game di kota lalu mainkan satu level sampai selesai." },
+  LEVEL: { title: "Selesaikan 1 permainan di gedung Kota", hint: "Main sampai selesai di Penjaga Gerbang, Tembok Nehemia, Lingkaran Ahli Taurat, Gulungan Rusak, atau Arena Duel." },
   MATERI: { title: "Baca 1 materi", hint: "Masuk ke bangunan materi lalu baca sampai hampir habis (paling sedikit 80%)." },
-  JURNAL: { title: "Tulis 1 jurnal refleksi", hint: "Tulis refleksi di jurnal (minimal 50 huruf) setelah menyelesaikan game atau materi." },
+  JURNAL: { title: "Tulis 1 jurnal refleksi", hint: "Tulis refleksi di jurnal (minimal 50 huruf) setelah bermain atau membaca materi." },
 };
 
 // Tiga misi untuk satu hari. hasMateri = false bila belum ada materi terbit (misi baca diganti main level).

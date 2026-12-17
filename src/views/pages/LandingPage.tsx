@@ -1,9 +1,9 @@
 import { MainLayout } from "../layouts/MainLayout";
 import { escapeHtml, roleLabel } from "../../utils/html";
+import { GEDUNG_KOTA, type GedungKota } from "../../utils/gedungKota";
 
 type LandingStats = { players: number; plays: number; playsByType: { gameType: string; total: number }[] };
-type GameCardInfo = { questionCount: number | null; levelCount: number; plays: number };
-type HeroDemo = { projectId: number; title: string; questionCount: number | null; question: { id: number; question: string; optionA: string; optionB: string; optionC: string; optionD: string } };
+type HeroDemo = { id: number; token: string; sumber: { paket: string; penyusun: string; peninjau: string } | null; question: { question: string; optionA: string; optionB: string; optionC: string; optionD: string } };
 
 const GAME_TYPE_LABELS: Record<string, string> = {
   QUIZ: "Quiz", FILL_THE_BLANK: "Fill the Blank", WORD_SEARCH: "Word Search", CROSSWORD: "Teka-Teki Silang",
@@ -17,42 +17,32 @@ const GAME_COVERS: Record<string, { icon: string; cover: string; iconColor: stri
 };
 const coverOf = (type: string | null) => GAME_COVERS[type ?? ""] ?? { icon: "bi-controller", cover: "bg-primary", iconColor: "text-highlight" };
 
-// Info singkat di kartu game: jumlah soal, jumlah level, dan berapa kali dimainkan (angka asli dari database)
-const renderGameChips = (info?: GameCardInfo) => {
-  if (!info) return "";
-  const chip = (icon: string, text: string) => `<span class="bg-slate-100 px-2 py-1 rounded-lg whitespace-nowrap"><i class="bi ${icon}"></i> ${text}</span>`;
-  return [
-    info.questionCount ? chip("bi-list-ol", `${info.questionCount} soal`) : "",
-    info.levelCount > 1 ? chip("bi-layers", `${info.levelCount} level`) : "",
-    info.plays > 0 ? chip("bi-play-circle", `${info.plays.toLocaleString("id-ID")} kali dimainkan`) : "",
-  ].join("");
-};
-
-const renderGameCard = (game: any, info?: GameCardInfo) => {
-  const c = coverOf(game.gameType);
+// Kartu gedung permainan Kota Logos (teks tetap dari src/utils/gedungKota.ts)
+const renderGedungCard = (g: GedungKota, i: number) => {
+  const cover = ["bg-primary", "bg-primary-dark", "bg-accent", "bg-primary", "bg-primary-dark", "bg-accent"][i % 6];
   return `
                   <div class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden group flex flex-col">
-                    <div class="h-40 relative overflow-hidden flex items-center justify-center ${c.cover}">
-                      <i class="bi ${c.icon} ${c.iconColor} absolute -right-6 -bottom-8 text-[9rem] opacity-15"></i><i class="bi ${c.icon} ${c.iconColor} text-6xl group-hover:scale-110 transition-transform"></i>
-                      <span class="absolute bottom-3 left-3 bg-white/95 text-[10px] font-black px-3 py-1 rounded-full text-primary shadow uppercase tracking-widest">${GAME_TYPE_LABELS[game.gameType] ?? "Game"}</span>
+                    <div class="h-32 relative overflow-hidden flex items-center justify-center ${cover}">
+                      <i class="bi ${g.icon} text-highlight absolute -right-6 -bottom-8 text-[8rem] opacity-15"></i><i class="bi ${g.icon} text-highlight text-5xl group-hover:scale-110 transition-transform"></i>
+                      <span class="absolute bottom-3 left-3 bg-white/95 text-[10px] font-black px-3 py-1 rounded-full text-primary shadow uppercase tracking-widest">${escapeHtml(g.bentuk)}</span>
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
-                      <h3 class="text-lg font-black text-slate-800 mb-1 leading-tight line-clamp-2">${escapeHtml(game.title)}</h3>
-                      <p class="text-slate-500 text-sm mb-3 line-clamp-2">${escapeHtml(game.description || "Tidak ada deskripsi.")}</p>
-                      <div class="flex flex-wrap gap-2 mb-4 text-[11px] font-bold text-slate-500">${renderGameChips(info)}</div>
-                      <a href="/play/${Number(game.id)}" class="mt-auto w-full py-3 rounded-xl bg-primary text-highlight font-black uppercase tracking-widest text-xs hover:bg-primary-dark transition-colors text-center flex items-center justify-center gap-2"><i class="bi bi-play-fill text-base"></i> Coba Main</a>
+                      <h3 class="text-lg font-black text-slate-800 leading-tight">${escapeHtml(g.name)}</h3>
+                      <p class="text-[11px] font-bold uppercase tracking-widest text-accent mt-1 mb-2"><i class="bi bi-geo-alt-fill"></i> ${escapeHtml(g.tempat)}</p>
+                      <p class="text-slate-500 text-sm">${escapeHtml(g.desc)}</p>
                     </div>
                   </div>`;
 };
 
-// Contoh soal di hero: pengunjung langsung mencoba satu soal asli. Data dikirim sebagai JSON (tanda < di-escape)
-// dan ditampilkan dengan x-text, jadi isi soal tidak bisa menyisipkan HTML. Jawaban dicek server lewat sesi main Level 1.
+// Contoh soal di hero: pengunjung langsung mencoba satu soal asli dari Bank Soal. Data dikirim sebagai JSON (tanda < di-escape)
+// dan ditampilkan dengan x-text, jadi isi soal tidak bisa menyisipkan HTML. Jawaban dicek server (POST /api/kota/contoh/jawab
+// dengan tanda soal ini saja).
 const renderHeroDemo = (demo: HeroDemo) => `
             <div x-data="heroDemo()" class="w-full max-w-lg mx-auto lg:mx-0 lg:justify-self-end">
               <div class="bg-white text-slate-800 rounded-2xl shadow-2xl overflow-hidden ring-8 ring-white/10 text-left">
                 <div class="px-5 pt-5 flex items-center justify-between gap-3">
                   <span class="inline-flex items-center gap-1 bg-highlight text-primary text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full whitespace-nowrap"><i class="bi bi-lightning-charge-fill"></i> Coba 1 soal</span>
-                  <span class="text-xs font-bold text-muted truncate" x-text="game.title"></span>
+                  <span class="text-xs font-bold text-muted truncate" x-text="game.sumber ? 'Tema: ' + game.sumber.paket : 'Bank Soal Quiz'"></span>
                 </div>
                 <h2 class="px-5 mt-4 text-lg md:text-xl font-bold text-primary leading-snug" x-text="game.question.question"></h2>
                 <div class="p-5 grid gap-2">
@@ -73,12 +63,12 @@ const renderHeroDemo = (demo: HeroDemo) => `
                   <div class="rounded-xl p-4 border-2 border-dashed" :class="result?.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'">
                     <p class="font-black text-sm flex items-center gap-2" :class="result?.isCorrect ? 'text-green-800' : 'text-red-800'">
                       <i class="bi" :class="result?.isCorrect ? 'bi-check-circle-fill' : 'bi-lightbulb-fill'"></i>
-                      <span x-text="result?.isCorrect ? 'Tepat! Kamu dapat +' + result.scoreEarned + ' poin' : 'Belum tepat. Jawabannya ' + result?.correctAnswer"></span>
+                      <span x-text="result?.isCorrect ? 'Tepat!' : 'Belum tepat. Jawabannya ' + result?.correctAnswer"></span>
                     </p>
                     <p x-show="result?.explanation" class="mt-1 text-sm text-slate-600 line-clamp-3" x-text="result?.explanation"></p>
                   </div>
-                  <a :href="'/play/' + game.projectId" class="mt-4 w-full bg-accent hover:bg-accent-hover text-white py-3 rounded-xl font-black uppercase tracking-widest text-xs shadow-lg transition-colors flex items-center justify-center gap-2">
-                    <i class="bi bi-play-fill text-base"></i> <span x-text="game.questionCount ? 'Main lengkap · ' + game.questionCount + ' soal' : 'Main lengkap'"></span>
+                  <a href="/kota" class="mt-4 w-full bg-accent hover:bg-accent-hover text-white py-3 rounded-xl font-black uppercase tracking-widest text-xs shadow-lg transition-colors flex items-center justify-center gap-2">
+                    <i class="bi bi-buildings text-base"></i> Main lebih banyak di Kota Logos
                   </a>
                 </div>
               </div>
@@ -97,23 +87,13 @@ const renderHeroDemo = (demo: HeroDemo) => `
                     this.selected = opt;
                     this.error = '';
                     try {
-                      const base = '/api/projects/' + this.game.projectId + '/levels/1/';
-                      const startRes = await fetch(base + 'start', { method: 'POST' });
-                      const session = await startRes.json();
-                      if (!startRes.ok) throw new Error(session.error);
-                      // Di sesi main urutan pilihan diacak: cocokkan huruf lewat teks pilihan
-                      const letters = ['A', 'B', 'C', 'D'];
-                      const sessionQuestion = (session.questions || []).find(q => q.id === this.game.question.id) || this.game.question;
-                      const sessionLetter = letters.find(l => sessionQuestion['option' + l] === this.game.question['option' + opt]) || opt;
-                      const answerRes = await fetch(base + 'answer', {
+                      const res = await fetch('/api/kota/contoh/jawab', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ attemptId: session.attemptId, questionId: this.game.question.id, answer: sessionLetter })
+                        body: JSON.stringify({ id: this.game.id, token: this.game.token, jawaban: opt })
                       });
-                      const answer = await answerRes.json();
-                      if (!answerRes.ok) throw new Error(answer.error);
-                      const correctText = sessionQuestion['option' + answer.correctAnswer];
-                      answer.correctAnswer = letters.find(l => this.game.question['option' + l] === correctText) || answer.correctAnswer;
+                      const answer = await res.json();
+                      if (!res.ok) throw new Error(answer.error);
                       this.result = answer;
                     } catch (e) {
                       this.selected = null;
@@ -172,9 +152,7 @@ const renderPlaysByType = (stats: LandingStats) => {
   }).join("");
 };
 
-export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo = null }: { games: any[], materials: any[], user?: any, stats: LandingStats, gameInfo?: Record<number, GameCardInfo>, demo?: HeroDemo | null }) => {
-  // Tombol utama: langsung main game terbaru (Level 1 bisa dimainkan tanpa login)
-  const tryHref = games.length > 0 ? `/play/${Number(games[0].id)}` : "#showcase";
+export const LandingPage = ({ materials, user, stats, demo = null }: { materials: any[], user?: any, stats: LandingStats, demo?: HeroDemo | null }) => {
   return MainLayout({
     title: "Logos LAB — Edukasi Alkitab dan Berpikir Kritis",
     children: `
@@ -257,19 +235,18 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
             </h1>
             <p class="text-lg md:text-xl text-white/80 max-w-2xl mb-8 leading-relaxed">
               ${user
-                ? `Selamat datang kembali, ${escapeHtml(user.name)}! Lanjutkan levelmu dan kejar streak terbaikmu hari ini.`
-                : "Quiz berwaktu, isi ayat yang rumpang, teka-teki silang, dan cari kata. Naik level, kumpulkan XP, lalu tantang temanmu."}
+                ? `Selamat datang kembali, ${escapeHtml(user.name)}! Lanjutkan petualanganmu di Kota Logos dan kejar streak terbaikmu hari ini.`
+                : "Jelajahi Kota Logos, Yerusalem 3D zaman Alkitab: jawab Quiz di gerbang kota, lengkapi ayat di Tembok Nehemia, berdiskusi dengan ahli Taurat, lalu tantang temanmu duel."}
             </p>
             <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               ${user
                 ? (user.role === "USER"
-                  ? `<a href="/dashboard/games" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> Lanjutkan Bermain</a>`
+                  ? `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> Lanjutkan Bermain</a>`
                   : `<a href="${getDashboardPath(user.role)}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-grid-1x2-fill"></i> Buka Dashboard</a>`)
-                : `<a href="${tryHref}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> Coba Main Sekarang</a>
+                : `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
                    <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all">Daftar Gratis</button>`}
             </div>
-            <a href="/kota" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-white hover:text-highlight transition-colors"><i class="bi bi-buildings text-highlight"></i> Jelajahi Kota Logos, dunia 3D berisi semua game <i class="bi bi-arrow-right"></i></a>
-            ${user ? "" : `<p class="mt-4 text-sm text-white/70"><i class="bi bi-check-circle-fill text-highlight"></i> Gratis, tanpa daftar: Level 1 setiap game langsung bisa dimainkan</p>`}
+            ${user ? "" : `<p class="mt-4 text-sm text-white/70"><i class="bi bi-check-circle-fill text-highlight"></i> Gratis: jelajahi kota tanpa daftar, lalu masuk akun untuk bermain dan mengumpulkan XP</p>`}
             <div class="mt-10 flex flex-wrap justify-center ${demo ? "lg:justify-start" : ""} gap-2 text-xs font-bold">
               ${Object.entries(GAME_TYPE_LABELS).map(([type, label]) => `<span class="bg-white/10 border border-white/20 px-3 py-1.5 rounded-full flex items-center gap-1"><i class="bi ${coverOf(type).icon} text-highlight"></i> ${label}</span>`).join("")}
             </div>
@@ -284,9 +261,9 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
             <h2 class="text-3xl font-black text-primary text-center mb-10">Cara bermain</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
               ${[
-                ["bi-grid-fill", "1. Pilih game", "Quiz, Fill the Blank, Word Search, atau Teka-Teki Silang."],
-                ["bi-stopwatch-fill", "2. Jawab dan pelajari", "Kejar waktu dan streak. Setiap jawaban langsung dibahas, jadi kamu belajar dari yang salah."],
-                ["bi-trophy-fill", "3. Naik level", "Lulus untuk membuka level berikutnya, kumpulkan XP, tulis refleksi, dan tantang temanmu duel."],
+                ["bi-buildings", "1. Masuk Kota Logos", "Jelajahi Yerusalem 3D dan datangi gedung permainan: gerbang kota, Tembok Nehemia, serambi Bait Allah, dan lainnya."],
+                ["bi-stopwatch-fill", "2. Jawab dan pelajari", "Pilih tema atau tingkat soal. Setiap jawaban langsung dibahas, jadi kamu belajar dari yang salah."],
+                ["bi-trophy-fill", "3. Kumpulkan XP", "Dapatkan cap gerbang, bangun tembok bersama, tulis refleksi, dan tantang temanmu di Arena Duel."],
               ].map(([icon, title, text]) => `
               <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100">
                 <div class="h-12 w-12 rounded-xl bg-highlight text-primary flex items-center justify-center text-2xl mb-4"><i class="bi ${icon}"></i></div>
@@ -301,19 +278,20 @@ export const LandingPage = ({ games, materials, user, stats, gameInfo = {}, demo
         <section id="showcase" class="py-20 bg-slate-50">
           <div class="container mx-auto px-6">
             <div class="text-center mb-12">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Game yang bisa kamu mainkan</h2>
-              <p class="text-slate-500 text-lg">Semua konten sudah diperiksa Pakar Teologi sebelum terbit</p>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Gedung permainan di Kota Logos</h2>
+              <p class="text-slate-500 text-lg">Soal disusun tim dan diperiksa Pakar Teologi sebelum terbit</p>
             </div>
-            <!-- flex + justify-center: saat game masih sedikit, kartu tampil di tengah -->
+            <!-- flex + justify-center: kartu tampil di tengah -->
             <div class="flex flex-wrap justify-center gap-6">
-              ${games.length === 0
-                ? `<div class="w-full text-center p-8 bg-white rounded-2xl border-2 border-dashed border-slate-200"><i class="bi bi-hourglass-split text-4xl text-slate-300"></i><p class="text-slate-500 font-bold mt-3">Game pertama sedang disiapkan tim Logos LAB. Kembali lagi segera!</p></div>`
-                : games.map(g => renderGameCard(g, gameInfo[g.id])).join("")}
+              ${GEDUNG_KOTA.map(renderGedungCard).join("")}
+            </div>
+            <div class="mt-10 text-center">
+              <a href="/kota" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-highlight px-8 py-4 rounded-full font-black uppercase tracking-widest text-sm shadow-lg transition-colors"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
             </div>
             ${user === null ? `
             <div class="mt-14 text-center bg-white p-8 rounded-2xl border border-slate-200 max-w-3xl mx-auto shadow-sm">
               <h3 class="text-xl font-black text-primary mb-2">Mau skor dan XP-mu tersimpan?</h3>
-              <p class="text-slate-500 mb-5">Daftar gratis untuk membuka semua level, mengikuti duel, dan menulis jurnal refleksi.</p>
+              <p class="text-slate-500 mb-5">Daftar gratis untuk bermain di gedung-gedung Kota Logos, mengumpulkan cap dan XP, berduel, dan menulis jurnal refleksi.</p>
               <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-accent hover:bg-accent-hover text-white px-8 py-3 rounded-full font-bold shadow-lg transition-all">Daftar / Masuk</button>
             </div>` : ""}
           </div>

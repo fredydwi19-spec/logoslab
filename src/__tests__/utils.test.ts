@@ -8,6 +8,7 @@ import {
 } from "../utils/level";
 import { planBots, BOT_ACCURACY, BOT_NAMES, roomCode, isRoomCode, scoreRound, gameOver, isDoor, QUESTION_SECONDS } from "../utils/tangga";
 import { sameOrigin } from "../utils/sameOrigin";
+import { contohToken, cekContohToken } from "../utils/contohSoal";
 import { weekStart, appHour } from "../utils/timezone";
 import { targetPercent, monthKey, monthLabel, publishedPerMonth, averageDays, TRIAL_TARGETS } from "../utils/trialTargets";
 import { badgeEarned, kotaBadgeText, DISCOVERY_NAMES } from "../utils/kotaBadges";
@@ -520,5 +521,19 @@ describe("roleLabel", () => {
     expect(roleLabel("PEMBUAT_MATERI")).toBe("PEMBUAT MATERI");
     expect(roleLabel("KETUA_TIM")).toBe("KETUA TIM");
     expect(roleLabel(undefined)).toBe("MEMBER");
+  });
+});
+
+describe("contohToken (contoh soal halaman depan)", () => {
+  it("hanya cocok untuk soal yang sama", () => {
+    const token = contohToken(5);
+    expect(token).toHaveLength(32);
+    expect(cekContohToken(5, token)).toBe(true);
+    expect(cekContohToken(6, token)).toBe(false);
+  });
+  it("menolak tanda yang rusak atau bukan teks", () => {
+    expect(cekContohToken(5, "abc")).toBe(false);
+    expect(cekContohToken(5, null)).toBe(false);
+    expect(cekContohToken(0, contohToken(0))).toBe(false);
   });
 });

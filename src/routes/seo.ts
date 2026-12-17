@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { projects } from "../db/schema";
 import { escapeHtml } from "../utils/html";
@@ -24,19 +24,20 @@ export const seoRoutes = new Elysia()
     ].join("\n");
     return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   })
-  // Hanya halaman publik: halaman depan, game terbit (/play/:id), dan materi terbit (/materi/:id)
+  // Hanya halaman publik: halaman depan, Kota Logos, dan materi terbit (/materi/:id). Permainan ada di dalam Kota.
   .get("/sitemap.xml", async ({ request }) => {
     const base = siteUrl(request);
     const published = await db
       .select({ id: projects.id, type: projects.type, updatedAt: projects.updatedAt })
       .from(projects)
-      .where(and(eq(projects.status, "PUBLISHED"), inArray(projects.type, ["GAME", "MATERI"])))
+      .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "MATERI")))
       .orderBy(projects.id);
 
     const entries = [
       `  <url><loc>${escapeHtml(base)}/</loc></url>`,
+      `  <url><loc>${escapeHtml(base)}/kota</loc></url>`,
       ...published.map((p) => {
-        const path = p.type === "GAME" ? `/play/${p.id}` : `/materi/${p.id}`;
+        const path = `/materi/${p.id}`;
         const lastmod = p.updatedAt ? `<lastmod>${new Date(p.updatedAt).toISOString().slice(0, 10)}</lastmod>` : "";
         return `  <url><loc>${escapeHtml(base + path)}</loc>${lastmod}</url>`;
       }),

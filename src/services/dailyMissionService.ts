@@ -3,7 +3,7 @@
 // yang diterima server, dan kegiatan belajar dari tabel level_attempts / materi_read_progress / user_journals.
 import { and, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { dailyMissions, levelAttempts, materiReadProgress, notifications, projects, userJournals, users, xpLogs } from "../db/schema";
+import { dailyMissions, gerbangAttempts, kotaGameResults, quizDuels, tembokRounds, materiReadProgress, notifications, projects, userJournals, users, xpLogs } from "../db/schema";
 import { appHour, appUtcOffset } from "../utils/timezone";
 import { addXp } from "./xpService";
 import { JOURNAL_XP_MIN_LENGTH } from "../routes/journals";
@@ -115,9 +115,14 @@ export function recordVisit(userId: number, place: string) {
 async function activityDoneToday(userId: number, mission: Mission, day: string): Promise<boolean> {
   const local = (col: unknown) => sql`DATE(CONVERT_TZ(${col}, '+00:00', ${appUtcOffset()}))`;
   if (mission.activity === "LEVEL") {
-    const [row] = await db.select({ id: levelAttempts.id }).from(levelAttempts)
-      .where(and(eq(levelAttempts.userId, userId), isNotNull(levelAttempts.finishedAt), sql`${local(levelAttempts.finishedAt)} = ${day}`)).limit(1);
-    return !!row;
+    // Satu permainan selesai di gedung Kota hari ini (kunci misi tetap "LEVEL" agar misi lama yang tersimpan tetap terbaca).
+    // Menara Pantau tidak dihitung karena hasilnya tidak disimpan; Arena Duel dihitung untuk penantang (barisnya dibuat saat selesai).
+    for (const [table, owner] of [[gerbangAttempts, gerbangAttempts.userId], [tembokRounds, tembokRounds.userId], [kotaGameResults, kotaGameResults.userId], [quizDuels, quizDuels.challengerId]] as const) {
+      const [row] = await db.select({ id: sql`1` }).from(table as any)
+        .where(and(eq(owner, userId), sql`${local((table as any).createdAt)} = ${day}`)).limit(1);
+      if (row) return true;
+    }
+    return false;
   }
   if (mission.activity === "MATERI") {
     const [row] = await db.select({ id: materiReadProgress.id }).from(materiReadProgress)

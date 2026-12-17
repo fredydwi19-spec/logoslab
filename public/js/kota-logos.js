@@ -467,12 +467,14 @@ const doors = []; // { x, z, yaw, place, region }
 function building(place, x, z, faceX, faceZ, index) {
   const kind = KIND[place.kind] || KIND.SOON;
   const g = new THREE.Group();
-  const soon = place.kind === 'SOON';
+  // HIASAN = rumah warga biasa (tanpa papan nama dan pintu masuk)
+  const decor = place.kind === 'HIASAN';
+  const soon = place.kind === 'SOON' || decor;
   const w = 6, d = 5, h = soon ? 3.6 : 4.4;
-  const plaster = surf(index % 2 ? 'plester' : 'plester2', soon ? LIME_DIM : (index % 2 ? LIME : LIME2));
+  const plaster = surf(index % 2 ? 'plester' : 'plester2', soon && !decor ? LIME_DIM : (index % 2 ? LIME : LIME2));
   houseShell(g, w, h, d, plaster, { stairs: !soon && index % 3 !== 1 });
   // Pintu kayu dengan ambang batu
-  g.add(solid(boxGeo(1.5, 2.3, 0.14, 1.2), surf('kayu', soon ? 0x8A7A68 : 0xFFFFFF), 0, 1.15, d / 2 + 0.04));
+  g.add(solid(boxGeo(1.5, 2.3, 0.14, 1.2), surf('kayu', soon && !decor ? 0x8A7A68 : 0xFFFFFF), 0, 1.15, d / 2 + 0.04));
   g.add(solid(boxGeo(2.1, 0.35, 0.3, 1.2), surf('tembok'), 0, 2.45, d / 2 + 0.1));
   if (!soon) {
     // Kain peneduh berwarna jenis game di atas dua tiang kayu
@@ -489,6 +491,7 @@ function building(place, x, z, faceX, faceZ, index) {
   g.rotation.y = Math.atan2(faceX - x, faceZ - z);
   scene.add(g); solids.push(g);
   addBox(x, z, w / 2 + (soon ? 0 : 0.5), d / 2, g.rotation.y);
+  if (decor) return;
   const extra = soon ? '' : progressText(place);
   const head = kind.label.toUpperCase() + (extra ? ' · ' + extra.toUpperCase() : '');
   const sign = label([head, place.title], soon ? { bg: 'rgba(100,116,139,0.85)', sub: '#E2E8F0' } : { progress: progressRatio(place), sub: isDone(place) ? '#86EFAC' : '#FFC107' });
@@ -761,18 +764,13 @@ function ibadat() {
   doors.push({ x: IB_SPOT.meja[0], z: IB_SPOT.meja[1], yaw: faceIn + Math.PI / 2, place: { kind: 'MEJA', title: 'Asaf' }, region: 'Rumah Ibadat', inner: true, level: 0 });
 }
 
-// Bagi proyek game terbit ke empat kawasan bergantian; tempat kosong diisi rumah "Segera hadir".
-// Materi tidak mendapat rumah sendiri: semuanya ada di Rumah Ibadat.
-const perRegion = REGIONS.map(() => []);
-data.places.filter((p) => p.kind !== 'MATERI').forEach((p, i) => perRegion[i % REGIONS.length].push(p));
+// Rumah warga di keempat kawasan (hiasan, tanpa pintu masuk). Sejak 17 Des 2026 permainan ada di gedung-gedung
+// permainan Kota dan materi di Rumah Ibadat, jadi tidak ada lagi rumah per proyek.
 let houseIndex = 0;
-REGIONS.forEach((r, ri) => {
-  const list = perRegion[ri];
-  const count = Math.max(3, Math.min(SLOTS.length, list.length));
-  for (let s = 0; s < count; s++) {
+REGIONS.forEach((r) => {
+  for (let s = 0; s < 3; s++) {
     const [ox, oz] = SLOTS[s];
-    const place = list[s] ? { ...list[s], region: r.name } : { kind: 'SOON', title: 'Segera hadir', region: r.name };
-    building(place, r.x + ox, r.z + oz, r.x, r.z, houseIndex++);
+    building({ kind: 'HIASAN', title: '', region: r.name }, r.x + ox, r.z + oz, r.x, r.z, houseIndex++);
   }
   const sign = label(['KAWASAN', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
   sign.position.set(r.x, groundHeight(r.x, r.z) + 5.2, r.z + 5); sign.scale.multiplyScalar(0.75); scene.add(sign);
@@ -1613,16 +1611,17 @@ renderer.domElement.addEventListener('gesturechange', (e) => { e.preventDefault(
 renderer.domElement.addEventListener('gestureend', (e) => e.preventDefault());
 
 // ---------- Masuk gedung ----------
+// Hanya materi yang punya halaman sendiri; permainan dibuka sebagai jendela di dalam Kota (openDoor)
 function placeUrl(place) {
-  if (place.kind === 'MATERI') return '/materi/' + place.id;
-  if (place.kind === 'IBADAT') return '#';
-  return '/play/' + place.id;
+  return place.kind === 'MATERI' ? '/materi/' + place.id : null;
 }
 function enterDoor() {
   if (lantai.dialogOpen() || tembok.dialogOpen() || gerbang.dialogOpen() || alim.dialogOpen() || duel.dialogOpen()) return; // jendela permainan sedang terbuka
   if (state.npc) { startTalk(state.npc); return; }
-  const door = state.door;
-  if (!door) return;
+  if (state.door) openDoor(state.door);
+}
+// Membuka gedung lewat pintunya: dipakai saat berjalan ke pintu, dari Daftar Gedung, dan dari saran warga
+function openDoor(door) {
   savePosition();
   if (door.place.kind === 'TANGGA') { openTangga(); return; }
   if (door.place.kind === 'IBADAT') { goInside(); return; }
@@ -1635,7 +1634,8 @@ function enterDoor() {
   if (door.place.kind === 'GERBANG') { gerbang.openGate(door.place); return; }
   if (door.place.kind === 'DUEL') { duel.open(); return; }
   if (door.place.kind === 'TANDAI') { lantai.mark(door); return; }
-  window.location.href = placeUrl(door.place);
+  const url = placeUrl(door.place);
+  if (url) window.location.href = url;
 }
 function savePosition() {
   sessionStorage.setItem('kota-posisi', JSON.stringify({ v: MAP_VERSION, x: state.x, z: state.z, heading: state.heading, yaw: state.yaw, level: state.level }));
@@ -1805,7 +1805,7 @@ function startTalk(n) {
     talkUi.suggestTitle.textContent = talk.door.place.title;
     const extra = progressText(talk.door.place);
     talkUi.suggestKind.textContent = (KIND[talk.door.place.kind] || KIND.SOON).label + (talk.door.region ? ' · ' + talk.door.region : '') + (extra ? ' · ' + extra : '');
-    talkUi.enter.href = placeUrl(talk.door.place);
+    talkUi.enter.href = placeUrl(talk.door.place) || '#';
   }
   showTalkLine();
   talkUi.panel.classList.remove('hidden');
@@ -1841,17 +1841,21 @@ talkUi.next.addEventListener('click', nextTalk);
 talkUi.close.addEventListener('click', closeTalk);
 talkUi.go.addEventListener('click', () => { if (talk.door) goToDoor(talk.door); closeTalk(); });
 talkUi.enter.addEventListener('click', (e) => {
-  const place = talk.door && talk.door.place;
+  const door = talk.door;
   closeTalk(); savePosition();
-  if (place && place.kind === 'IBADAT') { e.preventDefault(); openIbadat(place); }
+  if (!door || placeUrl(door.place)) return; // materi: ikuti tautan
+  e.preventDefault();
+  if (door.place.kind === 'IBADAT') { openIbadat(door.place); return; }
+  goToDoor(door); openDoor(door);
 });
 
 // Daftar gedung (cara lain tanpa berjalan, juga untuk pembaca layar)
 function buildList() {
   ui.listBody.textContent = '';
-  const items = doors.filter((d) => !d.inner && d.place.kind !== 'TANGGA');
+  // Semua gedung yang bisa dimasuki, termasuk yang pintunya di dalam kawasan (penjaga gerbang, Tembok Nehemia, Arena Duel)
+  const items = doors.filter((d) => !d.inner || ['GERBANG', 'TEMBOK', 'DUEL'].includes(d.place.kind));
   if (!items.length) {
-    const p = document.createElement('p'); p.className = 'text-sm text-white/70'; p.textContent = 'Belum ada game atau materi yang terbit.';
+    const p = document.createElement('p'); p.className = 'text-sm text-white/70'; p.textContent = 'Belum ada gedung yang bisa dimasuki.';
     ui.listBody.appendChild(p);
   }
   items.forEach((d) => {
@@ -1861,7 +1865,7 @@ function buildList() {
     const t = document.createElement('div'); t.className = 'font-bold truncate'; t.textContent = d.place.title;
     const s = document.createElement('div'); s.className = 'text-[11px] uppercase tracking-widest text-highlight';
     const extra = progressText(d.place);
-    s.textContent = (KIND[d.place.kind] || KIND.SOON).label + ' · ' + d.region + (extra ? ' · ' + extra : '');
+    s.textContent = (KIND[d.place.kind] || KIND.SOON).label + (d.region ? ' · ' + d.region : '') + (extra ? ' · ' + extra : '');
     text.append(t, s);
     // Ikon status: centang hijau = selesai, setengah = sedang berjalan, lingkaran = belum (hanya jika login)
     if (d.place.progress) {
@@ -1875,13 +1879,20 @@ function buildList() {
     go.type = 'button'; go.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-white/10 hover:bg-white/20 rounded-lg px-3 py-2';
     go.textContent = 'Antar';
     go.addEventListener('click', () => { goToDoor(d); ui.list.classList.add('hidden'); });
-    // Rumah Ibadat membuka rak gulungan, gedung lain langsung ke game/materinya
-    const shelf = d.place.kind === 'IBADAT';
-    const open = document.createElement(shelf ? 'button' : 'a');
+    // Rumah Ibadat membuka rak gulungan; gedung permainan: diantar ke pintunya lalu jendelanya dibuka
+    const url = placeUrl(d.place);
+    const open = document.createElement(url ? 'a' : 'button');
     open.className = 'shrink-0 text-xs font-black uppercase tracking-widest bg-accent hover:bg-accent-hover rounded-lg px-3 py-2';
     open.textContent = 'Masuk';
-    if (shelf) { open.type = 'button'; open.addEventListener('click', () => { ui.list.classList.add('hidden'); openIbadat(d.place); }); }
-    else { open.href = placeUrl(d.place); open.addEventListener('click', savePosition); }
+    if (url) { open.href = url; open.addEventListener('click', savePosition); }
+    else {
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        ui.list.classList.add('hidden');
+        if (d.place.kind === 'IBADAT') { openIbadat(d.place); return; }
+        goToDoor(d); openDoor(d);
+      });
+    }
     row.append(text, go, open);
     ui.listBody.appendChild(row);
   });

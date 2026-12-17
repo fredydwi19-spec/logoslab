@@ -87,7 +87,7 @@ export const UserMaterialsPage = ({ materials }: { materials: any[] }) => {
               <h3 class="text-lg font-black text-slate-800 mb-2 leading-tight line-clamp-2" x-text="item.title"></h3>
               <p class="text-sm text-slate-500 mb-6 flex-1 line-clamp-3 leading-relaxed" x-text="item.description || 'Tidak ada deskripsi.'"></p>
               
-              <a :href="'/play/' + item.id" class="w-full bg-primary text-white text-center py-3 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-primary-dark transition-colors shadow-md flex items-center justify-center gap-2">
+              <a :href="'/materi/' + item.id" class="w-full bg-primary text-white text-center py-3 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-primary-dark transition-colors shadow-md flex items-center justify-center gap-2">
                 <i class="bi bi-book-fill text-base text-highlight"></i> Baca Materi
               </a>
             </div>

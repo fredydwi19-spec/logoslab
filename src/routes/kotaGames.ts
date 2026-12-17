@@ -25,6 +25,7 @@ import { missionDay } from "../utils/dailyMissions";
 import { weekStart, dayStart } from "../utils/timezone";
 import { pickRound, pickPaketRound, mainLevel, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
 import { paketKota, sumberOf, type Sumber } from "../utils/paketKota";
+import { cekContohToken } from "../utils/contohSoal";
 import {
   GATE_INFO, GATE_KEYS, isGateKey, pickQuiz, pickPaketQuiz, PAKET_MIN, attemptsLeft, hasPassed, isLate, attemptXp, GERBANG_BADGE_TEXT,
   QUIZ_SIZE, PASS_MIN, ANSWER_SEC, DAILY_ATTEMPTS, type GateKey, type BankQuiz,
@@ -197,6 +198,15 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   .get("/lantai/papan", async () => {
     const today = await todayFloor();
     return { success: true, today: today.floor ? { ...publicFloor(today.floor), sumber: today.sumber } : null, themes: today.themes };
+  })
+  // Contoh soal halaman depan (terbuka untuk tamu): hanya soal yang tandanya dibuat server (src/utils/contohSoal.ts)
+  .post("/contoh/jawab", async ({ body, set }) => {
+    const id = Number((body as any)?.id);
+    if (!cekContohToken(id, (body as any)?.token)) { set.status = 400; return { error: "Contoh soal tidak dikenal. Muat ulang halaman." }; }
+    const [q] = await db.select().from(bankSoalQuiz).where(eq(bankSoalQuiz.id, id));
+    if (!q) { set.status = 404; return { error: "Contoh soal ini sudah tidak ada. Muat ulang halaman." }; }
+    const picked = String((body as any)?.jawaban ?? "").toUpperCase();
+    return { success: true, isCorrect: picked === q.correctAnswer, correctAnswer: q.correctAnswer, explanation: q.explanation ?? "" };
   })
   .derive(async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;

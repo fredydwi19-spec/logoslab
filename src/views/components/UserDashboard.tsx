@@ -120,7 +120,6 @@ export const UserDashboard = ({ username }: { username: string }) => {
               switch(type) {
                 case 'MATERI_TEKS_SELESAI': return 'Selesai Membaca';
                 case 'MATERI_VIDEO_SELESAI': return 'Selesai Menonton';
-                case 'GAME_SELESAI': return 'Tamat Game';
                 default: return 'Lencana';
               }
             },
@@ -130,7 +129,6 @@ export const UserDashboard = ({ username }: { username: string }) => {
               switch(type) {
                 case 'MATERI_TEKS_SELESAI': return 'bi-journal-check';
                 case 'MATERI_VIDEO_SELESAI': return 'bi-camera-video-fill';
-                case 'GAME_SELESAI': return 'bi-controller';
                 default: return 'bi-trophy-fill';
               }
             }
@@ -263,7 +261,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     </div>
                   </div>
                   
-                  <a :href="resumeProject.type === 'GAME' ? '/play/' + resumeProject.projectId : '/materi/' + resumeProject.projectId" 
+                  <a :href="'/materi/' + resumeProject.projectId" 
                      class="block w-full py-3 px-4 bg-primary hover:bg-blue-900 text-white font-black text-sm text-center rounded-xl transition-all shadow-md">
                     LANJUTKAN SEKARANG
                   </a>
@@ -289,14 +287,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 <template x-for="proj in recommendedProjects" :key="proj.id">
                   <div class="flex items-center gap-4 p-3 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
                     <div class="w-16 h-16 rounded-lg bg-slate-200 overflow-hidden shrink-0">
-                      <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl"><i class="bi" :class="proj.type === 'GAME' ? 'bi-controller' : 'bi-book-half'"></i></div>
+                      <div class="w-full h-full flex items-center justify-center text-slate-400 text-2xl"><i class="bi bi-book-half"></i></div>
                     </div>
                     <div class="flex-1 min-w-0">
-                      <span class="text-[10px] font-black uppercase text-slate-400" x-text="'#' + proj.type"></span>
+                      <span class="text-[10px] font-black uppercase text-slate-400">#Materi</span>
                       <h4 class="font-bold text-slate-800 text-sm truncate" x-text="proj.title"></h4>
                     </div>
-                    <a :href="proj.type === 'GAME' ? '/play/' + proj.id : '/materi/' + proj.id" class="px-3 py-2 bg-slate-100 hover:bg-primary hover:text-white text-primary font-black text-[10px] rounded-lg transition-colors whitespace-nowrap">
-                      MAIN/BACA
+                    <a :href="'/materi/' + proj.id" class="px-3 py-2 bg-slate-100 hover:bg-primary hover:text-white text-primary font-black text-[10px] rounded-lg transition-colors whitespace-nowrap">
+                      BACA
                     </a>
                   </div>
                 </template>

@@ -1,13 +1,11 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
-import { users, projects, userScores, materiReadProgress, achievements, xpLogs } from "../db/schema";
-import { eq, and, desc, sql, inArray } from "drizzle-orm";
-import { buildCatalogInfo } from "./levels";
+import { users, projects, userScores, materiReadProgress, achievements, xpLogs, gerbangAttempts, tembokRounds, kotaGameResults, quizDuels } from "../db/schema";
+import { eq, and, or, desc, sql } from "drizzle-orm";
 import { currentStreak } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
 import { championBadges, lastWeekChampions } from "../services/weeklyChampionService";
-import { awardGameBadge } from "../services/badgeService";
 import { kotaBadgeList } from "../services/kotaBadgeService";
 import { jwt } from "@elysiajs/jwt";
 
@@ -56,32 +54,19 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       return null;
     });
 
-    // 1. totalPlayed
-    const [scoresCount] = await db.select({ count: sql<number>`count(*)` }).from(userScores).where(eq(userScores.userId, userId));
-    const [materiCount] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress).where(eq(materiReadProgress.userId, userId));
-    const totalPlayed = Number(scoresCount?.count ?? 0) + Number(materiCount?.count ?? 0);
+    // 1. totalPlayed = permainan selesai di gedung Kota + materi yang pernah dibuka
+    //    (+ riwayat main lama di user_scores dari halaman main per proyek yang sudah dihapus, tetap dihitung)
+    const countOf = async (table: any, where: any) => Number((await db.select({ n: sql<number>`count(*)` }).from(table).where(where))[0]?.n ?? 0);
+    const kotaPlays = await countOf(gerbangAttempts, eq(gerbangAttempts.userId, userId))
+      + await countOf(tembokRounds, eq(tembokRounds.userId, userId))
+      + await countOf(kotaGameResults, eq(kotaGameResults.userId, userId))
+      + await countOf(quizDuels, or(eq(quizDuels.challengerId, userId), eq(quizDuels.opponentId, userId)));
+    const totalPlayed = kotaPlays
+      + await countOf(userScores, eq(userScores.userId, userId))
+      + await countOf(materiReadProgress, eq(materiReadProgress.userId, userId));
 
-    // 2. completedCount = game yang semua level terbitnya sudah lulus (sama dengan label "Selesai" di katalog)
-    //    + materi yang selesai dibaca. Bukan jumlah lencana pencapaian.
-    const playedGameIds = (await db.selectDistinct({ projectId: userScores.projectId }).from(userScores).where(eq(userScores.userId, userId))).map(r => r.projectId);
-    const playedGames = playedGameIds.length
-      ? await db.select().from(projects).where(and(inArray(projects.id, playedGameIds), eq(projects.type, "GAME"), eq(projects.status, "PUBLISHED")))
-      : [];
-    const catalog = await buildCatalogInfo(playedGames, userId);
-    const completedGameIds = [...catalog.entries()].filter(([, info]) => info.levelCount > 0 && info.passedLevels >= info.levelCount).map(([id]) => id);
-    const completedGames = completedGameIds.length;
-    // Lencana Tamat Game untuk game yang sudah lulus semua levelnya (juga yang lulus sebelum lencana ini ada)
-    const missingBadge = playedGames.filter(g => completedGameIds.includes(g.id));
-    if (missingBadge.length) {
-      const owned = new Set((await db.select({ projectId: achievements.projectId }).from(achievements)
-        .where(and(eq(achievements.userId, userId), eq(achievements.achievementType, "GAME_SELESAI")))).map(r => r.projectId));
-      for (const game of missingBadge.filter(g => !owned.has(g.id))) {
-        await awardGameBadge(userId, game).catch((err) => console.error("Lencana Tamat Game gagal:", err));
-      }
-    }
-    const [completedMateri] = await db.select({ count: sql<number>`count(*)` }).from(materiReadProgress)
-      .where(and(eq(materiReadProgress.userId, userId), eq(materiReadProgress.isCompleted, true)));
-    const completedCount = completedGames + Number(completedMateri?.count ?? 0);
+    // 2. completedCount = materi yang selesai dibaca (permainan Kota tidak punya status "tamat")
+    const completedCount = await countOf(materiReadProgress, and(eq(materiReadProgress.userId, userId), eq(materiReadProgress.isCompleted, true)));
 
     // 3. totalXp & dailyStreak
     const [userData] = await db.select({ totalXp: users.totalXp }).from(users).where(eq(users.id, userId));
@@ -102,14 +87,15 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     .orderBy(desc(materiReadProgress.updatedAt))
     .limit(1);
 
-    // 5. recommendedProjects
+    // 5. recommendedProjects: materi terbaru (permainan ada di gedung Kota, bukan per proyek)
     const recommendedProjects = await db.select({
       id: projects.id,
       title: projects.title,
       type: projects.type
     })
     .from(projects)
-    .where(eq(projects.status, "PUBLISHED"))
+    .where(and(eq(projects.status, "PUBLISHED"), eq(projects.type, "MATERI")))
+    .orderBy(desc(projects.id))
     .limit(4);
 
     // 6. leaderboard (hanya pemain, bukan akun tim)

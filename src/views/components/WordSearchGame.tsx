@@ -135,14 +135,7 @@ export const WordSearchGameScript = () => `
           if (this.foundWords.length === this.totalWords) {
             this.showSummary = true;
             clearInterval(this.timerInterval);
-            this.finishLevel();
           }
-        },
-
-        // Kirim kata yang sudah ditemukan ke pemutar level (/play); server yang menilai
-        finishLevel() {
-          clearInterval(this.timerInterval);
-          this.$dispatch('game-level-finish', { foundWords: [...this.foundWords] });
         },
 
         getSelectedCells() {
@@ -211,7 +204,6 @@ export const WordSearchGame = ({ projectVar = 'activeProject', gameDataVar = 'ga
            </div>
         </div>
         
-        <button type="button" x-show="window.location.pathname.startsWith('/play/')" @click="finishLevel()" class="w-full md:w-auto bg-accent text-white px-5 py-3 rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-accent-hover transition-all">Selesai &amp; Lihat Hasil</button>
         <div class="grid grid-cols-2 gap-4 w-full md:w-auto">
           <div class="bg-white p-3 px-6 rounded-2xl border-2 border-slate-100 shadow-sm text-center">
             <div class="text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest">WAKTU</div>
@@ -333,7 +325,7 @@ export const WordSearchGame = ({ projectVar = 'activeProject', gameDataVar = 'ga
           </div>
 
           <div class="space-y-4">
-            <button @click="window.location.href = window.location.pathname.startsWith('/play/') ? '/' : '/dashboard/user'" class="w-full bg-primary text-highlight py-7 rounded-[2.5rem] font-black uppercase tracking-[0.2em] text-base hover:bg-primary-dark transition-all shadow-[0_20px_50px_rgba(26,35,126,0.3)] flex items-center justify-center gap-4 group">
+            <button @click="window.location.href = '/dashboard/user'" class="w-full bg-primary text-highlight py-7 rounded-[2.5rem] font-black uppercase tracking-[0.2em] text-base hover:bg-primary-dark transition-all shadow-[0_20px_50px_rgba(26,35,126,0.3)] flex items-center justify-center gap-4 group">
               KEMBALI KE DASHBOARD
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transition-transform group-hover:translate-x-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
             </button>

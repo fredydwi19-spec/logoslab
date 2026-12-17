@@ -134,13 +134,6 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <!-- Pesan singkat saat masuk wilayah baru -->
   <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-32 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>
 
-  ${places.length === 0 ? `
-  <div class="fixed top-36 left-1/2 -translate-x-1/2 w-[90vw] max-w-sm rounded-2xl bg-primary-dark/90 p-4 text-center text-sm">
-    <i class="bi bi-hourglass-split text-highlight text-xl"></i>
-    <p class="mt-1 font-bold">Belum ada game atau materi yang terbit.</p>
-    <p class="text-white/70">Gedung-gedung akan terbuka setelah karya disetujui Pakar.</p>
-  </div>` : ""}
-
   <!-- Tombol masuk gedung (muncul saat dekat pintu) -->
   <div id="kota-enter" class="hidden fixed left-1/2 -translate-x-1/2 bottom-40 sm:bottom-8 w-[92vw] max-w-sm">
     <div class="rounded-2xl bg-primary-dark/90 backdrop-blur p-3 flex items-center gap-3 shadow-xl border border-white/10">
@@ -436,9 +429,9 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
   <div id="kota-error" class="hidden fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3 p-6 text-center">
     <i class="bi bi-exclamation-triangle text-highlight text-5xl"></i>
     <p class="font-heading font-extrabold text-xl">Kota Logos tidak bisa dibuka di perangkat ini</p>
-    <p class="text-sm text-white/70 max-w-sm">Browser kamu belum mendukung grafik 3D, atau koneksi sedang lambat. Kamu tetap bisa bermain lewat daftar game.</p>
+    <p class="text-sm text-white/70 max-w-sm">Browser kamu belum mendukung grafik 3D, atau koneksi sedang lambat. Coba buka lagi dengan browser terbaru (Chrome, Edge, Safari) atau perangkat lain. Menara Pantau tetap bisa dimainkan tanpa 3D.</p>
     <div class="flex flex-wrap justify-center gap-2 mt-2">
-      <a href="/dashboard/games" class="rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-bold">Lihat Daftar Game</a>
+      <a href="/kota/menara" class="rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-bold">Buka Menara Pantau</a>
       <a href="/" class="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 font-bold">Kembali ke Beranda</a>
     </div>
   </div>
@@ -455,7 +448,7 @@ export function KotaLogosPage({ places, playerName, loggedIn }: { places: KotaPl
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=55"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=56"></script>
 </body>
 </html>`;
 }
