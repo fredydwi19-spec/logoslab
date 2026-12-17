@@ -173,6 +173,8 @@
   background: #1A237E;
   background: -webkit-linear-gradient(to right, #121858, #1A237E);
   background: linear-gradient(to right, #121858, #1A237E);
+  /* Gaya "Disegarkan": cahaya biru muda di atas tiap separuh panel (panel ini selebar 2 kali dan bergeser) */
+  background: radial-gradient(ellipse at 25% 0%, rgba(92, 107, 192, .5), transparent 55%), radial-gradient(ellipse at 75% 0%, rgba(92, 107, 192, .5), transparent 55%), linear-gradient(to right, #121858, #1A237E);
   background-repeat: no-repeat;
   background-size: cover;
   background-position: 0 0;

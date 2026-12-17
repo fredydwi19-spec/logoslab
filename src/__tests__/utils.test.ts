@@ -521,6 +521,7 @@ describe("roleLabel", () => {
     expect(roleLabel("PEMBUAT_MATERI")).toBe("PEMBUAT MATERI");
     expect(roleLabel("KETUA_TIM")).toBe("KETUA TIM");
     expect(roleLabel(undefined)).toBe("MEMBER");
+    expect(roleLabel("USER")).toBe("PEMAIN");
   });
 });
 

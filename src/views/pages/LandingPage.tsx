@@ -25,9 +25,10 @@ const coverOf = (type: string | null) => GAME_COVERS[type ?? ""] ?? { icon: "bi-
 
 // Kartu gedung permainan Kota Logos (teks tetap dari src/utils/gedungKota.ts)
 const renderGedungCard = (g: GedungKota, i: number) => {
-  const cover = ["bg-primary", "bg-primary-dark", "bg-accent", "bg-primary", "bg-primary-dark", "bg-accent"][i % 6];
+  // Gaya "Disegarkan": semua sampul navy bergradasi dan bercahaya (latar-sorot di style.css); arah cahaya bergantian supaya tidak seragam
+  const cover = i % 2 ? "latar-sorot latar-sorot--balik" : "latar-sorot";
   return `
-                  <div class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden group flex flex-col">
+                  <div class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all hover:-translate-y-1 border border-primary-soft overflow-hidden group flex flex-col">
                     <div class="h-32 relative overflow-hidden flex items-center justify-center ${cover}">
                       <i class="bi ${g.icon} text-highlight absolute -right-6 -bottom-8 text-[8rem] opacity-15"></i><i class="bi ${g.icon} text-highlight text-5xl group-hover:scale-110 transition-transform"></i>
                       <span class="absolute bottom-3 left-3 bg-white/95 text-[10px] font-black px-3 py-1 rounded-full text-primary shadow uppercase tracking-widest">${escapeHtml(g.bentuk)}</span>
@@ -171,8 +172,8 @@ const renderKotakPemain = (user: any, p: RingkasanPemain) => {
 };
 
 const renderMaterialCard = (m: any) => `
-                  <a href="/materi/${Number(m.id)}" class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all hover:-translate-y-1 border border-slate-100 overflow-hidden flex flex-col group">
-                    <div class="h-32 bg-primary-dark relative flex items-center justify-center overflow-hidden">
+                  <a href="/materi/${Number(m.id)}" class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all hover:-translate-y-1 border border-primary-soft overflow-hidden flex flex-col group">
+                    <div class="h-32 latar-sorot relative flex items-center justify-center overflow-hidden">
                       <i class="bi bi-book-half text-highlight text-5xl group-hover:scale-110 transition-transform"></i>
                     </div>
                     <div class="p-5 flex-1 flex flex-col">
@@ -199,7 +200,7 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
     children: `
       <div>
         <!-- ========== HEADER ========== -->
-        <header class="header bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-50 transition-all">
+        <header class="header bg-white/90 backdrop-blur-md border-b border-primary-soft sticky top-0 z-50 transition-all">
           <div class="container mx-auto p-2 text-sm.5 text-sm rounded-lg flex justify-between items-center">
             <a href="/" class="flex items-center gap-3">
               <img src="/public/assets/logo.png" alt="Logos LAB Logo" class="h-10 w-10">
@@ -252,7 +253,7 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
                   </div>
                 </div>
               ` : `
-                <button id="btn-login-trigger" class="bg-accent hover:bg-accent-hover text-white p-2 text-sm.5 text-sm rounded-lg rounded-full font-bold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center gap-2">
+                <button id="btn-login-trigger" class="bg-accent hover:bg-accent-hover text-white border-0 font-[inherit] cursor-pointer px-4 py-2 text-sm rounded-full font-bold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center gap-2">
                   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
                   Masuk / Daftar
                 </button>
@@ -262,7 +263,7 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
         </header>
 
         <!-- ========== HERO: ajakan bermain untuk mahasiswa ========== -->
-        <section class="relative bg-gradient-to-br from-primary to-primary-dark text-white py-20 lg:py-28 overflow-hidden">
+        <section class="relative latar-sorot text-white py-20 lg:py-28 overflow-hidden">
           <i class="bi bi-patch-question-fill absolute -left-10 top-10 text-[12rem] text-white opacity-5"></i>
           <i class="bi bi-signpost-split-fill absolute -right-10 bottom-0 text-[14rem] text-white opacity-5"></i>
           <!-- Ada contoh soal: dua kolom di desktop (ajakan kiri, soal kanan); di HP soal tampil di bawah tombol -->
@@ -329,7 +330,7 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
                 ["bi-stopwatch-fill", "2. Jawab dan pelajari", "Pilih tema atau tingkat soal. Setiap jawaban langsung dibahas, jadi kamu belajar dari yang salah."],
                 ["bi-trophy-fill", "3. Kumpulkan XP", "Dapatkan cap gerbang, bangun tembok bersama, tulis refleksi, dan tantang temanmu di Arena Duel."],
               ].map(([icon, title, text]) => `
-              <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100">
+              <div class="bg-page rounded-2xl p-6 border border-primary-soft">
                 <div class="h-12 w-12 rounded-xl bg-highlight text-primary flex items-center justify-center text-2xl mb-4"><i class="bi ${icon}"></i></div>
                 <h3 class="font-black text-primary text-lg mb-2">${title}</h3>
                 <p class="text-slate-600 text-sm leading-relaxed">${text}</p>
@@ -339,7 +340,7 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
         </section>`}
 
         <!-- ========== GAME PILIHAN ========== -->
-        <section id="showcase" class="py-20 bg-slate-50">
+        <section id="showcase" class="py-20 bg-page">
           <div class="container mx-auto px-6">
             <div class="text-center mb-12">
               <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Gedung permainan di Kota Logos</h2>
@@ -353,10 +354,10 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
               <a href="/kota" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-highlight px-8 py-4 rounded-full font-black uppercase tracking-widest text-sm shadow-lg transition-colors"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
             </div>
             ${user === null ? `
-            <div class="mt-14 text-center bg-white p-8 rounded-2xl border border-slate-200 max-w-3xl mx-auto shadow-sm">
+            <div class="mt-14 text-center bg-white p-8 rounded-2xl border border-primary-soft max-w-3xl mx-auto shadow-sm">
               <h3 class="text-xl font-black text-primary mb-2">Mau skor dan XP-mu tersimpan?</h3>
               <p class="text-slate-500 mb-5">Daftar gratis untuk bermain di gedung-gedung Kota Logos, mengumpulkan cap dan XP, berduel, dan menulis jurnal refleksi.</p>
-              <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-accent hover:bg-accent-hover text-white px-8 py-3 rounded-full font-bold shadow-lg transition-all">Daftar / Masuk</button>
+              <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-accent hover:bg-accent-hover text-white border-0 font-[inherit] cursor-pointer px-8 py-3 rounded-full font-bold shadow-lg transition-all">Daftar / Masuk</button>
             </div>` : ""}
           </div>
         </section>
@@ -385,21 +386,21 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                 </p>
                 <div class="flex flex-col gap-6">
                   <div class="flex gap-4 items-start">
-                    <div class="bg-blue-100 text-blue-600 p-3 rounded-2xl"><i class="bi bi-pencil-square text-2xl"></i></div>
+                    <div class="bg-primary-soft text-primary p-3 rounded-2xl"><i class="bi bi-pencil-square text-2xl"></i></div>
                     <div>
                       <h4 class="font-bold text-slate-800 text-lg">Kreator (Pembuat Soal/Materi)</h4>
                       <p class="text-slate-500 text-sm mt-1">Merancang soal interaktif dan konten edukasi dengan bantuan AI dan import Excel.</p>
                     </div>
                   </div>
                   <div class="flex gap-4 items-start">
-                    <div class="bg-amber-100 text-amber-600 p-3 rounded-2xl"><i class="bi bi-shield-check text-2xl"></i></div>
+                    <div class="bg-highlight-soft text-primary p-3 rounded-2xl"><i class="bi bi-shield-check text-2xl"></i></div>
                     <div>
                       <h4 class="font-bold text-slate-800 text-lg">Pakar (Reviewer Teologi)</h4>
                       <p class="text-slate-500 text-sm mt-1">Menguji coba dan mengaudit setiap materi untuk memastikan tidak ada kesesatan pemahaman.</p>
                     </div>
                   </div>
                   <div class="flex gap-4 items-start">
-                    <div class="bg-emerald-100 text-emerald-600 p-3 rounded-2xl"><i class="bi bi-check2-all text-2xl"></i></div>
+                    <div class="bg-accent-soft text-accent-hover p-3 rounded-2xl"><i class="bi bi-check2-all text-2xl"></i></div>
                     <div>
                       <h4 class="font-bold text-slate-800 text-lg">Ketua Tim (Admin)</h4>
                       <p class="text-slate-500 text-sm mt-1">Melakukan validasi final dan menerbitkan konten untuk dapat dinikmati publik secara gratis.</p>
@@ -408,8 +409,8 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                 </div>
               </div>
               <div class="lg:w-1/2 relative">
-                <div class="absolute inset-0 bg-gradient-to-tr from-blue-100 to-indigo-50 rounded-[3rem] transform rotate-3"></div>
-                <div class="bg-white p-5 rounded-[3rem] shadow-xl relative border border-slate-100">
+                <div class="absolute inset-0 bg-gradient-to-tr from-primary-soft to-highlight-soft rounded-[3rem] transform rotate-3"></div>
+                <div class="bg-white p-5 rounded-[3rem] shadow-xl relative border border-primary-soft">
                   <div class="flex justify-between items-center mb-8 border-b border-slate-100 pb-6">
                     <span class="text-xs font-black uppercase text-slate-400 tracking-widest">Alur terbit konten</span>
                     <span class="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">Terjaga</span>
@@ -419,9 +420,9 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                       <span class="font-bold text-slate-700">1. Ditulis kreator</span>
                       <i class="bi bi-arrow-right text-slate-300"></i>
                     </div>
-                    <div class="bg-blue-50 border border-blue-100 p-4 rounded-2xl flex justify-between items-center shadow-sm">
+                    <div class="bg-primary-soft border border-primary/10 p-4 rounded-2xl flex justify-between items-center shadow-sm">
                       <span class="font-bold text-primary">2. Diperiksa Pakar</span>
-                      <span class="animate-pulse bg-blue-500 w-2 h-2 rounded-full"></span>
+                      <span class="animate-pulse bg-accent w-2 h-2 rounded-full"></span>
                     </div>
                     <div class="bg-slate-50 p-4 rounded-2xl flex justify-between items-center opacity-70">
                       <span class="font-bold text-slate-700">3. Disetujui Ketua</span>
@@ -440,7 +441,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
 
 
         <!-- ========== AYAT DAN ANGKA ========== -->
-        <section class="bg-gradient-to-br from-primary to-primary-dark text-white py-16 lg:py-20">
+        <section class="latar-sorot latar-sorot--balik text-white py-16 lg:py-20">
           <div class="container mx-auto px-6 text-center">
             <h2 class="text-xs font-black uppercase tracking-widest text-white/70 mb-4">Membangun generasi berakal budi</h2>
             <p class="text-2xl md:text-3xl font-black leading-snug max-w-3xl mx-auto"><i class="bi bi-quote text-highlight"></i> Tetapi ujilah segala sesuatu dan peganglah yang baik.</p>
@@ -487,10 +488,10 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
         </section>
 
         <!-- ========== FOOTER ========== -->
-        <footer class="bg-slate-900 text-slate-400 pt-12 pb-8">
+        <footer class="bg-primary-dark text-blue-200/70 pt-12 pb-8">
           <div class="container mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
             <div class="flex items-center gap-3">
-              <img src="/public/assets/logo.png" alt="Logos LAB Logo" class="h-9 w-9 opacity-80 grayscale">
+              <img src="/public/assets/logo.png" alt="Logos LAB Logo" class="h-10 w-10 bg-white rounded-lg p-1">
               <div>
                 <span class="block font-bold text-white text-xl leading-tight">Logos LAB</span>
                 <span class="block text-xs">Pengetahuan Alkitab &amp; Berpikir Kritis</span>
@@ -501,10 +502,10 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
               ${materials.length > 0 ? `<a href="#materi" class="hover:text-white transition-colors"><i class="bi bi-book-half"></i> Materi</a>` : ""}
               ${user
                 ? `<a href="${getDashboardPath(user.role)}" class="hover:text-white transition-colors"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>`
-                : `<button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-transparent border-0 p-0 font-[inherit] text-sm font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"><i class="bi bi-box-arrow-in-right"></i> Masuk / Daftar</button>`}
+                : `<button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-transparent border-0 p-0 font-[inherit] text-sm font-semibold text-blue-200/70 hover:text-white transition-colors cursor-pointer"><i class="bi bi-box-arrow-in-right"></i> Masuk / Daftar</button>`}
             </nav>
           </div>
-          <p class="container mx-auto px-6 mt-8 pt-6 border-t border-solid border-0 border-t-slate-800 text-xs text-center">© 2026 Logos LAB · Faith Meets Technology</p>
+          <p class="container mx-auto px-6 mt-8 pt-6 border-t border-solid border-0 border-t-white/10 text-xs text-center">© 2026 Logos LAB · Faith Meets Technology</p>
         </footer>
 
         <!-- ========== UNIFIED AUTH MODAL ========== -->

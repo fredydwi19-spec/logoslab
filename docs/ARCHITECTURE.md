@@ -114,6 +114,7 @@ Alur terpenting: proyek konten dari dibuat sampai terbit.
 
 ## 06 Situs Publik
 Halaman publik: landing page (`/`), Kota Logos (`/kota`), viewer materi (`/materi/:id`). Alamat lama `/play/:id` dialihkan ke `/kota` (17 Des 2026).
+- **Materi belum terbit (sejak 18 Des 2026):** `GET /materi/:id` hanya menampilkan materi berstatus `PUBLISHED` kepada tamu dan pemain; materi draf/review hanya bisa dibuka akun tim (peran dicek dari database), selain itu 404. Halaman ini punya bilah atas putih (logo ke `/` dan `Navbar`).
 - `robots.txt` memblokir halaman `/dashboard`, `/profile`, `/api`, dan menyebut alamat sitemap. Status: **sudah ada** (`src/routes/seo.ts`).
 - `sitemap.xml` berisi daftar halaman publik: `/`, `/kota`, dan materi terbit (`/materi/:id`), dibuat otomatis dari database. Alamatnya memakai `SITE_URL` dari `.env`. Status: **sudah ada** (`src/routes/seo.ts`).
 - Favicon persegi dan `favicon.ico` di folder publik paling atas. Status: **sudah ada**: `public/favicon.ico` (16/32/48 px, disajikan di `/favicon.ico`), `public/favicon.png` (192 px), `public/apple-touch-icon.png` (180 px, latar putih), dibuat dari ikon `public/assets/logo.png`. Tag `<link>`-nya ada di konstanta `FAVICON_TAGS` (`src/utils/html.ts`) dan dipakai di setiap `<head>`.

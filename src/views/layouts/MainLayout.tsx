@@ -10,8 +10,8 @@ export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab da
   <title>${escapeHtml(title)}</title>
   ${FAVICON_TAGS}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/public/css/style.css?v=3.4">
-  <link rel="stylesheet" href="/public/css/auth-modal.css?v=2.3">
+  <link rel="stylesheet" href="/public/css/style.css?v=3.7">
+  <link rel="stylesheet" href="/public/css/auth-modal.css?v=2.4">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -21,7 +21,7 @@ export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab da
   <script src="/public/js/tailwind-config.js?v=2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
-<body class="bg-[#F8FAFC]">
+<body class="bg-page">
   ${children}
   <script src="/public/js/main.js?v=1.9"></script>
 </body>

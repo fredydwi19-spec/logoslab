@@ -699,6 +699,14 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       set.status = 404;
       return "Materi tidak ditemukan";
     }
+    // Materi yang belum terbit hanya boleh dibuka akun tim (peran dicek dari database); pemain dan tamu mendapat 404
+    if (project.status !== "PUBLISHED") {
+      const [viewer] = user ? await db.select({ role: users.role }).from(users).where(eq(users.id, Number((user as any).id))) : [];
+      if (!viewer || viewer.role === "USER") {
+        set.status = 404;
+        return "Materi tidak ditemukan";
+      }
+    }
     const contents = await db.select().from(materiContents).where(eq(materiContents.projectId, projectId)).orderBy(materiContents.sortOrder);
 
     // Fetch sections and glossary for MANUAL materi
@@ -724,8 +732,12 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
       </head>
-      <body class="bg-slate-100 font-sans antialiased h-screen flex flex-col">
-        ${Navbar({ user })}
+      <body class="bg-page font-sans antialiased h-screen flex flex-col">
+        <!-- Bilah atas: logo ke beranda di kiri, tombol masuk/profil di kanan -->
+        <div class="bg-white border-b border-primary-soft px-4 md:px-6 py-2 flex items-center justify-between gap-3 shrink-0">
+          <a href="/" class="flex items-center gap-2 font-black text-primary text-lg"><img src="/public/assets/logo.png" alt="" class="h-8 w-8">Logos LAB</a>
+          ${Navbar({ user })}
+        </div>
         <main class="flex-1 overflow-hidden">
           ${MateriViewer({ projectVar: 'activeMateri', contentVar: 'materiContents' })}
         </main>

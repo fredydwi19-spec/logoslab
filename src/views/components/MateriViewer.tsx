@@ -2,7 +2,7 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
   return `
     <div x-data="materiViewerData()" x-init="initViewer()" class="h-full flex flex-col">
       <!-- Viewer Header -->
-      <div class="bg-primary p-6 text-white flex justify-between items-center shadow-md z-10 shrink-0">
+      <div class="bg-primary bg-[radial-gradient(ellipse_at_0%_0%,rgba(92,107,192,.45),transparent_55%),linear-gradient(135deg,#1A237E,#121858)] p-6 text-white flex justify-between items-center shadow-md z-10 shrink-0">
         <div class="flex items-center gap-4">
           <!-- Back Button -->
           <a href="/" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors flex items-center justify-center" title="Kembali">
@@ -67,12 +67,12 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
       </div>
 
       <!-- Progress Bar (Teks / Manual) -->
-      <div x-show="${projectVar}?.materiType === 'TEKS' || ${projectVar}?.materiType === 'MANUAL'" class="w-full h-1 bg-slate-200 z-20 shrink-0">
+      <div x-show="${projectVar}?.materiType === 'TEKS' || ${projectVar}?.materiType === 'MANUAL'" class="w-full h-1 bg-primary-soft z-20 shrink-0">
         <div class="h-full bg-accent transition-all" :style="\`width: \${scrollPercentage}%\`"></div>
       </div>
 
       <!-- Viewer Content Area -->
-      <div class="flex-1 overflow-y-auto bg-slate-100 relative" id="materi-scroll-container" @scroll.passive="handleScroll">
+      <div class="flex-1 overflow-y-auto bg-page relative" id="materi-scroll-container" @scroll.passive="handleScroll">
 
         <div class="max-w-5xl mx-auto py-10 px-4 md:px-8 space-y-10 flex flex-col items-center">
           

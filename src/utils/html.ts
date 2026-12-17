@@ -11,5 +11,7 @@ export const FAVICON_TAGS = `<link rel="icon" href="/favicon.ico" sizes="48x48">
 // "Pembuat Soal" karena tim hanya menyusun soal; game-nya dibuat oleh developer.
 export function roleLabel(role: string | null | undefined): string {
   if (!role) return "MEMBER";
+  // Pengguna biasa ditampilkan sebagai "PEMAIN" (bukan kode peran USER)
+  if (role === "USER") return "PEMAIN";
   return role === "PEMBUAT_GAME" ? "PEMBUAT SOAL" : role.replace(/_/g, " ");
 }

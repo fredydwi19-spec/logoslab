@@ -42,10 +42,10 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
         main .bg-white:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[2"]):not(.fixed *):is(a, button):hover {
           box-shadow: 0 10px 24px rgba(26, 35, 126, .12);
         }
-        /* Banner navy (judul halaman, kepala jendela): gradasi navy, cahaya biru terang di kiri dan kilau kuning tipis di kanan atas */
+        /* Banner navy (judul halaman, kepala jendela): gradasi navy dengan cahaya biru terang di kiri atas
+           (kuning/oranye di atas navy membuat warna keruh) */
         .bg-primary.border-b-4.border-highlight {
-          background-image: radial-gradient(ellipse at 100% 0%, rgba(255, 193, 7, .16), transparent 40%),
-            radial-gradient(ellipse at 0% 0%, rgba(92, 107, 192, .45), transparent 55%),
+          background-image: radial-gradient(ellipse at 0% 0%, rgba(92, 107, 192, .45), transparent 55%),
             linear-gradient(135deg, #1A237E, #121858);
         }
       </style>

@@ -89,6 +89,22 @@ html {
   font-size: 16px;
 }
 
+/* Judul halaman umum memakai Poppins (DESIGN_SYSTEM §03) */
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+}
+
+/* Gaya "Disegarkan" (18 Des 2026): navy bergradasi dengan cahaya biru muda (kuning/oranye di atas navy membuat warna keruh).
+   Dipakai hero beranda, pita ayat, dan sampul kartu gedung. --balik = arah cahaya dicerminkan. */
+.latar-sorot {
+  background-image: radial-gradient(ellipse at 0% 0%, rgba(92, 107, 192, .5), transparent 55%),
+    linear-gradient(135deg, #1A237E, #121858);
+}
+.latar-sorot--balik {
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(92, 107, 192, .5), transparent 55%),
+    linear-gradient(225deg, #1A237E, #121858);
+}
+
 body {
   font-family: var(--font-body);
   background: var(--clr-bg-primary);
