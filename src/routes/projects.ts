@@ -5,6 +5,7 @@ import { eq, and, desc, inArray, gte } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
 import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
+import { soalSimpanError, SKOR_TINGKAT } from "../utils/simpanSoal";
 import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
 import { clearPaketKota } from "../utils/paketKota";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
@@ -24,6 +25,7 @@ const GAME_TYPES = ["QUIZ", "FILL_THE_BLANK", "WORD_SEARCH", "CROSSWORD"];
 const MATERI_TYPES = ["TEKS", "VIDEO", "MANUAL"];
 // Akun sistem Logos AI berperan PAKAR untuk menulis di Diskusi Proyek, tetapi tidak bisa mereview proyek
 const SYSTEM_USERNAMES = ["logos_ai"];
+
 
 // Cek isian proyek dari Ketua: judul, jenis, Pembuat sesuai bidang, dan Pakar wajib. Mengembalikan pesan error atau null.
 async function validateProjectInput(input: { title: unknown; type: unknown; gameType: unknown; materiType: unknown; idPembuat: unknown; idPakar: unknown }): Promise<string | null> {
@@ -520,40 +522,44 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
     const editableQuestions = (questions || []).map(q => ({ ...q, level: 1 })).filter(q => toLevel(q.level) >= minLevel);
 
+    // Periksa dulu semua isian; jika ada yang tidak dikenal, soal lama tetap utuh
+    const invalid = soalSimpanError(project.gameType, editableQuestions);
+    if (invalid) return new Response(JSON.stringify({ error: invalid }), { status: 400 });
+
+    // Hapus lalu simpan ulang dalam satu transaksi: kalau penyimpanan gagal, soal lama tidak ikut hilang
     if (project.gameType === "QUIZ") {
-      // Delete existing and insert new (simple sync strategy for autosave)
-      await db.delete(questionBank).where(and(eq(questionBank.projectId, projectId), gte(questionBank.level, minLevel)));
-
-      if (editableQuestions.length > 0) {
-        const qValues = editableQuestions.map(q => ({
-          projectId,
-          question: q.question,
-          optionA: q.optionA,
-          optionB: q.optionB,
-          optionC: q.optionC,
-          optionD: q.optionD,
-          correctAnswer: q.correctAnswer,
-          difficulty: q.difficulty,
-          score: q.difficulty === "MUDAH" ? 10 : q.difficulty === "SEDANG" ? 20 : q.difficulty === "SULIT" ? 50 : 30,
-          explanation: q.explanation || "",
-          level: toLevel(q.level)
-        }));
-        await db.insert(questionBank).values(qValues as any);
-      }
+      await db.transaction(async (tx) => {
+        await tx.delete(questionBank).where(and(eq(questionBank.projectId, projectId), gte(questionBank.level, minLevel)));
+        if (editableQuestions.length > 0) {
+          await tx.insert(questionBank).values(editableQuestions.map(q => ({
+            projectId,
+            question: String(q.question ?? "").trim(),
+            optionA: String(q.optionA ?? "").trim(),
+            optionB: String(q.optionB ?? "").trim(),
+            optionC: String(q.optionC ?? "").trim(),
+            optionD: String(q.optionD ?? "").trim(),
+            correctAnswer: String(q.correctAnswer).trim().toUpperCase() as "A" | "B" | "C" | "D",
+            difficulty: String(q.difficulty).trim().toUpperCase() as "MUDAH" | "SEDANG" | "SULIT" | "BONUS",
+            score: SKOR_TINGKAT[String(q.difficulty).trim().toUpperCase()]!,
+            explanation: String(q.explanation ?? ""),
+            level: toLevel(q.level)
+          })));
+        }
+      });
     } else if (project.gameType === "FILL_THE_BLANK") {
-      await db.delete(gameFillTheBlank).where(and(eq(gameFillTheBlank.projectId, projectId), gte(gameFillTheBlank.level, minLevel)));
-
-      if (editableQuestions.length > 0) {
-        const qValues = editableQuestions.map(q => ({
-          projectId,
-          fullText: q.fullText,
-          answers: JSON.stringify(q.answers), // Array of { word, explanation }
-          difficulty: q.difficulty,
-          score: q.difficulty === "MUDAH" ? 10 : q.difficulty === "SEDANG" ? 20 : q.difficulty === "SULIT" ? 50 : 30,
-          level: toLevel(q.level)
-        }));
-        await db.insert(gameFillTheBlank).values(qValues as any);
-      }
+      await db.transaction(async (tx) => {
+        await tx.delete(gameFillTheBlank).where(and(eq(gameFillTheBlank.projectId, projectId), gte(gameFillTheBlank.level, minLevel)));
+        if (editableQuestions.length > 0) {
+          await tx.insert(gameFillTheBlank).values(editableQuestions.map(q => ({
+            projectId,
+            fullText: String(q.fullText ?? ""),
+            answers: JSON.stringify(q.answers ?? []), // Array of { word, explanation }
+            difficulty: String(q.difficulty).trim().toUpperCase() as "MUDAH" | "SEDANG" | "SULIT",
+            score: SKOR_TINGKAT[String(q.difficulty).trim().toUpperCase()]!,
+            level: toLevel(q.level)
+          })));
+        }
+      });
     }
 
     return { success: true, message: "Saved to cloud" };

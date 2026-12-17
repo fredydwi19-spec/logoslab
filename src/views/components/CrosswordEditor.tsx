@@ -234,10 +234,10 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
                     <button type="button" @click="if (!isLocked()) difficulty = diff" :disabled="isLocked()"
                             :class="difficulty === diff ? 'bg-primary text-highlight border-primary shadow-lg' : 'bg-slate-50 text-slate-400 border-slate-100'"
                             class="py-2 rounded-xl border-2 font-black text-[10px] transition-all uppercase tracking-widest"
-                            x-text="diff"></button>
+                            x-text="({ EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' })[diff]"></button>
                   </template>
                 </div>
-                <p class="mt-2 text-[10px] font-bold text-slate-400" x-text="'Skor per jawaban: ' + (difficulty === 'EASY' ? 10 : difficulty === 'MEDIUM' ? 20 : 50) + ' poin.'"></p>
+                <p class="mt-2 text-[10px] font-bold text-slate-400" x-text="'Di Lingkaran Ahli Taurat: ' + (difficulty === 'EASY' ? 10 : difficulty === 'MEDIUM' ? 15 : 20) + ' poin per jawaban. Paket dimainkan sebagai satu diskusi per tema; soalnya juga ikut diskusi acak tingkat ' + (difficulty === 'EASY' ? 'Mudah' : difficulty === 'MEDIUM' ? 'Sedang' : 'Sulit') + '.'"></p>
               </div>
 
               <div class="flex justify-between items-center pt-4 border-t border-slate-50">

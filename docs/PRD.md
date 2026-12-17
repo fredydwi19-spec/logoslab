@@ -112,6 +112,13 @@ Pada awal semester genap 2027 (sekitar Februari 2027), 10 paket soal dan materi 
 - Halaman main sendiri (`/play/...`) dan rumah game proyek dihapus; semua diarahkan ke Kota. Katalog Jelajah Game diganti daftar gedung, lencana Tamat Game dan XP per level dihentikan; Menara Pantau, Duel Quiz, dan contoh soal halaman depan dipindah ke paket Quiz; jurnal refleksi tetap untuk materi.
 - 3 proyek game uji coba dihapus: 2 yang sedang direview pada tahap 2, proyek "Tes" pada tahap 6 (setelah Menara Pantau dan Duel Quiz pindah).
 
+**Ruang kerja tim disesuaikan dengan gedung Kota (17 Des 2026, hasil pemeriksaan menyeluruh):**
+- Editor Fill the Blank punya pilihan **Tingkat** per soal (Mudah · 1 batu, Sedang · 2 batu, Sulit · 3 batu); sebelumnya semua soal FTB baru tercatat Mudah sehingga tidak pernah muncul di ronde Sedang/Sulit Tembok Nehemia. Template CSV FTB mendapat kolom `difficulty` (kolom terakhir).
+- Menyimpan soal Quiz/FTB kini aman: isian yang tidak dikenal (mis. tingkat "EASY" dari CSV) ditolak dengan pesan yang jelas di editor, dan soal yang sudah tersimpan tidak ikut terhapus.
+- Keterangan di editor mengikuti gedung: tingkat Quiz = gerbang ujian (Mudah · Gerbang Domba, Sedang · Gerbang Lembah, Sulit · Gerbang Air, Bonus (paling sulit) · Gerbang Timur); TTS = poin Lingkaran Ahli Taurat 10/15/20; Word Search = poin Gulungan Rusak 10/15/20 dan waktu 4/6/8 menit; tombol tingkat TTS/Word Search berlabel Mudah/Sedang/Sulit.
+- Pedoman Soal menjelaskan arti tingkat per gedung, dan memberi saran (tidak menghalangi) bila paket Quiz/FTB berisi kurang dari 3 soal (belum bisa dimainkan per tema) atau kurang dari 10 soal (ronde per tema lebih pendek).
+- Form penugasan Ketua: keterangan bahwa Deskripsi Paket tampil kepada pemain hanya untuk paket Word Search (keterangan tema di Gulungan Rusak).
+
 Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru tahap 5–8):
 - [x] 1. Dasar data: kolom `paket_id` dan `reviewed_by` di keempat tabel Bank Soal (migrasi `0019_paket_soal`, hanya menambah kolom). Soal dengan `paket_id` kosong = soal lama yang belum ditinjau.
 - [x] 2. Membuat dan mengisi paket: form Ketua "Penugasan Paket Soal Baru" (judul/tema, bentuk soal, Pembuat Soal, Pakar), editor tanpa level (setiap soal punya tingkat sendiri), impor CSV tetap di editor. Fitur "Tambah Level Baru", "Generate Soal dari Bank", dan "Ambil dari Bank" dihapus supaya paket berisi soal baru dan Bank tidak berisi soal ganda. Menu dan judul halaman tim memakai kata "Paket".

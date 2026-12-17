@@ -18,24 +18,30 @@ export const PEDOMAN = {
     'Empat pilihan jawaban terisi, tidak ada yang kembar, masing-masing paling panjang 80 huruf.',
     'Hanya satu jawaban yang benar; pilihan lain masuk akal tetapi jelas salah menurut Alkitab.',
     'Penjelasan wajib diisi dan sebaiknya menyebut rujukan ayat, mis. "Lihat Matius 3:13-17."',
+    'Tingkat menentukan gerbang ujian di Penjaga Gerbang: Mudah = Gerbang Domba, Sedang = Gerbang Lembah, Sulit = Gerbang Air, Bonus (paling sulit) = Gerbang Timur.',
+    'Paket bisa dimainkan per tema (Latihan tema, Menara Pantau, Arena Duel) bila berisi minimal 3 soal; satu ronde penuh memakai 10 soal.',
   ],
   FILL_THE_BLANK: [
     'Satu kalimat pendek (paling panjang 200 huruf), sebaiknya kutipan atau ringkasan ayat.',
     'Kata rumpang 1-3 kata. Setiap kata rumpang satu kata saja, huruf saja, dan muncul utuh di kalimat.',
     'Pakai ejaan Alkitab Terjemahan Baru supaya jawaban pemain bisa dicocokkan persis.',
     'Setiap kata rumpang wajib punya penjelasan, sebaiknya dengan rujukan ayat.',
+    'Tingkat menentukan ronde di Tembok Nehemia dan jumlah batu per jawaban benar: Mudah 1, Sedang 2, Sulit 3.',
+    'Paket bisa dimainkan per tema bila berisi minimal 3 soal; satu ronde penuh memakai 10 soal.',
   ],
   CROSSWORD: [
     'Satu paket berisi 3-20 soal baru.',
     'Jawaban satu kata, huruf saja, 3-12 huruf, tidak ada jawaban yang kembar.',
     'Petunjuk ringkas (paling panjang 120 huruf); para ahli Taurat di Lingkaran Ahli Taurat membacakannya.',
     'Penjelasan wajib diisi (tampil di Kamus Kata pemain) dan sebaiknya menyebut rujukan ayat.',
+    'Satu paket = satu teka-teki dengan satu tingkat. Di Lingkaran Ahli Taurat paket dimainkan sebagai satu diskusi per tema; kata rahasia diambil dari Bank Soal.',
   ],
   WORD_SEARCH: [
     'Satu paket = satu tema (judul paket), berisi 8-12 kata.',
     'Kata huruf saja, 3-12 huruf, tidak ada yang kembar.',
     'Penjelasan setiap kata wajib diisi; di Gulungan Rusak penjelasan ini menjadi baris gulungan yang dipulihkan.',
     'Penjelasan sebaiknya menyebut rujukan ayat, mis. "Efesus 6:14".',
+    'Deskripsi paket (diisi Ketua) tampil sebagai keterangan tema di Gulungan Rusak.',
   ],
 };
 
@@ -58,6 +64,14 @@ function containsWord(text, word) {
   return false;
 }
 
+// Gedung memakai paket per tema bila berisi minimal 3 soal (PAKET_MIN); satu ronde penuh = 10 soal
+export const PAKET_MIN_SOAL = 3;
+export const RONDE_PENUH = 10;
+function jumlahSoalTip(n, tip) {
+  if (n > 0 && n < PAKET_MIN_SOAL) tip(0, `Paket baru berisi ${n} soal. Di gedung Kota, paket per tema baru bisa dimainkan bila berisi minimal ${PAKET_MIN_SOAL} soal.`);
+  else if (n >= PAKET_MIN_SOAL && n < RONDE_PENUH) tip(0, `Paket berisi ${n} soal. Satu ronde penuh di gedung memakai ${RONDE_PENUH} soal, jadi ronde per tema paket ini lebih pendek.`);
+}
+
 /**
  * Memeriksa isi satu paket.
  * items: QUIZ {question, optionA-D, correctAnswer, explanation}; FILL_THE_BLANK {fullText, answers:[{word, explanation}]};
@@ -71,6 +85,8 @@ export function checkPaket(gameType, items) {
   const list = Array.isArray(items) ? items : [];
   const B = PEDOMAN_BATAS[gameType];
   if (!B) return { errors: [{ no: 0, text: 'Bentuk soal tidak dikenal.' }], tips };
+
+  if (gameType === 'QUIZ' || gameType === 'FILL_THE_BLANK') jumlahSoalTip(list.length, tip);
 
   if (gameType === 'QUIZ') {
     if (!list.length) err(0, 'Paket belum berisi soal.');

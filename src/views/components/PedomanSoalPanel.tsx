@@ -6,7 +6,7 @@ export const PedomanSoalScript = () => `
       const init = () => {
         if (typeof Alpine === 'undefined' || Alpine.store('pedoman_soal_init')) return;
         Alpine.store('pedoman_soal_init', true);
-        const modul = import('/public/js/pedoman-soal.js?v=2');
+        const modul = import('/public/js/pedoman-soal.js?v=3');
 
         Alpine.data('pedomanSoal', () => ({
           lines: [],

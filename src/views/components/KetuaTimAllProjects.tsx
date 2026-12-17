@@ -771,6 +771,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               <div>
                 <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2" x-text="modalType === 'MATERI' ? 'Deskripsi Materi' : 'Deskripsi Paket'"></label>
                 <textarea name="description" :value="editProjectData?.description" class="w-full border-2 border-slate-100 rounded-xl p-4 h-24 focus:border-primary outline-none font-medium text-slate-600 resize-none"></textarea>
+                <p x-show="modalType === 'GAME'" class="mt-1 text-[11px] text-slate-500 leading-snug">Untuk paket Word Search, deskripsi ini tampil kepada pemain sebagai keterangan tema di Gulungan Rusak. Untuk bentuk soal lain hanya dibaca tim.</p>
               </div>
               <div>
                 <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Instruksi</label>

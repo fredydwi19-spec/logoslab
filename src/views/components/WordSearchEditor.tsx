@@ -197,13 +197,13 @@ export const WordSearchEditor = ({ projectVar = 'activeProject' }: { projectVar?
                   <button type="button" @click="if (!isLocked()) difficulty = diff" :disabled="isLocked()"
                           :class="difficulty === diff ? 'bg-primary text-highlight border-primary' : 'bg-white text-slate-400 border-slate-200'"
                           class="py-2 rounded-xl border-2 font-black text-xs transition-all uppercase tracking-widest shadow-sm"
-                          x-text="diff"></button>
+                          x-text="({ EASY: 'Mudah', MEDIUM: 'Sedang', HARD: 'Sulit' })[diff]"></button>
                 </template>
               </div>
               <div class="mt-4 text-[10px] font-bold text-slate-500 italic">
-                <span x-show="difficulty === 'EASY'">Kata mendatar & menurun. 10 poin per kata.</span>
-                <span x-show="difficulty === 'MEDIUM'">+ kata terbalik. 20 poin per kata.</span>
-                <span x-show="difficulty === 'HARD'">+ kata diagonal. 50 poin per kata.</span>
+                <span x-show="difficulty === 'EASY'">Kata mendatar & menurun. Di Gulungan Rusak: 10 poin per kata, waktu 4 menit.</span>
+                <span x-show="difficulty === 'MEDIUM'">+ kata terbalik. Di Gulungan Rusak: 15 poin per kata, waktu 6 menit.</span>
+                <span x-show="difficulty === 'HARD'">+ kata diagonal. Di Gulungan Rusak: 20 poin per kata, waktu 8 menit.</span>
               </div>
             </div>
 

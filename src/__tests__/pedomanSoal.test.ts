@@ -23,7 +23,18 @@ describe("checkPaket", () => {
   });
 
   test("Quiz yang benar lolos tanpa saran", () => {
-    expect(checkPaket("QUIZ", [quiz()])).toEqual({ errors: [], tips: [] });
+    expect(checkPaket("QUIZ", Array.from({ length: 10 }, (_, i) => quiz({ question: "Soal " + i })))).toEqual({ errors: [], tips: [] });
+  });
+
+  test("saran jumlah soal: minimal 3 untuk dimainkan per tema, 10 untuk satu ronde penuh", () => {
+    const tipsUmum = (n: number, gt = "QUIZ") => checkPaket(gt, Array.from({ length: n }, (_, i) =>
+      gt === "QUIZ" ? quiz({ question: "Soal " + i }) : { fullText: "Yesus lahir di Betlehem " + i, answers: [{ word: "Betlehem", explanation: "Matius 2:1" }] },
+    )).tips.filter((t) => t.no === 0);
+    expect(tipsUmum(2)[0]!.text).toContain("minimal 3 soal");
+    expect(tipsUmum(5)[0]!.text).toContain("10 soal");
+    expect(tipsUmum(10)).toEqual([]);
+    expect(tipsUmum(2, "FILL_THE_BLANK")[0]!.text).toContain("minimal 3 soal");
+    expect(checkPaket("CROSSWORD", []).tips.filter((t) => t.no === 0)).toEqual([]);
   });
 
   test("Quiz: galat dan saran", () => {
@@ -36,7 +47,7 @@ describe("checkPaket", () => {
     expect(checkPaket("QUIZ", [quiz({ explanation: " " })]).errors.length).toBe(1);
     const r = checkPaket("QUIZ", [quiz({ explanation: "Yesus lahir di Betlehem." })]);
     expect(r.errors).toEqual([]);
-    expect(r.tips).toEqual([{ no: 1, text: "Penjelasan belum menyebut rujukan ayat." }]);
+    expect(r.tips.filter((t) => t.no > 0)).toEqual([{ no: 1, text: "Penjelasan belum menyebut rujukan ayat." }]);
   });
 
   test("Fill the Blank: kata rumpang harus satu kata yang muncul utuh", () => {

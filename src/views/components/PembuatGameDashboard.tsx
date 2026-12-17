@@ -35,6 +35,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             isCorrect: false,
             userFTBAnswers: [],
             saveTimeout: null,
+            saveError: '', // pesan dari server bila soal gagal disimpan (soal lama tetap utuh)
             stagingQuestions: [],
             activeLevel: 1,
             levelCount: 1,
@@ -260,10 +261,13 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   body: JSON.stringify(this.questions)
                 });
                 if (res.ok) {
+                  this.saveError = '';
                   this.updateSaveIndicator('CLOUD SYNCED', 'bg-green-600 text-white');
                   localStorage.removeItem(localKey);
                 } else {
-                  this.updateSaveIndicator('OFFLINE / ERROR', 'bg-red-600 text-white');
+                  const json = await res.json().catch(() => ({}));
+                  this.saveError = json.error || 'Soal belum tersimpan. Periksa koneksi lalu ubah soal sekali lagi untuk menyimpan ulang.';
+                  this.updateSaveIndicator('GAGAL SIMPAN', 'bg-red-600 text-white');
                 }
               }, 3000);
             },
@@ -288,8 +292,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 header = "question,optionA,optionB,optionC,optionD,correctAnswer,difficulty,explanation\\n";
                 dummy = "Siapa yang membaptis Yesus?,Yohanes Pembaptis,Petrus,Andreas,Yakobus,A,MUDAH,Lihat Matius 3:13-17.\\n";
               } else {
-                header = "fullText,word1,explanation1,word2,explanation2\\n";
-                dummy = "Pada mulanya adalah Firman.,Firman,Lihat Yohanes 1:1.,,\\n";
+                header = "fullText,word1,explanation1,word2,explanation2,difficulty\\n";
+                dummy = "Pada mulanya adalah Firman.,Firman,Lihat Yohanes 1:1.,,,MUDAH\\n";
               }
               const blob = new Blob([header + dummy], { type: 'text/csv' });
               const url = window.URL.createObjectURL(blob);
@@ -318,7 +322,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     const answers = [];
                     if (cols[1] && cols[2]) answers.push({ word: cols[1], explanation: cols[2] });
                     if (cols[3] && cols[4]) answers.push({ word: cols[3], explanation: cols[4] });
-                    imported.push({ fullText: cols[0], answers, difficulty: 'MUDAH', level });
+                    imported.push({ fullText: cols[0], answers, difficulty: (cols[5] || 'MUDAH').trim().toUpperCase(), level });
                   }
                 }
                 this.stagingQuestions = imported;
@@ -454,7 +458,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               }
               // Pedoman Soal: yang wajib harus terpenuhi dulu (server memeriksa hal yang sama)
               try {
-                const pedoman = await import('/public/js/pedoman-soal.js?v=2');
+                const pedoman = await import('/public/js/pedoman-soal.js?v=3');
                 const items = type === 'WORD_SEARCH' ? this.gameData.words : type === 'CROSSWORD' ? this.gameData.clues : this.questions;
                 const { errors } = pedoman.checkPaket(type, items);
                 if (errors.length) {
@@ -890,7 +894,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                         <p class="font-bold text-blue-900 mb-2" x-text="sq.question || sq.fullText"></p>
                         <div class="flex gap-4 opacity-60 font-black uppercase text-[8px]">
                            <span x-text="'TYPE: ' + (sq.question ? 'QUIZ' : 'FTB')"></span>
-                           <span x-text="'DIFFICULTY: ' + (sq.difficulty || 'MUDAH')"></span>
+                           <span x-text="'TINGKAT: ' + (sq.difficulty || 'MUDAH')"></span>
                         </div>
                      </div>
                   </template>
@@ -913,6 +917,10 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <template x-if="activeProject?.gameType === 'QUIZ' || activeProject?.gameType === 'FILL_THE_BLANK'">
               <div>${PedomanSoalPanel('activeProject.gameType', 'questions')}</div>
             </template>
+            <div x-show="saveError" role="alert" class="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-4 text-xs font-bold text-red-600">
+              <i class="bi bi-exclamation-triangle-fill mt-0.5"></i>
+              <span><span x-text="saveError"></span> Soal yang terakhir tersimpan tetap aman; perbaiki isian lalu ubah soal untuk menyimpan ulang.</span>
+            </div>
             <div x-show="questions.length === 0" class="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold uppercase">
               Paket belum berisi soal.
             </div>
@@ -946,13 +954,14 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                         </select>
                       </div>
                       <div>
-                        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Kesulitan</label>
+                        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Tingkat</label>
                         <select x-model="q.difficulty" @change="debouncedSave()" :disabled="isQuestionLocked(q)" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-black bg-white cursor-pointer text-primary shadow-sm">
-                          <option value="MUDAH">MUDAH (10 Poin)</option>
-                          <option value="SEDANG">SEDANG (20 Poin)</option>
-                          <option value="SULIT">SULIT (50 Poin)</option>
-                          <option value="BONUS">BONUS (30 Poin)</option>
+                          <option value="MUDAH">Mudah · Gerbang Domba</option>
+                          <option value="SEDANG">Sedang · Gerbang Lembah</option>
+                          <option value="SULIT">Sulit · Gerbang Air</option>
+                          <option value="BONUS">Bonus (paling sulit) · Gerbang Timur</option>
                         </select>
+                        <p class="mt-1 text-[10px] font-bold text-slate-400">Tingkat menentukan gerbang tempat soal ini diujikan di Penjaga Gerbang (5 soal, 20 detik per soal, 2 XP per jawaban benar). Menara Pantau dan Arena Duel juga bisa memilih soal per tingkat.</p>
                       </div>
                     </div>
                     <div>
@@ -973,6 +982,15 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                            </button>
                         </label>
                         <textarea :id="'ftb-text-' + idx" x-model="q.fullText" @input="debouncedSave()" :disabled="isQuestionLocked(q)" class="w-full border-2 border-slate-100 rounded-2xl p-6 h-40 focus:border-primary outline-none font-bold text-xl text-primary bg-white transition-all shadow-inner" placeholder="Tuliskan kalimat di sini..."></textarea>
+                     </div>
+                     <div>
+                        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Tingkat</label>
+                        <select x-model="q.difficulty" @change="debouncedSave()" :disabled="isQuestionLocked(q)" class="w-full md:w-72 border-2 border-slate-100 rounded-xl p-3 focus:border-primary outline-none font-black bg-white cursor-pointer text-primary shadow-sm">
+                          <option value="MUDAH">Mudah · 1 batu</option>
+                          <option value="SEDANG">Sedang · 2 batu</option>
+                          <option value="SULIT">Sulit · 3 batu</option>
+                        </select>
+                        <p class="mt-1 text-[10px] font-bold text-slate-400">Di Tembok Nehemia pemain memilih ronde Mudah, Sedang, atau Sulit; setiap jawaban benar memasang batu sesuai tingkat soal.</p>
                      </div>
                      <div class="space-y-3">
                         <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest">Daftar Kata Rumpang</label>
