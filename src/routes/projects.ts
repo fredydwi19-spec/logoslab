@@ -506,7 +506,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
   // Save Question
   .post("/:id/questions", async ({ params: { id }, body, user }) => {
     const projectId = Number(id);
-    const questions = body as any[]; // Array of questions from local storage/auto-save
+    const questions = body as any[]; // Daftar soal dari editor (simpan otomatis)
+    if (!Array.isArray(questions)) return new Response(JSON.stringify({ error: "Data soal harus berupa daftar." }), { status: 400 });
 
     // Check project status
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
@@ -520,7 +521,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (project.idPembuat !== user.id) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     }
-    const editableQuestions = (questions || []).map(q => ({ ...q, level: 1 })).filter(q => toLevel(q.level) >= minLevel);
+    const editableQuestions = questions.map(q => ({ ...q, level: 1 })).filter(q => toLevel(q.level) >= minLevel);
 
     // Periksa dulu semua isian; jika ada yang tidak dikenal, soal lama tetap utuh
     const invalid = soalSimpanError(project.gameType, editableQuestions);
@@ -706,7 +707,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
        return new Response(JSON.stringify({ error: "Cannot edit content outside draft/revision phases" }), { status: 400 });
     }
 
-    const contents = Array.isArray(body) ? (body as any[]) : [];
+    if (!Array.isArray(body)) return new Response(JSON.stringify({ error: "Data konten harus berupa daftar." }), { status: 400 });
+    const contents = body as any[];
     if (contents.length > MAX_MATERI_CONTENTS) {
       return new Response(JSON.stringify({ error: `Maksimal ${MAX_MATERI_CONTENTS} konten per materi.` }), { status: 400 });
     }
@@ -715,20 +717,19 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       if (error) return new Response(JSON.stringify({ error }), { status: 400 });
     }
 
-    // Delete existing and reinsert
-    await db.delete(materiContents).where(eq(materiContents.projectId, projectId));
-    
-    if (contents && contents.length > 0) {
-      const dataToInsert = contents.map((c: any, index: number) => ({
-        projectId,
-        contentType: c.contentType,
-        fileUrl: c.fileUrl,
-        fileName: c.fileName ? String(c.fileName).slice(0, 255) : null,
-        fileSize: Number.isFinite(Number(c.fileSize)) ? Number(c.fileSize) : null,
-        sortOrder: index
-      }));
-      await db.insert(materiContents).values(dataToInsert);
-    }
+    // Hapus lalu simpan ulang dalam satu transaksi supaya daftar konten lama tidak hilang bila gagal
+    const dataToInsert = contents.map((c: any, index: number) => ({
+      projectId,
+      contentType: c.contentType,
+      fileUrl: c.fileUrl,
+      fileName: c.fileName ? String(c.fileName).slice(0, 255) : null,
+      fileSize: Number.isFinite(Number(c.fileSize)) ? Number(c.fileSize) : null,
+      sortOrder: index
+    }));
+    await db.transaction(async (tx) => {
+      await tx.delete(materiContents).where(eq(materiContents.projectId, projectId));
+      if (dataToInsert.length > 0) await tx.insert(materiContents).values(dataToInsert);
+    });
     // File yang sudah dikeluarkan dari daftar (atau unggahan yang tidak jadi dipakai) dihapus dari folder
     await removeUnusedMateriFiles(projectId, contents.map((c: any) => String(c.fileUrl ?? "")));
 
@@ -773,19 +774,21 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
        return new Response(JSON.stringify({ error: "Cannot edit content outside draft/revision phases" }), { status: 400 });
     }
 
+    // Periksa dulu bentuk isian; hapus lalu simpan ulang dalam satu transaksi supaya sub-bab lama tidak hilang bila gagal
     const sections = body as any[];
-    
-    await db.delete(materialSections).where(eq(materialSections.projectId, projectId));
-    
-    if (sections && sections.length > 0) {
-      const dataToInsert = sections.map((s: any, index: number) => ({
-        projectId,
-        subTitle: s.subTitle ? s.subTitle.replace(/[<>'"]/g, "") : "",
-        content: s.content ? s.content.replace(/[<>]/g, "") : "",
-        sortOrder: index
-      }));
-      await db.insert(materialSections).values(dataToInsert);
+    if (!Array.isArray(sections) || sections.some((x) => !x || typeof x !== "object")) {
+      return new Response(JSON.stringify({ error: "Data sub-bab harus berupa daftar." }), { status: 400 });
     }
+    const dataToInsert = sections.map((x: any, index: number) => ({
+      projectId,
+      subTitle: String(x.subTitle ?? "").replace(/[<>'"]/g, "").slice(0, 255),
+      content: String(x.content ?? "").replace(/[<>]/g, ""),
+      sortOrder: index
+    }));
+    await db.transaction(async (tx) => {
+      await tx.delete(materialSections).where(eq(materialSections.projectId, projectId));
+      if (dataToInsert.length > 0) await tx.insert(materialSections).values(dataToInsert);
+    });
     
     return { success: true, message: "Sections berhasil disimpan" };
   })
@@ -813,18 +816,21 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
        return new Response(JSON.stringify({ error: "Cannot edit content outside draft/revision phases" }), { status: 400 });
     }
 
+    // Periksa dulu bentuk isian (baris yang kosong seluruhnya dilewati; editor menyimpan otomatis saat istilah baru
+    // diketik, jadi baris setengah terisi tetap disimpan); hapus lalu simpan ulang dalam satu transaksi
     const glossary = body as any[];
-    
-    await db.delete(materialGlossary).where(eq(materialGlossary.projectId, projectId));
-    
-    if (glossary && glossary.length > 0) {
-      const dataToInsert = glossary.map((g: any) => ({
-        projectId,
-        word: g.word.substring(0, 255).replace(/[<>'"]/g, ""),
-        definition: g.definition.substring(0, 2000).replace(/[<>'"]/g, "")
-      }));
-      await db.insert(materialGlossary).values(dataToInsert);
+    if (!Array.isArray(glossary) || glossary.some((g) => !g || typeof g !== "object")) {
+      return new Response(JSON.stringify({ error: "Data glosarium harus berupa daftar." }), { status: 400 });
     }
+    const dataToInsert = glossary.map((g: any) => ({
+      projectId,
+      word: String(g.word ?? "").substring(0, 255).replace(/[<>'"]/g, ""),
+      definition: String(g.definition ?? "").substring(0, 2000).replace(/[<>'"]/g, "")
+    })).filter((g) => g.word.trim() || g.definition.trim());
+    await db.transaction(async (tx) => {
+      await tx.delete(materialGlossary).where(eq(materialGlossary.projectId, projectId));
+      if (dataToInsert.length > 0) await tx.insert(materialGlossary).values(dataToInsert);
+    });
     
     return { success: true, message: "Glossary berhasil disimpan" };
   })

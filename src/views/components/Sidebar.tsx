@@ -22,6 +22,10 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
     menuItems.push({ label: "Materi Belajar", icon: "<i class='bi bi-book-half'></i>", link: "/dashboard/materials" });
     menuItems.push({ label: "Arena Duel", icon: "<i class='bi bi-lightning-charge'></i>", link: "/dashboard/duels" });
   }
+  // Panduan kerja (tahap 12) untuk semua peran tim
+  if (role !== "USER") {
+    menuItems.push({ label: "Panduan", icon: "<i class='bi bi-signpost-split'></i>", link: "/dashboard/panduan" });
+  }
 
   return `
     <!-- Di layar kecil sidebar tersembunyi dan dibuka lewat tombol menu di header (mobileNavOpen di Layout) -->

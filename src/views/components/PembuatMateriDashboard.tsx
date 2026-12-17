@@ -272,7 +272,8 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
 
           async submitForReview() {
             if (this.activeProject.materiType === 'MANUAL') {
-              if (this.sections.length === 0 || this.sections[0].content.trim() === '') {
+              // Sama dengan pemeriksaan server: minimal satu sub-bab berisi teks
+              if (!this.sections.some(function (sec) { return String(sec.content || '').trim(); })) {
                 alert("Proyek materi manual kosong! Harap isi minimal 1 sub-bab.");
                 return;
               }
@@ -282,7 +283,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
                 return;
               }
             }
-            if (!confirm('Kirim proyek ini untuk di-review? Anda tidak bisa mengedit lagi sampai ada feedback revisi.')) return;
+            if (!confirm('Kirim materi ini ke Pakar? Materi tidak bisa diubah lagi sampai ada catatan revisi.')) return;
 
             try {
               const res = await fetch('/api/projects/' + this.activeProject.id + '/review', {
@@ -560,7 +561,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
                 PREVIEW MATERI
               </button>
               <button x-show="!isReadOnly()" @click="submitForReview()" class="bg-accent hover:bg-accent-hover px-6 py-2 rounded-xl text-xs font-black shadow-lg transition-all transform hover:scale-105 flex items-center gap-2 uppercase tracking-widest">
-                SUBMIT UNTUK REVIEW
+                <i class="bi bi-send-fill"></i> KIRIM KE PAKAR
               </button>
             </div>
           </div>
