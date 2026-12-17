@@ -162,6 +162,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Saat pertama kali masuk Kota, muncul tur singkat **5 langkah**: selamat datang, cara berjalan (di komputer menyorot petunjuk tombol kiri bawah; di HP menyorot joystick), cara masuk gedung (tombol Masuk / E), **Daftar Gedung** (tombolnya disorot), dan **Misi harian** (tombolnya disorot; tamu diajak masuk akun).
   - Langkah terakhir punya tombol **"Antar ke Penjaga Gerbang"** (pemain diantar ke depan penjaga Gerbang Domba, ujian Quiz tingkat Mudah) dan "Jelajah sendiri dulu". Setiap langkah bisa "Kembali" atau "Lewati".
   - Panduan hanya muncul sekali: untuk pemain yang login tercatat di akunnya (tidak muncul lagi di HP/laptop lain), untuk tamu tercatat di browser. Panduan tidak muncul otomatis saat membuka tautan tantangan duel. Tombol **?** di kiri atas (di samping Keluar) membuka panduan lagi kapan saja.
+- [x] 10. Masukan & lapor bug (keputusan pemilik 18 Des 2026, untuk uji coba dengan mahasiswa):
+  - Tombol **Masukan** (ikon megafon) di header semua dashboard dan di kiri atas Kota Logos (di samping tombol ?). Jendelanya berisi pilihan jenis (**Ada yang rusak**, **Saran**, **Soal keliru**), kolom cerita (10–1000 huruf), dan keterangan bahwa alamat halaman ikut terkirim. Setelah terkirim muncul "Terima kasih!".
+  - Hanya pengguna yang login yang bisa mengirim (tamu diajak masuk akun); paling banyak 10 masukan per orang dalam 24 jam.
+  - Ketua Tim membaca di menu baru **Masukan** (`/dashboard/masukan`): tab Baru / Selesai / Diabaikan / Semua, setiap kartu berisi jenis, halaman asal, waktu, isi, pengirim (nama tampilan dan peran), lalu tombol **Tandai selesai**, **Abaikan**, atau **Buka lagi**.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
@@ -206,7 +210,6 @@ Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adve
 - Galeri video pendek gaya Reels
 - Mode baca gelap / soft grey
 - Pencarian berdasarkan tema (Smart Search)
-- Formulir lapor bug & masukan
 - Jenis game baru: Urutkan Peristiwa, Siapa Aku?/Tebak Gambar, Peta Alkitab, Detektif/Escape Room, Eksplorasi Peta
 - Aplikasi mobile Android/iOS
 

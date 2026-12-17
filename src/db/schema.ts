@@ -545,3 +545,20 @@ export const paketSoalLama = mysqlTable("paket_soal_lama", {
 }, (table) => ({
   paketSoalUnq: unique("paket_soal_lama_unq").on(table.paketId, table.soalId),
 }));
+
+// Masukan & lapor bug (sejak 18 Des 2026, tahap 10): dikirim pemain atau tim yang login dari Kota Logos atau dashboard.
+// halaman = alamat halaman asal (tanpa domain). Ketua meninjau di /dashboard/masukan (Baru → Selesai / Diabaikan).
+export const masukan = mysqlTable("masukan", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  jenis: mysqlEnum("jenis", ["BUG", "SARAN", "SOAL"]).notNull(),
+  pesan: text("pesan").notNull(),
+  halaman: varchar("halaman", { length: 255 }).notNull(),
+  status: mysqlEnum("status", ["BARU", "SELESAI", "DIABAIKAN"]).default("BARU").notNull(),
+  reviewedBy: bigint("reviewed_by", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  statusIdx: index("masukan_status_idx").on(table.status, table.createdAt),
+  userIdx: index("masukan_user_idx").on(table.userId, table.createdAt),
+}));

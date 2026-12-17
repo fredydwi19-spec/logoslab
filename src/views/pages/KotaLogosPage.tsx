@@ -1,3 +1,4 @@
+import { MasukanDialog } from "../components/MasukanDialog";
 import { FAVICON_TAGS } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 
@@ -57,6 +58,9 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     </a>
     <button type="button" id="kota-panduan-open" aria-label="Panduan bermain" aria-controls="kota-panduan" class="pointer-events-auto inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-dark/80 backdrop-blur text-sm font-bold hover:bg-primary-dark">
       <i class="bi bi-question-lg"></i>
+    </button>
+    <button type="button" data-masukan-open aria-label="Kirim masukan atau lapor bug" class="pointer-events-auto inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-dark/80 backdrop-blur text-sm font-bold hover:bg-primary-dark">
+      <i class="bi bi-megaphone-fill"></i>
     </button>
     <div class="flex-1 flex flex-col items-center">
       <div class="rounded-xl bg-primary-dark/80 backdrop-blur px-4 py-2 text-center">
@@ -158,6 +162,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       <button type="button" id="kota-panduan-free" class="hidden mt-2 w-full rounded-xl py-2 text-sm font-bold text-slate-500 hover:text-primary">Jelajah sendiri dulu</button>
     </div>
   </div>
+
+  ${MasukanDialog({ loggedIn, kembali: "/kota" })}
 
   <!-- Pesan singkat saat masuk wilayah baru -->
   <div id="kota-toast" role="status" aria-live="polite" class="hidden fixed top-32 left-1/2 -translate-x-1/2 max-w-[90vw] rounded-full bg-white/95 text-primary-dark px-4 py-2 text-sm font-bold shadow-lg text-center"></div>

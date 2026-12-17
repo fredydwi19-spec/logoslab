@@ -4,6 +4,7 @@ import { ProjectChatDrawer } from "../components/ProjectChatDrawer";
 import { escapeHtml, roleLabel } from "../../utils/html";
 import { FAVICON_TAGS } from "../../utils/html";
 
+import { MasukanDialog } from "../components/MasukanDialog";
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   // Show AI widget for all team roles (not for regular USER)
@@ -56,6 +57,11 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
             </div>
 
             <div class="flex items-center gap-4 md:gap-8 shrink-0">
+              <!-- Kirim Masukan (tahap 10): membuka jendela MasukanDialog -->
+              <button type="button" data-masukan-open class="inline-flex items-center gap-1.5 text-slate-400 hover:text-primary transition-colors" aria-label="Kirim masukan atau lapor bug">
+                <i class="bi bi-megaphone text-2xl"></i><span class="hidden md:inline text-xs font-bold uppercase tracking-widest">Masukan</span>
+              </button>
+
               <!-- Notification Center -->
               <div x-data="{ open: false }" class="relative">
                 <button @click="open = !open" class="relative text-slate-400 hover:text-primary transition-all transform hover:scale-110">
@@ -140,6 +146,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
       </div>
       ${showChatWidget ? FloatingChatWidget({ role, currentPage: widgetPageContext }) : ''}
       ${ProjectChatDrawer()}
+      ${MasukanDialog({ loggedIn: true })}
     </body>
     </html>
   `;
