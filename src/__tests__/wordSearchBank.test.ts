@@ -1,4 +1,4 @@
-// Tes aturan tema Bank Soal Word Search (src/utils/wordSearchBank.ts) dan hak akses API-nya.
+// Tes aturan tema Word Search (src/utils/wordSearchBank.ts) dan hak akses katalog Bank Soal.
 // Tes API butuh server yang sedang berjalan (bun run dev); tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
 import { checkWordSearchTheme, cleanWord } from "../utils/wordSearchBank";
@@ -47,28 +47,29 @@ describe("API Bank Soal Word Search", () => {
   }
 
   it("tanpa login ditolak", async () => {
-    const res = await fetch(BASE_URL + "/api/bank-soal/word-search");
+    const res = await fetch(BASE_URL + "/api/bank-soal/katalog/word-search");
     expect([401, 403]).toContain(res.status);
   });
 
-  it("pemain, Pakar, dan Pembuat Materi tidak boleh membaca atau menambah tema", async () => {
+  it("pemain, Pakar, dan Pembuat Materi tidak boleh membuka katalog Bank Soal", async () => {
     for (const role of ["USER", "PAKAR", "PEMBUAT_MATERI"]) {
       const cookie = await cookieFor(role);
-      expect((await fetch(BASE_URL + "/api/bank-soal/word-search", { headers: { cookie } })).status).toBe(403);
-      const res = await fetch(BASE_URL + "/api/bank-soal/word-search", {
-        method: "POST", headers: { cookie, "Content-Type": "application/json" },
-        body: JSON.stringify({ theme: "X", difficulty: "MUDAH", words: [] }),
-      });
-      expect(res.status).toBe(403);
+      expect((await fetch(BASE_URL + "/api/bank-soal/katalog/word-search", { headers: { cookie } })).status).toBe(403);
     }
   });
 
-  it("Ketua yang mengirim tema tidak lengkap ditolak dengan pesan jelas", async () => {
-    const res = await fetch(BASE_URL + "/api/bank-soal/word-search", {
-      method: "POST", headers: { cookie: await cookieFor("KETUA_TIM"), "Content-Type": "application/json" },
-      body: JSON.stringify({ theme: "Coba", difficulty: "MUDAH", words: [{ word: "PETRUS", explanation: "x" }] }),
+  it("Ketua membaca katalog per paket; Bank tidak bisa diisi langsung", async () => {
+    const cookie = await cookieFor("KETUA_TIM");
+    const res = await fetch(BASE_URL + "/api/bank-soal/katalog/word-search", { headers: { cookie } });
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { pakets: unknown[]; lama: { total: number } };
+    expect(Array.isArray(json.pakets)).toBe(true);
+    expect(typeof json.lama.total).toBe("number");
+    expect((await fetch(BASE_URL + "/api/bank-soal/katalog/lain", { headers: { cookie } })).status).toBe(404);
+    const post = await fetch(BASE_URL + "/api/bank-soal/word-search", {
+      method: "POST", headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: "Coba", difficulty: "MUDAH", words: [] }),
     });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toContain("8-12 kata");
+    expect(post.status).toBe(404);
   });
 });

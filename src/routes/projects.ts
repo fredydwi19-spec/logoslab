@@ -5,6 +5,7 @@ import { eq, and, desc, inArray, gte } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
 import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
+import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
@@ -369,7 +370,9 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       if (statusGiven === "ACCEPT") {
         newStatus = "PUBLISHED";
         targetUserId = project.idPembuat;
-        notificationMsg = `Selamat! ${isNewLevelReview ? "Level baru proyek" : "Proyek"} "${project.title}" telah di-publish oleh Ketua Tim.`;
+        notificationMsg = project.type === "GAME"
+          ? `Selamat! Paket Soal "${project.title}" telah terbit. Soalnya sudah masuk Bank Soal dan dimainkan di gedung Kota Logos.`
+          : `Selamat! Materi "${project.title}" telah di-publish oleh Ketua Tim.`;
       } else if (statusGiven === "REVISI") {
         newStatus = "REVISI_KETUA";
         targetUserId = project.idPembuat;
@@ -469,7 +472,11 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       if (newStatus === "PUBLISHED") {
         // Terbit: semua level yang ada saat ini menjadi bisa dimainkan
         const publishedLevelCount = project.type === "GAME" ? await getHighestContentLevel(projectId, project.gameType) : 0;
-        await db.update(projects).set({ status: "PUBLISHED", levelReviewStatus: null, publishedLevelCount }).where(eq(projects.id, projectId));
+        // Paket Soal: isinya disalin ke Bank Soal (dengan penyusun dan peninjau) dalam satu transaksi dengan status terbit
+        await db.transaction(async (tx) => {
+          await tx.update(projects).set({ status: "PUBLISHED", levelReviewStatus: null, publishedLevelCount }).where(eq(projects.id, projectId));
+          if (project.type === "GAME") await copyPaketToBank(tx, project);
+        });
       } else if (isNewLevelReview) {
         await db.update(projects).set({ levelReviewStatus: newStatus as any }).where(eq(projects.id, projectId));
       } else {
@@ -661,6 +668,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       await tx.delete(gameFillTheBlank).where(eq(gameFillTheBlank.projectId, projectId));
       await tx.delete(gameWordSearch).where(eq(gameWordSearch.projectId, projectId));
       await tx.delete(gameCrossword).where(eq(gameCrossword.projectId, projectId));
+      await removePaketFromBank(tx, projectId); // soal Bank yang berasal dari paket ini
       await tx.delete(materiContents).where(eq(materiContents.projectId, projectId));
       await tx.delete(materialSections).where(eq(materialSections.projectId, projectId));
       await tx.delete(materialGlossary).where(eq(materialGlossary.projectId, projectId));
@@ -686,9 +694,13 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     // publishedLevelCount dikosongkan: saat DRAFT semua level bisa diedit; saat terbit lagi dihitung ulang
-    await db.update(projects).set({ status: "DRAFT", levelReviewStatus: null, publishedLevelCount: 0 }).where(eq(projects.id, projectId));
+    // Soal paket ikut keluar dari Bank Soal, sehingga tidak lagi dimainkan di gedung Kota Logos
+    await db.transaction(async (tx) => {
+      await tx.update(projects).set({ status: "DRAFT", levelReviewStatus: null, publishedLevelCount: 0 }).where(eq(projects.id, projectId));
+      await removePaketFromBank(tx, projectId);
+    });
 
-    const message = `${project.type === "MATERI" ? "Materi" : "Game"} "${project.title}" ditarik dari publikasi oleh Ketua Tim dan dikembalikan menjadi Draf. Alasan: ${reason}`;
+    const message = `${project.type === "MATERI" ? "Materi" : "Paket Soal"} "${project.title}" ditarik dari publikasi oleh Ketua Tim dan dikembalikan menjadi Draf. Alasan: ${reason}`;
     await db.insert(notifications).values([
       { userId: project.idPembuat, message, projectId },
       ...(project.idPakar ? [{ userId: project.idPakar, message, projectId }] : []),

@@ -4,10 +4,7 @@ import { Layout } from "../views/layouts/Layout";
 import { db } from "../db/db";
 import { notifications } from "../db/schema";
 import { eq, desc } from "drizzle-orm";
-import { BankSoalQuizUI } from "../views/components/BankSoalQuiz";
-import { BankSoalFtbUI } from "../views/components/BankSoalFtb";
-import { BankSoalTtsUI } from "../views/components/BankSoalTts";
-import { BankSoalWordSearchUI } from "../views/components/BankSoalWordSearch";
+import { BankSoalKatalogUI } from "../views/components/BankSoalKatalog";
 
 export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
   .use(jwt({ name: "jwt", secret: process.env.JWT_SECRET! }))
@@ -37,7 +34,7 @@ export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
       title: "Bank Soal Quiz",
       username,
       role: userRole,
-      children: BankSoalQuizUI(),
+      children: BankSoalKatalogUI("quiz"),
       notifications: userNotifications,
       currentPage: "Bank Soal Quiz",
       email: (user as any).email,
@@ -51,10 +48,10 @@ export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
     const userNotifications = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
     
     return new Response(Layout({
-      title: "Bank Soal FTB",
+      title: "Bank Soal Fill the Blank",
       username,
       role: userRole,
-      children: BankSoalFtbUI(),
+      children: BankSoalKatalogUI("ftb"),
       notifications: userNotifications,
       currentPage: "Bank Soal FTB",
       email: (user as any).email,
@@ -71,7 +68,7 @@ export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
       title: "Bank Soal TTS",
       username,
       role: userRole,
-      children: BankSoalTtsUI(),
+      children: BankSoalKatalogUI("tts"),
       notifications: userNotifications,
       currentPage: "Bank Soal TTS",
       email: (user as any).email,
@@ -87,7 +84,7 @@ export const bankSoalUiRoutes = new Elysia({ prefix: "/dashboard/bank-soal" })
       title: "Bank Soal Word Search",
       username,
       role: user.role,
-      children: BankSoalWordSearchUI(),
+      children: BankSoalKatalogUI("word-search"),
       notifications: userNotifications,
       currentPage: "Bank Soal Word Search",
       email: (user as any).email,

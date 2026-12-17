@@ -182,7 +182,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
           // Tarik dari publikasi: konten hilang dari pemain dan kembali menjadi Draf untuk diperbaiki Pembuat
           async unpublishProject(p) {
-            const reason = prompt('Tarik "' + p.title + '" dari publikasi? Pemain tidak bisa membukanya lagi sampai terbit ulang lewat review Pakar dan Ketua.\\n\\nTuliskan alasan untuk Pembuat:');
+            const reason = prompt('Tarik "' + p.title + '" dari publikasi? ' + (p.type === 'GAME' ? 'Soalnya keluar dari Bank Soal dan tidak dimainkan lagi di gedung Kota Logos' : 'Pemain tidak bisa membukanya lagi') + ' sampai terbit ulang lewat review Pakar dan Ketua.\\n\\nTuliskan alasan untuk Pembuat:');
             if (reason === null) return;
             if (!reason.trim()) { alert('Alasan penarikan wajib diisi.'); return; }
             const res = await fetch('/api/projects/' + p.id + '/unpublish', {
