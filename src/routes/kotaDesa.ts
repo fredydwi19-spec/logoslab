@@ -9,6 +9,7 @@ import { db } from "../db/db";
 import { xpLogs } from "../db/schema";
 import { addXp } from "../services/xpService";
 import { recordActivity } from "../services/streakService";
+import { selesaiBelajarAcara } from "../services/acaraService";
 import { paketDesa } from "../utils/paketKota";
 import { soalUntukPilihan, type SoalQuizKota } from "../utils/kotaQuiz";
 import { dayStart } from "../utils/timezone";
@@ -18,7 +19,7 @@ import { isDesaKey, MAP_NAMES } from "../../public/js/kota-desa.js";
 const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 const LETTERS = ["A", "B", "C", "D"];
 
-type BelajarSession = { id: string; userId: number; createdAt: number; kota: string; soal: SoalQuizKota[]; answers: Map<number, string> };
+type BelajarSession = { id: string; userId: number; createdAt: number; kota: string; paketId: number; soal: SoalQuizKota[]; answers: Map<number, string> };
 const sessions = new Map<string, BelajarSession>();
 
 function sweep() {
@@ -59,7 +60,7 @@ export const kotaDesaRoutes = new Elysia({ prefix: "/api/kota/desa" })
     if ("error" in hasil) { set.status = hasil.status; return { error: hasil.error }; }
     sweep();
     for (const [id, s] of sessions) if (s.userId === user!.id) sessions.delete(id);
-    const s: BelajarSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), kota, soal: hasil.soal, answers: new Map() };
+    const s: BelajarSession = { id: crypto.randomUUID(), userId: user!.id, createdAt: Date.now(), kota, paketId: paket.paketId, soal: hasil.soal, answers: new Map() };
     sessions.set(s.id, s);
     const xpTersedia = !(await sudahXpHariIni(user!.id, belajarLabel(MAP_NAMES[kota]!)));
     return { success: true, sessionId: s.id, paket: hasil.paket, xpTersedia, questions: s.soal.map((q) => q.publicQuestion) };
@@ -92,5 +93,6 @@ export const kotaDesaRoutes = new Elysia({ prefix: "/api/kota/desa" })
       return amount;
     });
     await recordActivity(user!.id);
+    await selesaiBelajarAcara(user!.id, s.paketId, benar);
     return { success: true, benar, total, bintang: belajarBintang(benar, total), xp };
   });

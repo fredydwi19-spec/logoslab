@@ -22,6 +22,7 @@ import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
 import { createCuaca } from './kota-cuaca.js?v=5'; // waktu (subuh-malam) dan cuaca
 import { createLampu } from './kota-lampu.js?v=1'; // obor dan pelita yang menyala saat gelap
+import { createAcara } from './kota-acara.js?v=2'; // Acara Mingguan: penanda gedung acara dan panelnya
 import { createSuara } from './kota-suara.js?v=1'; // suara suasana (hujan, angin, guntur, burung, jangkrik)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
@@ -1926,6 +1927,15 @@ const belajar = !DESA ? STUB : createRumahBelajar({ THREE, scene, groundHeight, 
   houseShell, stoneLook, solid, boxGeo, surf, spot: DESA.games.belajar, plaza: CENTER, desa: DESA, paket: desaPaket.quiz,
   look: (x, z) => { state.yaw = Math.atan2(state.x - x, state.z - z); } });
 if (DESA) doors.push(belajar.door);
+// Acara Mingguan: titik gedung acara menurut kunci gedung (src/utils/tempatPaket.ts); dibaca setiap frame karena pintu Tembok bisa berpindah
+const tanggaDoor = doors.find((d) => d.place.kind === 'TANGGA');
+const pintuAlim = () => alim.doors.filter((d) => d.place.kind !== 'AHLI');
+const acara = createAcara({ THREE, scene, label, heightAt, mapKey: MAP_KEY, mapNames: MAP_NAMES, loggedIn: !!data.loggedIn, waktuServer: data.waktuServer,
+  spots: {
+    'penjaga-gerbang': () => gerbang.doors, 'menara-pantau': () => [tanggaDoor], 'arena-duel': () => [duel.door],
+    'ahli-taurat': pintuAlim, 'diskusi-warga': pintuAlim, 'tembok-nehemia': () => [tembok.door], 'gulungan-rusak': () => [lantai.door],
+    'rumah-belajar': () => [belajar.door],
+  } });
 // Para penyalin di Rumah Penyalin: empat orang di meja tulis dan kepala penyalin di mejanya (letak dari scribeHall)
 SCRIBE_SPOTS.forEach((sp, i) => {
   const look = { model: 'pria', tunic: sp.head ? C.white : C.linen, sash: sp.head ? C.indigo : [C.brown, C.olive, C.madder, C.indigo][i % 4],
@@ -2708,6 +2718,7 @@ function update(dt, t) {
   const suasana = cuaca.suasana();
   winMat.emissiveIntensity = suasana.gelap * 1.1;
   lampu.update(suasana.gelap, t, dt, state);
+  acara.update(t);
   suara.update(dt, suasana);
 
   // Wilayah sekarang
@@ -3341,6 +3352,13 @@ function paintMap(cv, cx, cz, scale, labels) {
       g.strokeText(text, toX(x), toY(z)); g.fillText(text, toX(x), toY(z));
     });
   }
+  // Gedung Acara Mingguan: bintang oranye
+  acara.points().forEach(([x, z]) => {
+    const ax = toX(x), ay = toY(z), r = px * 4.5;
+    g.fillStyle = hex(C.accent); g.strokeStyle = '#FFFFFF'; g.lineWidth = px * 1.2; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(ax + Math.cos(a) * rr, ay + Math.sin(a) * rr); }
+    g.closePath(); g.fill(); g.stroke();
+  });
   // Tujuan misi "kunjungi tempat": lingkaran hijau; di peta kecil, panah di tepi bila tempatnya di luar layar
   const goal = missionGoal();
   if (goal && goal.at) {
@@ -3432,7 +3450,7 @@ setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
 if (sessionStorage.getItem('kota-keledai') === '1') setRiding(true, true);
 connectLive();
 
-window.__kota = { peta: MAP_KEY, state, cuaca: () => cuaca.debug(), lampu: () => lampu.count(), suara: () => suara.debug(), setCuaca: (p) => cuaca.set(p), lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { peta: MAP_KEY, state, acara: () => acara.debug(), cuaca: () => cuaca.debug(), lampu: () => lampu.count(), suara: () => suara.debug(), setCuaca: (p) => cuaca.set(p), lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 // ---------- Lampu malam: gerbang, alun-alun, dan depan gedung/tempat kisah ----------
 (function pasangLampu() {

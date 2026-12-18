@@ -6,6 +6,7 @@ import { sql, eq, inArray, desc } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { createHmac } from "node:crypto";
 import { buatCsv } from "../utils/kolaborasi";
+import { periksaAcara } from "./acaraService";
 
 export type BentukSoal = "QUIZ" | "FTB" | "TTS" | "WS";
 export type GedungSoal = "GERBANG" | "MENARA" | "DUEL" | "TEMBOK" | "AHLI_TAURAT" | "GULUNGAN_RUSAK";
@@ -29,7 +30,10 @@ export async function catatJawaban(rows: JawabanBaru[]): Promise<void> {
     }));
   } catch (err: any) {
     console.error("Catatan jawaban soal gagal disimpan:", err?.message ?? err);
+    return;
   }
+  // Acara Mingguan: paket acara yang soal benarnya sudah cukup ditandai selesai (bonus XP, lencana)
+  for (const userId of new Set(valid.map((r) => r.userId))) await periksaAcara(userId);
 }
 
 // ---------- Statistik soal (dashboard dan unduhan) ----------

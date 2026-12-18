@@ -218,6 +218,13 @@
       "when": 1797586204649,
       "tag": "0030_paket_gedung",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1797599934286,
+      "tag": "0031_acara_mingguan",
+      "breakpoints": true
     }
   ]
 }

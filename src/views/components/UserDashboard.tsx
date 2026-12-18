@@ -20,6 +20,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             unlockedBadges: [],
             championBadges: [],
             kotaBadges: [],
+            acaraBadges: [],
             lastWeek: { weekLabel: '', champions: [] },
             xpHistory: { bySource: [], items: [], hasMore: false },
             missions: null,
@@ -41,6 +42,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 this.unlockedBadges = data.unlockedBadges;
                 this.championBadges = data.championBadges || [];
                 this.kotaBadges = data.kotaBadges || [];
+                this.acaraBadges = data.acaraBadges || [];
                 if (data.lastWeek) this.lastWeek = data.lastWeek;
                 if (data.xpHistory) this.xpHistory = data.xpHistory;
                 this.missions = data.missions || null;
@@ -446,6 +448,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <li class="flex gap-2"><i class="bi bi-journal-text text-success"></i><span><b>Jurnal refleksi:</b> +20 XP, sekali untuk setiap materi (minimal 50 huruf).</span></li>
                     <li class="flex gap-2"><i class="bi bi-trophy-fill text-accent"></i><span><b>Menang Quiz Duel:</b> +100 XP.</span></li>
                     <li class="flex gap-2"><i class="bi bi-bullseye text-primary"></i><span><b>Misi harian Logos World:</b> +30 XP per misi, bonus +60 XP bila ketiganya selesai.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-calendar-event text-accent"></i><span><b>Acara Mingguan:</b> +50 XP untuk setiap paket acara yang diselesaikan, dan lencana acara bila semua paketnya selesai (bila minggu itu ada acara).</span></li>
                   </ul>
                   <a href="/kota" class="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-accent hover:underline"><i class="bi bi-buildings"></i> Lihat misi hari ini di Logos World</a>
                 </div>
@@ -582,6 +585,17 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(kb.createdAt)"></p>
                   </div>
                 </template>
+                <!-- Lencana Acara Mingguan: semua paket satu acara diselesaikan selama minggunya -->
+                <template x-for="ab in acaraBadges" :key="'acara-' + ab.minggu">
+                  <div class="flex flex-col items-center group cursor-help" :title="'Menyelesaikan semua paket acara ' + ab.nama + ' · ' + formatDate(ab.createdAt)">
+                    <div class="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2 border-2 bg-accent/10 border-accent/40 text-accent">
+                      <i class="bi bi-calendar-event-fill"></i>
+                    </div>
+                    <p class="text-[9px] font-black text-primary text-center leading-tight line-clamp-2 break-words w-full" x-text="ab.nama"></p>
+                    <p class="text-[9px] font-bold text-slate-500 text-center leading-tight">Acara Mingguan</p>
+                    <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(ab.createdAt)"></p>
+                  </div>
+                </template>
                 <template x-for="badge in unlockedBadges" :key="badge.id">
                   <div class="flex flex-col items-center group cursor-help" :title="getBadgeName(badge.achievementType) + (badge.projectTitle ? ': ' + badge.projectTitle : '') + ' · ' + formatDate(badge.claimedAt)">
                     <div class="w-14 h-14 bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-300 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2">
@@ -592,7 +606,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(badge.claimedAt)"></p>
                   </div>
                 </template>
-                <template x-if="unlockedBadges.length === 0 && championBadges.length === 0 && kotaBadges.length === 0">
+                <template x-if="unlockedBadges.length === 0 && championBadges.length === 0 && kotaBadges.length === 0 && acaraBadges.length === 0">
                   <div class="col-span-4 py-8 text-center">
                     <div class="text-4xl text-slate-300 mb-2"><i class="bi bi-award"></i></div>
                     <p class="text-sm text-slate-400 font-medium">Belum ada lencana. Terus bermain dan belajar!</p>

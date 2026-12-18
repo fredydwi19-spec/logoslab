@@ -6,6 +6,7 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
 
   if (role === "KETUA_TIM") {
     menuItems.push({ label: "Paket & Materi", icon: "<i class='bi bi-bar-chart'></i>", link: "/dashboard/projects" });
+    menuItems.push({ label: "Acara Mingguan", icon: "<i class='bi bi-calendar-event'></i>", link: "/dashboard/acara" });
     menuItems.push({ label: "Laporan Obrolan", icon: "<i class='bi bi-flag'></i>", link: "/dashboard/laporan-obrolan" });
     menuItems.push({ label: "Masukan", icon: "<i class='bi bi-megaphone'></i>", link: "/dashboard/masukan" });
   } else if (role === "PEMBUAT_GAME") {

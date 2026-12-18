@@ -8,7 +8,7 @@ import { TempatPaketScript, LencanaTempat } from "./TempatPaket";
 import { PaginasiBar } from "./Paginasi";
 import { PedomanSoalPanel, PedomanSoalScript } from "./PedomanSoalPanel";
 
-export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, analytics }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any }) => {
+export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, analytics, acaraHtml = "" }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any, acaraHtml?: string }) => {
   const myProjectsJson = JSON.stringify(myProjects).replace(/</g, '\\u003c');
   const publishedProjectsJson = JSON.stringify(publishedProjects).replace(/</g, '\\u003c');
   const allUsersJson = JSON.stringify(allUsers).replace(/</g, '\\u003c');
@@ -485,6 +485,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
       
       <div class="p-8">
 
+        <!-- Acara Mingguan: target paket dari Ketua Tim (HTML sudah di-escape di KetuaAcara.tsx) -->
+        ${acaraHtml ? `<div x-show="menuTab === 'dashboard' && !activeProject" class="mb-6">${acaraHtml}</div>` : ""}
         <!-- ANALYTICS WIDGETS -->
         <template x-if="menuTab === 'dashboard' && !activeProject && analytics">
           <div class="space-y-6 mb-8">

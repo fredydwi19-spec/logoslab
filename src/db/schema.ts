@@ -578,3 +578,46 @@ export const masukan = mysqlTable("masukan", {
   statusIdx: index("masukan_status_idx").on(table.status, table.createdAt),
   userIdx: index("masukan_user_idx").on(table.userId, table.createdAt),
 }));
+
+// Acara Mingguan Logos World (tahap 36): satu acara per minggu (Senin 00.00 sampai Minggu 23.59 zona aplikasi/WITA),
+// dibuat Ketua Tim. minggu = tanggal Senin ("YYYY-MM-DD"), kunci unik menjamin satu acara per minggu.
+// kota null = Kota Yerusalem; gedung = kunci GEDUNG_LIST (src/utils/tempatPaket.ts). paket = daftar id Paket Soal terbit (JSON).
+// kebutuhan = catatan untuk Pembuat Soal dan Pakar tentang paket yang perlu disiapkan.
+export const acaraMingguan = mysqlTable("acara_mingguan", {
+  id: serial("id").primaryKey(),
+  nama: varchar("nama", { length: 80 }).notNull(),
+  tema: varchar("tema", { length: 160 }).notNull(),
+  kebutuhan: varchar("kebutuhan", { length: 500 }),
+  minggu: varchar("minggu", { length: 10 }).notNull(),
+  kota: varchar("kota", { length: 20 }),
+  gedung: varchar("gedung", { length: 30 }).notNull(),
+  paket: text("paket"),
+  dibuatOleh: bigint("dibuat_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
+}, (table) => ({
+  unq: unique("acara_mingguan_minggu").on(table.minggu),
+}));
+
+// Paket acara yang sudah diselesaikan seorang pemain selama minggu acara (sekali per paket; xp = bonus yang diberikan).
+export const acaraSelesai = mysqlTable("acara_selesai", {
+  id: serial("id").primaryKey(),
+  acaraId: bigint("acara_id", { mode: 'number', unsigned: true }).references(() => acaraMingguan.id, { onDelete: 'cascade' }).notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  paketId: bigint("paket_id", { mode: 'number', unsigned: true }).notNull(),
+  xp: int("xp").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("acara_selesai_acara_user_paket").on(table.acaraId, table.userId, table.paketId),
+  userIdx: index("acara_selesai_user_idx").on(table.userId),
+}));
+
+// Lencana acara: pemain yang menyelesaikan semua paket sebuah acara selama minggunya (sekali per acara).
+export const acaraLencana = mysqlTable("acara_lencana", {
+  id: serial("id").primaryKey(),
+  acaraId: bigint("acara_id", { mode: 'number', unsigned: true }).references(() => acaraMingguan.id, { onDelete: 'cascade' }).notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("acara_lencana_acara_user").on(table.acaraId, table.userId),
+}));

@@ -57,6 +57,9 @@ import { escapeHtml, FAVICON_TAGS } from "./utils/html";
 import { seoRoutes } from "./routes/seo";
 import { chatReportRoutes } from "./routes/chatReports";
 import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
+import { acaraApiRoutes, acaraDashboardRoutes } from "./routes/acara";
+import { TargetAcara } from "./views/components/KetuaAcara";
+import { acaraMendatang, seninIni } from "./services/acaraService";
 import { panduanTimRoutes } from "./routes/panduanTim";
 import { akunRoutes } from "./routes/akun";
 import { lupaPasswordRoutes } from "./routes/lupaPassword";
@@ -259,6 +262,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(chatReportRoutes)
   .use(masukanApiRoutes)
   .use(masukanDashboardRoutes)
+  .use(acaraApiRoutes)
+  .use(acaraDashboardRoutes)
   .use(panduanTimRoutes)
   .use(akunRoutes)
   .use(lupaPasswordRoutes)
@@ -620,20 +625,23 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         }
 
 
+        // Acara Mingguan: target paket untuk Pembuat Soal dan Pakar
+        const acaraHtml = userRole === "PEMBUAT_GAME" || userRole === "PAKAR" ? TargetAcara(await acaraMendatang(), seninIni()) : "";
+
         const renderContent = () => {
           switch (userRole) {
             case "KETUA_TIM":
               return KetuaTimDashboard();
 
             case "PEMBUAT_GAME":
-              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData });
+              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml });
 
 
             case "PEMBUAT_MATERI":
               return PembuatMateriDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData });
 
             case "PAKAR":
-              return PakarDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData });
+              return PakarDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml });
 
 
             case "USER":

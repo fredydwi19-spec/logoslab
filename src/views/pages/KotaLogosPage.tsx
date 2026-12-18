@@ -82,6 +82,9 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
         <div class="mt-1 h-1.5 rounded-full bg-white/15 overflow-hidden"><div id="kota-progress-bar" class="h-full bg-highlight rounded-full" style="width:0%"></div></div>
       </div>` : `
       <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> <span class="sm:hidden whitespace-nowrap">Masuk agar tercatat</span><span class="hidden sm:inline">Masuk agar kemajuanmu tercatat dan terlihat pemain lain</span></a>`}
+      <button type="button" id="kota-acara" aria-expanded="false" aria-controls="kota-acara-panel" class="hidden pointer-events-auto mt-1.5 max-w-full inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3 py-1 text-[11px] font-bold shadow-lg">
+        <i class="bi bi-calendar-event-fill"></i><span id="kota-acara-text" class="truncate"></span>
+      </button>
       <div id="kota-online" class="hidden mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-success/90 px-3 py-1 text-[11px] font-bold whitespace-nowrap" aria-live="polite">
         <span class="w-2 h-2 rounded-full bg-white animate-pulse motion-reduce:animate-none"></span><span id="kota-online-text"></span>
       </div>
@@ -145,6 +148,13 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   </section>
 
   <!-- Misi harian: tiga tugas yang sama untuk semua pemain, berganti setiap hari. Kemajuan dicatat server. -->
+  <!-- Acara Mingguan: isi dibuat kota-acara.js dengan textContent -->
+  <div id="kota-acara-panel" class="hidden fixed inset-0 z-30 bg-black/50 flex items-start justify-center p-3 pt-28 sm:pt-24" role="dialog" aria-modal="true" aria-label="Acara Mingguan">
+    <div class="relative w-full max-w-md max-h-[75vh] overflow-y-auto rounded-2xl bg-primary-dark/95 backdrop-blur border border-white/10 shadow-2xl p-5 text-white">
+      <button type="button" id="kota-acara-close" aria-label="Tutup acara" class="absolute top-3 right-3 w-8 h-8 rounded-lg hover:bg-white/10"><i class="bi bi-x-lg"></i></button>
+      <div id="kota-acara-body"></div>
+    </div>
+  </div>
   <section id="kota-missions" class="hidden fixed z-10 left-3 right-3 top-36 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl" aria-labelledby="kota-missions-title">
     <div class="flex items-center gap-2 px-3 pt-2.5 pb-2 border-b border-white/10">
       <i class="bi bi-bullseye text-highlight"></i>
@@ -581,7 +591,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=79"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=82"></script>
 </body>
 </html>`;
 }

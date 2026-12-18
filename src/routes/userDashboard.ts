@@ -7,6 +7,7 @@ import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
 import { championBadges, lastWeekChampions } from "../services/weeklyChampionService";
 import { kotaBadgeList } from "../services/kotaBadgeService";
+import { lencanaAcaraList } from "../services/acaraService";
 import { kemampuanPemain } from "../services/kemampuanService";
 import { jwt } from "@elysiajs/jwt";
 
@@ -178,6 +179,7 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
       championBadges: await championBadges(userId),
       lastWeek: await lastWeekChampions(userId),
       kotaBadges: await kotaBadgeList(userId),
+      acaraBadges: await lencanaAcaraList(userId),
       // Grafik kemampuan: persen benar per bentuk soal dan per tema (dari catatan jawaban di gedung Kota)
       kemampuan: await kemampuanPemain(userId)
     };
