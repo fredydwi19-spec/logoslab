@@ -13,6 +13,9 @@ export const users = mysqlTable("users", {
   avatarUrl: text("avatar_url"),
   hasOnboarded: boolean("has_onboarded").default(false), // sejak 18 Des 2026: panduan pemain baru Kota Logos sudah dilihat
   privacyAcceptedAt: timestamp("privacy_accepted_at"), // sejak 18 Des 2026: waktu menyetujui Kebijakan Privasi (kosong = akun lama, belum pernah menyetujui)
+  // Naik 1 setiap kali password diganti atau pemain menekan "Keluar dari semua perangkat";
+  // tanda login (JWT) dengan versi lama ditolak (tahap 16, src/services/sesiService.ts)
+  sessionVersion: int("session_version").default(0).notNull(),
   interests: varchar("interests", { length: 500 }), // Tidak dipakai lagi (klasifikasi minat dihapus 16 Des 2026); kolom dibiarkan agar data lama tidak hilang
   totalXp: int("total_xp").default(0),
   currentStreak: int("current_streak").default(0),

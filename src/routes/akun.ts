@@ -7,6 +7,7 @@ import { users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { namaFileUnduhan, periksaPermintaanHapus } from "../utils/privasi";
 import { hapusAkunPemain, kumpulkanDataPemain, punyaDataTim } from "../services/akunService";
+import { lupakanVersiSesi, naikkanVersiSesi } from "../services/sesiService";
 import { KebijakanPrivasiPage } from "../views/pages/KebijakanPrivasiPage";
 
 // Privasi & data pribadi (tahap 13): halaman Kebijakan Privasi, unduh data, dan hapus akun.
@@ -39,6 +40,16 @@ export const akunRoutes = new Elysia()
         "Cache-Control": "no-store",
       },
     });
+  })
+  // Keluar dari semua perangkat (tahap 16): versi sesi naik, semua tanda login akun ini (termasuk perangkat ini) tidak berlaku
+  .post("/api/akun/keluar-semua", async ({ jwt, cookie, request, set }) => {
+    if (!sameOrigin(request)) { set.status = 403; return { error: "Ditolak." }; }
+    const me = await penggunaDariCookie(jwt, cookie);
+    if (!me) { set.status = 401; return { error: "Masuk akun dulu." }; }
+    await naikkanVersiSesi(me.id);
+    lupakanVersiSesi(me.id);
+    cookie.auth?.remove();
+    return { success: true };
   })
   // Hapus akun sendiri: JSON { konfirmasi: "HAPUS AKUN", password? }. Hanya pemain (USER) tanpa karya tim.
   .post("/api/akun/hapus", async ({ jwt, cookie, body, request, set }) => {

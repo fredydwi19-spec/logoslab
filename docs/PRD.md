@@ -191,6 +191,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Alamat yang tidak ada (salah ketik, materi yang belum/tidak terbit, kode ruang Menara Pantau yang salah) kini menampilkan halaman **"Halaman tidak ditemukan"** bergaya Logos LAB dengan tombol **Ke Beranda** dan **Kota Logos**, bukan teks teknis.
   - Bila server mengalami error, pengunjung melihat **"Terjadi gangguan"** dengan tombol **Muat Ulang** dan **Ke Beranda**; rincian error tetap hanya dicatat di log server.
   - Keduanya mengajak melapor lewat tombol Masukan bila masalah terus muncul. Alamat `/dashboard/...` yang tidak ada tetap diarahkan ke dashboard pengguna (atau beranda bila belum login).
+- [x] 16. Keluar dari semua perangkat (keputusan pemilik 18 Des 2026, untuk akun yang pernah dipakai di komputer lab atau HP orang lain):
+  - **Pengaturan Profil → Data & Privasi** punya tombol **Keluar dari semua perangkat** (semua peran) dengan konfirmasi "Ya, keluarkan semua". Akun keluar dari semua browser dan HP, termasuk perangkat yang sedang dipakai, lalu pengguna dibawa ke jendela Masuk.
+  - Mengganti password lewat **Lupa password** juga otomatis mengeluarkan semua perangkat.
+  - Perangkat yang sudah dikeluarkan: halaman dimuat ulang sebagai tamu, permainan atau aksi yang sedang berjalan mendapat pesan "Sesi login sudah berakhir. Silakan masuk lagi." Login yang sudah ada sebelum fitur ini tetap berlaku.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

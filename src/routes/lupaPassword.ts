@@ -6,6 +6,7 @@ import { passwordResetTokens, users } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { clientIp } from "../services/loginLimiter";
 import { sendInfoAkunGoogleEmail, sendResetPasswordEmail } from "../utils/mailer";
+import { lupakanVersiSesi, naikkanVersiSesi } from "../services/sesiService";
 import {
   MASA_BERLAKU_MENIT, PESAN_TERKIRIM, bentukTokenBenar, bolehMinta, buatToken, emailWajar, hashToken,
   periksaPasswordBaru, rapikanEmail,
@@ -85,8 +86,11 @@ export const lupaPasswordRoutes = new Elysia()
       await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, baris.userId));
       // Email terbukti milik pemain (tautan diterima di emailnya), jadi akun yang belum terverifikasi ikut aktif
       await tx.update(users).set({ password: hash, isVerified: true }).where(eq(users.id, baris.userId));
+      // Semua sesi login lama (di perangkat lain) ikut keluar
+      await naikkanVersiSesi(baris.userId, tx);
       return true;
     });
+    lupakanVersiSesi(baris.userId);
     if (!dipakai) {
       set.status = 400;
       return { error: "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru di halaman Lupa Password." };

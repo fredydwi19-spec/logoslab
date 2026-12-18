@@ -57,6 +57,7 @@ import { panduanTimRoutes } from "./routes/panduanTim";
 import { akunRoutes } from "./routes/akun";
 import { lupaPasswordRoutes } from "./routes/lupaPassword";
 import { balasanHalamanError, inginHalaman } from "./views/pages/HalamanErrorPage";
+import { sesiMasihBerlaku } from "./services/sesiService";
 import { authCookieOptions } from "./utils/authCookie";
 
 // Header keamanan untuk semua balasan (halaman, API, file statis):
@@ -117,6 +118,23 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       secret: process.env.JWT_SECRET!,
     })
   )
+  // Pemeriksaan pusat tanda login (tahap 16): tanda login dari sebelum password diganti atau sebelum
+  // "Keluar dari semua perangkat" dihapus dari browser. Halaman dimuat ulang sebagai tamu; API dibalas 401.
+  .onBeforeHandle({ as: "global" }, async ({ jwt, cookie, request, set }) => {
+    const token = cookie.auth?.value;
+    if (!token) return;
+    const payload = await jwt.verify(String(token));
+    if (!payload || await sesiMasihBerlaku(payload as any)) return;
+    cookie.auth!.remove();
+    if (inginHalaman(request)) {
+      const url = new URL(request.url);
+      set.status = 302;
+      set.headers["Location"] = url.pathname + url.search;
+      return "";
+    }
+    set.status = 401;
+    return { error: "Sesi login sudah berakhir. Silakan masuk lagi.", code: "SESI_BERAKHIR" };
+  })
   .get("/", async ({ jwt, cookie: { auth } }) => {
     let user: any = null;
     if (auth?.value) {

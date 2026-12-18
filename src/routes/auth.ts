@@ -60,7 +60,8 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         username: user.username,
         name: user.name,
         email: user.email,
-        avatarUrl: user.avatarUrl
+        avatarUrl: user.avatarUrl,
+        sv: user.sessionVersion, // versi sesi (tahap 16, src/services/sesiService.ts)
       });
 
       cookie.auth!.set(authCookieOptions(token));
@@ -178,7 +179,8 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         username: user.username,
         name: user.name,
         email: user.email,
-        avatarUrl: user.avatarUrl
+        avatarUrl: user.avatarUrl,
+        sv: user.sessionVersion,
       });
 
       cookie.auth!.set(authCookieOptions(token));

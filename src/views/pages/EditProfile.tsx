@@ -116,6 +116,19 @@ export const ProfilePage = ({ user }: { user: any }) => {
               <p class="text-sm text-slate-600 mb-5">Lihat data apa saja yang kami simpan di <a href="/privasi" class="font-bold text-primary underline">Kebijakan Privasi</a>.${user.privacyAcceptedAt ? ` Kamu menyetujuinya pada ${escapeHtml(new Date(user.privacyAcceptedAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }))}.` : ""}</p>
               <a href="/api/akun/data" class="inline-flex items-center gap-2 bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors"><i class="bi bi-download"></i> Unduh data saya</a>
               <p class="text-xs text-slate-500 mt-2">Satu file (.json) berisi akun, skor, XP, jurnal, duel, dan masukanmu. Password tidak ikut.</p>
+              <div class="mt-6 pt-6 border-t border-slate-100" x-data="keluarSemua()">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="bi bi-phone text-primary"></i> Keluar dari semua perangkat</h3>
+                <p class="text-sm text-slate-600 mt-1">Pernah masuk di komputer lab atau HP orang lain? Tombol ini mengeluarkan akunmu dari semua perangkat, termasuk perangkat ini. Setelah itu masuk lagi seperti biasa. Mengganti password lewat Lupa password juga otomatis mengeluarkan semua perangkat.</p>
+                <button type="button" x-show="!yakin" @click="yakin = true" class="mt-3 inline-flex items-center gap-2 bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors"><i class="bi bi-box-arrow-right"></i> Keluar dari semua perangkat</button>
+                <div x-show="yakin" x-cloak style="display:none" class="mt-3 rounded-2xl border border-primary-soft bg-primary-soft/40 p-4">
+                  <p class="text-sm font-bold text-slate-700 m-0">Yakin keluar dari semua perangkat sekarang?</p>
+                  <p x-show="error" x-text="error" class="text-sm font-semibold text-error mt-2"></p>
+                  <div class="flex flex-wrap gap-2 mt-3">
+                    <button type="button" @click="kirim()" :disabled="sibuk" class="bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-60" x-text="sibuk ? 'Memproses...' : 'Ya, keluarkan semua'">Ya, keluarkan semua</button>
+                    <button type="button" @click="yakin = false; error = ''" class="bg-white text-primary border border-primary-soft hover:bg-primary-soft px-5 py-2.5 rounded-xl text-sm font-bold">Batal</button>
+                  </div>
+                </div>
+              </div>
               ${pemain ? `
               <div class="mt-6 pt-6 border-t border-slate-100">
                 <h3 class="font-bold text-error flex items-center gap-2"><i class="bi bi-exclamation-octagon"></i> Hapus akun</h3>
@@ -143,6 +156,26 @@ export const ProfilePage = ({ user }: { user: any }) => {
       </main>
 
       <script>
+        // Keluar dari semua perangkat (Alpine): setelah berhasil, buka jendela Masuk di beranda
+        function keluarSemua() {
+          return {
+            yakin: false, sibuk: false, error: '',
+            async kirim() {
+              this.error = '';
+              this.sibuk = true;
+              try {
+                const res = await fetch('/api/akun/keluar-semua', { method: 'POST' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { this.error = data.error || 'Gagal memproses. Coba lagi.'; return; }
+                window.location.href = '/?auth=masuk';
+              } catch (e) {
+                this.error = 'Terjadi kesalahan koneksi. Coba lagi.';
+              } finally {
+                this.sibuk = false;
+              }
+            },
+          };
+        }
         // Formulir hapus akun (Alpine): kirim konfirmasi ke server, lalu kembali ke beranda
         function hapusAkun() {
           return {

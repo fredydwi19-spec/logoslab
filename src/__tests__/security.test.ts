@@ -77,6 +77,18 @@ describe("Pesan error tidak membocorkan detail server", () => {
     expect(inginHalaman(req("/kota/abc", "GET", "application/json"))).toBe(false);
   });
 
+  it("tanda login dengan versi sesi lama ditolak dan cookie-nya dihapus (keluar dari semua perangkat)", async () => {
+    // Akun pemain uji (id 72) versi sesinya 0; tanda login dengan versi lain dianggap sudah dikeluarkan
+    const cookie = await loginCookie("USER", { id: 72, sv: 987654 });
+    const api = await fetch(`${BASE_URL}/api/akun/data`, { headers: { cookie } });
+    expect(api.status).toBe(401);
+    expect(((await api.json()) as any).code).toBe("SESI_BERAKHIR");
+    expect(api.headers.get("set-cookie") ?? "").toContain("auth=;");
+    const halaman = await fetch(`${BASE_URL}/kota`, { headers: { cookie, Accept: "text/html" }, redirect: "manual" });
+    expect(halaman.status).toBe(302);
+    expect(halaman.headers.get("location")).toBe("/kota");
+  });
+
   it("akses ditolak di progres materi tetap 401, bukan 500", async () => {
     const res = await fetch(`${BASE_URL}/api/materi/1/progress`);
     expect(res.status).toBe(401);
