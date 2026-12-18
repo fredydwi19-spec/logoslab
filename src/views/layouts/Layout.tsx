@@ -5,6 +5,7 @@ import { escapeHtml, roleLabel } from "../../utils/html";
 import { FAVICON_TAGS } from "../../utils/html";
 
 import { MasukanDialog } from "../components/MasukanDialog";
+import { PaginasiScript } from "../components/Paginasi";
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
   const unreadCount = notifications.filter(n => !n.isRead).length;
   // Show AI widget for all team roles (not for regular USER)
@@ -49,6 +50,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
             linear-gradient(135deg, #1A237E, #121858);
         }
       </style>
+      ${PaginasiScript()}
       <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
       <script>window.USER_ROLE = "${role}";</script>
     </head>

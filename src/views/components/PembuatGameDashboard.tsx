@@ -4,6 +4,7 @@ import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { CrosswordEditor, CrosswordEditorScript } from "./CrosswordEditor";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { PaginasiBar } from "./Paginasi";
 import { PedomanSoalPanel, PedomanSoalScript } from "./PedomanSoalPanel";
 
 export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, analytics }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any }) => {
@@ -528,7 +529,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 </div>
               </div>
               <!-- Tabel Peringkat Kecepatan Pengerjaan -->
-              <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden" x-data="{ sortAsc: true }">
+              <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden" x-data="Object.assign(paginasi('peringkat-pembuat-soal'), { sortAsc: true })">
                 <div class="bg-slate-100 p-4 border-b border-slate-200 flex justify-between items-center">
                   <h4 class="text-xs font-bold text-primary uppercase tracking-widest">Peringkat Kecepatan Pengerjaan Paket</h4>
                   <button @click="sortAsc = !sortAsc; analytics.creatorKpi.speedRankedProjects.reverse()" class="text-[10px] bg-white border border-slate-300 px-3 py-1.5 rounded-lg font-black uppercase tracking-tighter text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-2">
@@ -536,16 +537,16 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     <span x-text="sortAsc ? 'Tercepat -> Terlambat' : 'Terlambat -> Tercepat'"></span>
                   </button>
                 </div>
-                <div class="max-h-48 overflow-y-auto">
+                <div>
                   <template x-if="analytics.creatorKpi.speedRankedProjects.length === 0">
                     <div class="p-6 text-center text-xs text-slate-400 font-bold italic">Belum ada paket yang terbit.</div>
                   </template>
                   <table class="w-full text-left border-collapse" x-show="analytics.creatorKpi.speedRankedProjects.length > 0">
                     <tbody>
-                      <template x-for="(proj, idx) in analytics.creatorKpi.speedRankedProjects" :key="proj.id">
+                      <template x-for="(proj, idx) in pgPotong(analytics.creatorKpi.speedRankedProjects)" :key="proj.id">
                         <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
                           <td class="p-3 pl-4">
-                            <span class="w-6 h-6 inline-flex items-center justify-center rounded-full text-[10px] font-black" :class="idx === 0 && sortAsc ? 'bg-highlight text-primary' : 'bg-slate-100 text-slate-500'" x-text="idx + 1"></span>
+                            <span class="w-6 h-6 inline-flex items-center justify-center rounded-full text-[10px] font-black" :class="pgAwal(analytics.creatorKpi.speedRankedProjects) + idx === 0 && sortAsc ? 'bg-highlight text-primary' : 'bg-slate-100 text-slate-500'" x-text="pgAwal(analytics.creatorKpi.speedRankedProjects) + idx + 1"></span>
                           </td>
                           <td class="p-3 text-sm font-semibold text-primary" x-text="proj.title"></td>
                           <td class="p-3 text-xs font-bold text-slate-500 text-right pr-4" x-text="proj.durationFormatted"></td>
@@ -554,6 +555,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                     </tbody>
                   </table>
                 </div>
+                ${PaginasiBar("analytics.creatorKpi.speedRankedProjects")}
               </div>
             </div>
 
@@ -674,6 +676,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             <!-- Active Projects Table -->
             <p class="md:hidden px-4 pt-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Geser tabel ke samping <i class="bi bi-arrow-right"></i></p>
+            <div x-data="paginasi('pembuat-soal-aktif')">
             <div class="overflow-x-auto bg-white">
             <table class="w-full text-left">
               <thead class="bg-slate-50">
@@ -687,7 +690,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 </tr>
               </thead>
               <tbody class="text-slate-600 divide-y divide-slate-50">
-                <template x-for="p in filteredActiveProjects()" :key="p.id">
+                <template x-for="p in pgPotong(filteredActiveProjects())" :key="p.id">
                   <tr class="hover:bg-primary-soft/40 transition-all group">
                     <td class="px-6 py-5">
                       <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
@@ -736,6 +739,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </tbody>
             </table>
             </div><!-- /overflow-x-auto -->
+            ${PaginasiBar("filteredActiveProjects()")}
+            </div><!-- /paginasi -->
           </div><!-- /tab-panel -->
         </div><!-- /viewMode active -->
 
@@ -761,6 +766,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
           <!-- Published Projects Table -->
           <p class="md:hidden px-4 pt-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Geser tabel ke samping <i class="bi bi-arrow-right"></i></p>
+          <div x-data="paginasi('pembuat-soal-terbit')">
           <div class="overflow-x-auto rounded-2xl border border-slate-100 shadow-sm">
             <table class="w-full text-left">
               <thead class="bg-slate-50">
@@ -773,7 +779,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 </tr>
               </thead>
               <tbody class="text-slate-600 divide-y divide-slate-50">
-                <template x-for="p in filteredPublishedProjects()" :key="p.id">
+                <template x-for="p in pgPotong(filteredPublishedProjects())" :key="p.id">
                   <tr class="hover:bg-green-50/40 transition-all group">
                     <td class="px-6 py-5">
                       <div class="font-black text-slate-800 group-hover:text-green-700 transition-colors" x-text="p.title"></div>
@@ -811,6 +817,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </tbody>
             </table>
           </div>
+          ${PaginasiBar("filteredPublishedProjects()")}
+          </div><!-- /paginasi -->
         </div>
 
         <!-- Editor View -->

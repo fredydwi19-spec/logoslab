@@ -1,3 +1,4 @@
+import { PaginasiBar } from "./Paginasi";
 export const KetuaTimDashboard = () => {
   return `
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -418,6 +419,7 @@ export const KetuaTimDashboard = () => {
               <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Kontribusi anggota tim</p>
               <p class="text-[11px] text-slate-500"><span class="font-black text-primary" x-text="kolab ? kolab.kontributorAktif : 0"></span> dari <span x-text="kolab ? kolab.jumlahAnggota : 0"></span> anggota aktif 30 hari terakhir</p>
             </div>
+            <div x-data="paginasi('ketua-kontribusi')">
             <div class="overflow-x-auto rounded-xl border border-slate-100">
               <table class="w-full min-w-[640px] text-left text-xs">
                 <thead class="bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -427,7 +429,7 @@ export const KetuaTimDashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  <template x-for="a in (kolab ? kolab.anggota : [])" :key="a.name + a.role">
+                  <template x-for="a in pgPotong(kolab ? kolab.anggota : [])" :key="a.name + a.role">
                     <tr class="border-t border-slate-100">
                       <td class="p-3 font-bold text-primary" x-text="a.name"></td>
                       <td class="p-3 text-slate-500" x-text="a.role === 'PAKAR' ? 'Pakar' : a.role === 'PEMBUAT_MATERI' ? 'Pembuat Materi' : 'Pembuat Soal'"></td>
@@ -442,6 +444,8 @@ export const KetuaTimDashboard = () => {
                 </tbody>
               </table>
             </div>
+            ${PaginasiBar("(kolab ? kolab.anggota : [])")}
+            </div><!-- /paginasi -->
           </section>
 
           <!-- Spider Chart + Funnel -->

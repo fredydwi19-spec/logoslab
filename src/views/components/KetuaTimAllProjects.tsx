@@ -2,6 +2,7 @@ import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { WordSearchEditorScript } from "./WordSearchEditor";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { PaginasiBar } from "./Paginasi";
 import { PreviewSoalPeninjau } from "./PreviewSoalPeninjau";
 import { escapeHtml } from "../../utils/html";
 
@@ -504,6 +505,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
           <!-- Active Projects Table -->
           <p class="md:hidden bg-white px-4 pt-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Geser tabel ke samping <i class="bi bi-arrow-right"></i></p>
+          <div x-data="paginasi('ketua-proyek')">
           <div class="overflow-x-auto bg-white">
           <table class="w-full text-left">
             <thead class="bg-slate-50">
@@ -517,7 +519,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               </tr>
             </thead>
             <tbody class="text-slate-600 divide-y divide-slate-50">
-              <template x-for="p in filteredActiveProjects()" :key="p.id">
+              <template x-for="p in pgPotong(filteredActiveProjects())" :key="p.id">
                 <tr class="hover:bg-primary-soft/40 transition-all group">
                   <td class="px-6 py-5">
                     <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
@@ -573,6 +575,8 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             </tbody>
           </table>
           </div><!-- /overflow-x-auto -->
+          ${PaginasiBar("filteredActiveProjects()")}
+          </div><!-- /paginasi -->
         </div><!-- /tab-panel -->
       </div><!-- /list view -->
 
