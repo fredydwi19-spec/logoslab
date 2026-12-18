@@ -1,3 +1,4 @@
+import { GradasiEmas } from "../components/OrnamenAlkitab";
 import { Sidebar } from "../components/Sidebar";
 import { FloatingChatWidget } from "../components/FloatingChatWidget";
 import { ProjectChatDrawer } from "../components/ProjectChatDrawer";
@@ -55,6 +56,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
       <script>window.USER_ROLE = "${role}";</script>
     </head>
     <body class="bg-page text-slate-900" x-data="{ mobileNavOpen: false }" @keydown.escape.window="mobileNavOpen = false">
+      ${GradasiEmas()}
       <div class="flex">
         ${Sidebar({ username, role })}
 

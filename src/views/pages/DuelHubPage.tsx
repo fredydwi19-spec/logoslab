@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 // Halaman "Arena Duel" di dashboard pemain: riwayat duel dan tombol ke Arena Duel di Kota Logos.
 // Duel dibuat dan dimainkan di Kota (public/js/kota-duel.js); di sini hanya daftar dan tautan tantangan.
 export const DuelHubPage = () => {
@@ -36,6 +37,7 @@ export const DuelHubPage = () => {
       <div class="bg-gradient-to-r from-primary to-primary-dark rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
           <h2 class="text-2xl md:text-3xl font-heading font-black flex items-center gap-2"><i class="bi bi-lightning-charge-fill text-highlight"></i> Arena Duel</h2>
+          <div class="mt-2">${GarisHias("w-40 h-3")}</div>
           <p class="mt-1 text-sm text-white/80">Duel dimainkan di Kota Logos. Temui penantang di Pasar Kota, pilih tema, jawab 10 soal, lalu bagikan tautan tantangan kepada temanmu. Pemenang mendapat +100 XP.</p>
         </div>
         <a href="/kota?duel=baru" class="shrink-0 inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-white px-6 py-3.5 rounded-xl font-black uppercase tracking-widest text-sm shadow-lg transition-colors">

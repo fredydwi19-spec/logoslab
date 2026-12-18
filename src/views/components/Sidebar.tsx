@@ -1,3 +1,4 @@
+import { Menorah, GarisHias } from "./OrnamenAlkitab";
 export const Sidebar = ({ username, role }: { username: string; role: string }) => {
   const menuItems: { label: string; icon: string; link: string }[] = [
     { label: "Dashboard", icon: "<i class='bi bi-house'></i>", link: `/dashboard/${role.toLowerCase().split('_')[0]}?tab=dashboard` },
@@ -35,8 +36,9 @@ export const Sidebar = ({ username, role }: { username: string; role: string }) 
         <button type="button" @click="mobileNavOpen = false" class="lg:hidden absolute top-2 right-3 text-white/60 hover:text-white text-2xl leading-none" aria-label="Tutup menu">&times;</button>
         <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="h-10 w-auto mb-3 bg-white p-2 rounded-lg shadow-lg"/>
         <div class="text-center">
-          <span class="text-base font-bold text-white tracking-widest uppercase">LOGOS LAB</span>
+          <span class="inline-flex items-center gap-1.5 text-base font-bold text-white tracking-widest uppercase">${Menorah("w-5 h-5")}LOGOS LAB</span>
           <p class="text-[8px] text-highlight font-bold tracking-[0.2em] uppercase mt-1">Dashboard Portal</p>
+          <div class="mt-2 flex justify-center">${GarisHias("w-28 h-3")}</div>
         </div>
       </div>
       

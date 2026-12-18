@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 // Kamus Kata (alamat /kota/kamus, wajib login): semua kata yang sudah dikumpulkan pemain di gedung permainan Kota Logos
 // (Lingkaran Ahli Taurat dan Gulungan Rusak), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
 // Data dari GET /api/kota/kamus; semua teks ditampilkan lewat x-text.
@@ -10,6 +11,7 @@ export const KamusKataView = () => `
       </div>
       <p class="text-highlight text-xs font-black uppercase tracking-[0.3em]">Koleksi Pribadi</p>
       <h1 class="font-poppins font-bold text-3xl mt-1">Kamus Kata</h1>
+      <div class="mt-2">${GarisHias("w-40 h-3")}</div>
       <p class="text-white/75 text-sm mt-2">Setiap kata yang kamu temukan di Gulungan Rusak atau kamu jawab bersama para Ahli Taurat tersimpan di sini bersama penjelasan dan ayatnya.</p>
 
       <div class="grid grid-cols-3 gap-3 mt-6">

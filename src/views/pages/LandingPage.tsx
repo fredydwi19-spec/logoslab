@@ -1,3 +1,4 @@
+import { Menorah, RantingZaitun, GarisHias } from "../components/OrnamenAlkitab";
 import { MainLayout } from "../layouts/MainLayout";
 import { escapeHtml, roleLabel } from "../../utils/html";
 import { GEDUNG_KOTA, type GedungKota } from "../../utils/gedungKota";
@@ -269,6 +270,7 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
           <!-- Ada contoh soal: dua kolom di desktop (ajakan kiri, soal kanan); di HP soal tampil di bawah tombol -->
           <div class="container mx-auto px-6 relative z-10 grid gap-12 ${kanan ? "lg:grid-cols-2 lg:items-center" : ""}">
           <div class="flex flex-col items-center text-center ${kanan ? "lg:items-start lg:text-left" : ""}">
+            ${Menorah("w-14 h-14 mb-4")}
             <div class="inline-flex items-center gap-2 bg-white/15 px-4 py-1.5 rounded-full text-sm font-semibold mb-6 border border-white/25">
               <i class="bi bi-controller text-highlight"></i> Game edukasi Alkitab untuk mahasiswa
             </div>
@@ -302,7 +304,8 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
         <section class="bg-white pt-16">
           <div class="container mx-auto px-6">
             <div class="text-center mb-8 max-w-3xl mx-auto">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Begini Kota Logos</h2>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Begini Kota Logos</h2>
+              <div class="flex justify-center mb-3">${GarisHias("w-48 h-4")}</div>
               <p class="text-slate-500 text-lg">Berjalan dengan tokohmu di Yerusalem zaman Alkitab, bertemu pemain lain, lalu masuk ke gedung untuk menjawab soal.</p>
             </div>
             <a href="/kota" class="block relative max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl group" aria-label="Masuk Kota Logos">
@@ -323,7 +326,8 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
 ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemain yang sudah login) ========== -->
         <section class="py-16 bg-white">
           <div class="container mx-auto px-6">
-            <h2 class="text-3xl font-black text-primary text-center mb-10">Cara bermain</h2>
+            <h2 class="text-3xl font-black text-primary text-center mb-2">Cara bermain</h2>
+            <div class="flex justify-center mb-10">${GarisHias("w-48 h-4")}</div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
               ${[
                 ["bi-buildings", "1. Masuk Kota Logos", "Jelajahi Yerusalem 3D dan datangi gedung permainan: gerbang kota, Tembok Nehemia, serambi Bait Allah, dan lainnya."],
@@ -343,7 +347,8 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
         <section id="showcase" class="py-20 bg-page">
           <div class="container mx-auto px-6">
             <div class="text-center mb-12">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Gedung permainan di Kota Logos</h2>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Gedung permainan di Kota Logos</h2>
+              <div class="flex justify-center mb-3">${GarisHias("w-48 h-4")}</div>
               <p class="text-slate-500 text-lg">Soal disusun tim dan diperiksa Pakar Teologi sebelum terbit</p>
             </div>
             <!-- flex + justify-center: kartu tampil di tengah -->
@@ -366,7 +371,8 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
         <section class="py-20 bg-white" id="materi">
           <div class="container mx-auto px-6">
             <div class="text-center mb-12">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-3">Materi pembelajaran</h2>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Materi pembelajaran</h2>
+              <div class="flex justify-center mb-3">${GarisHias("w-48 h-4")}</div>
               <p class="text-slate-500 text-lg">Bacaan pendamping untuk memperdalam pemahamanmu</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -445,7 +451,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
           <div class="container mx-auto px-6 text-center">
             <h2 class="text-xs font-black uppercase tracking-widest text-white/70 mb-4">Membangun generasi berakal budi</h2>
             <p class="text-2xl md:text-3xl font-black leading-snug max-w-3xl mx-auto"><i class="bi bi-quote text-highlight"></i> Tetapi ujilah segala sesuatu dan peganglah yang baik.</p>
-            <p class="mt-3 text-highlight font-bold uppercase tracking-widest text-sm">1 Tesalonika 5:21</p>
+            <p class="mt-3 flex items-center justify-center gap-2 text-highlight font-bold uppercase tracking-widest text-sm">${RantingZaitun("w-16 h-6 hidden sm:block")}1 Tesalonika 5:21${RantingZaitun("w-16 h-6 hidden sm:block", true)}</p>
             ${stats.players >= STATISTIK_MIN_PEMAIN ? `
             <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
               ${renderAngka("bi-people-fill", stats.players, "Pemain terdaftar")}

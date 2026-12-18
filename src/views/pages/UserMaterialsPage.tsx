@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 export const UserMaterialsPage = ({ materials }: { materials: any[] }) => {
   const materialsJson = JSON.stringify(materials).replace(/</g, '\\u003c');
   
@@ -44,7 +45,8 @@ export const UserMaterialsPage = ({ materials }: { materials: any[] }) => {
       
       <!-- Filter Header -->
       <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <h2 class="text-xl font-bold text-primary mb-4">Pencarian Materi Belajar</h2>
+        <h2 class="text-xl font-bold text-primary mb-1">Pencarian Materi Belajar</h2>
+        <div class="mb-4">${GarisHias("w-40 h-3")}</div>
         <div class="flex flex-col md:flex-row gap-4 items-end">
           
           <div class="w-full md:w-1/3">

@@ -1,3 +1,4 @@
+import { GradasiEmas } from "../components/OrnamenAlkitab";
 import { escapeHtml, FAVICON_TAGS } from "../../utils/html";
 
 export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab dan Berpikir Kritis" }: { children: string, title?: string }) => `
@@ -22,6 +23,7 @@ export const MainLayout = ({ children, title = "Logos LAB — Edukasi Alkitab da
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="bg-page">
+${GradasiEmas()}
   ${children}
   <script src="/public/js/main.js?v=2.2"></script>
 </body>

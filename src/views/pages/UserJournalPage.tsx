@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 export const UserJournalPage = () => {
   return `
     <script>
@@ -52,6 +53,7 @@ export const UserJournalPage = () => {
         <div class="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
         <div class="relative z-10">
           <h2 class="text-3xl md:text-4xl font-black mb-3 flex items-center gap-3">📖 Jurnal Refleksi Pribadi</h2>
+          <div class="-mt-1 mb-3">${GarisHias("w-40 h-3")}</div>
           <p class="text-emerald-100 text-lg">Catat dan renungkan setiap pembelajaran berhargamu di sini.</p>
         </div>
         <div class="relative z-10 bg-white/20 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/30 text-center min-w-[150px]">

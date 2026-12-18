@@ -49,6 +49,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   </style>
 </head>
 <body class="bg-primary-dark font-sans antialiased h-[100dvh] overflow-hidden text-white select-none">
+  ${GradasiEmas()}
   <script type="application/json" id="kota-data">${dataJson}</script>
   <div id="kota-stage" class="fixed inset-0"></div>
 
@@ -203,8 +204,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <span id="kota-lantai-card-text" class="block mt-1 text-xs text-white/90"></span>
   </button>
   <div id="kota-lantai" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-lantai-title">
-    <div class="w-full sm:max-w-md max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-grid-3x3-gap-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-lantai-title" class="font-heading font-extrabold text-lg leading-tight">Gulungan Rusak</h2>
@@ -218,8 +219,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Tembok Nehemia (Fill the Blank; isi dari public/js/kota-tembok.js lewat textContent) -->
   <div id="kota-tembok" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tembok-title">
-    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-bricks text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-tembok-title" class="font-heading font-extrabold text-lg leading-tight">Tembok Nehemia</h2>
@@ -246,8 +247,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <p class="mt-1 text-[11px] text-white/60">Datangi tokoh bertanda <b class="text-highlight">?</b> untuk mendengar pertanyaannya, dan Gamaliel <b class="text-highlight">★</b> untuk topik diskusi.</p>
   </section>
   <div id="kota-alim" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-alim-title">
-    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-people-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-alim-title" class="font-heading font-extrabold text-lg leading-tight">Lingkaran Ahli Taurat</h2>
@@ -261,8 +262,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Penjaga Gerbang (Quiz; isi dari public/js/kota-gerbang.js lewat textContent) -->
   <div id="kota-gerbang" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-gerbang-title">
-    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-shield-check text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-gerbang-title" class="font-heading font-extrabold text-lg leading-tight">Penjaga Gerbang</h2>
@@ -276,8 +277,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Arena Duel (Quiz 1 lawan 1; isi dari public/js/kota-duel.js lewat textContent) -->
   <div id="kota-duel" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-duel-title">
-    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-lightning-charge-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-duel-title" class="font-heading font-extrabold text-lg leading-tight">Arena Duel</h2>
@@ -362,8 +363,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Daftar gedung: cara lain untuk masuk tanpa berjalan -->
   <div id="kota-list" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-list-title">
-    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-buildings text-highlight text-xl"></i>
         <h2 id="kota-list-title" class="flex-1 font-heading font-extrabold text-lg">Daftar Gedung</h2>
         <button type="button" id="kota-list-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
@@ -374,7 +375,6 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Rak gulungan kitab di Rumah Ibadat: satu gulungan = satu materi terbit -->
   <div id="kota-ibadat" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-ibadat-title">
-    ${GradasiEmas()}
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
       <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         ${Menorah("w-8 h-8 shrink-0")}
@@ -390,8 +390,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Bertanya kepada Asaf, pejabat Rumah Ibadat: jawaban dari bank tanya-jawab public/js/kota-asaf.js (tanpa AI) -->
   <div id="kota-ask" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-ask-title">
-    <div class="w-full sm:max-w-md h-[80dvh] sm:h-[70vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md h-[80dvh] sm:h-[70vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-chat-quote-fill text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-ask-title" class="font-heading font-extrabold text-lg leading-tight">Asaf</h2>
@@ -412,8 +412,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Batu Doa di Taman Getsemani: kisah doa Yesus (Lukas 22:39-46) -->
   <div id="kota-batu" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-batu-title">
-    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-book-half text-highlight text-xl"></i>
         <div class="flex-1 min-w-0">
           <h2 id="kota-batu-title" class="font-heading font-extrabold text-lg leading-tight">Batu Doa</h2>
@@ -433,8 +433,8 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Pintu Menara Pantau: masuk menara atau gabung ruang teman -->
   <div id="kota-tangga" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-tangga-title">
-    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
         <i class="bi bi-bar-chart-steps text-highlight text-xl"></i>
         <h2 id="kota-tangga-title" class="flex-1 font-heading font-extrabold text-lg">Menara Pantau</h2>
         <button type="button" id="kota-tangga-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
@@ -457,8 +457,9 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Sedang memuat -->
   <div id="kota-loading" class="fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3">
-    <i class="bi bi-buildings text-highlight text-5xl animate-pulse"></i>
+    <div class="animate-pulse">${Menorah("w-16 h-16")}</div>
     <p class="font-heading font-extrabold text-xl">Menuju Yerusalem...</p>
+    ${GarisHias("w-48 h-4")}
     <p id="kota-loading-text" class="text-sm text-white/60">Sebentar ya, dunia 3D sedang disiapkan.</p>
   </div>
 

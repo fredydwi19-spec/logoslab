@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 import { MainLayout } from "../layouts/MainLayout";
 
 // Halaman Kebijakan Privasi (/privasi, tahap 13). Isi tetap (bukan dari pengguna), jadi tidak perlu escape.
@@ -24,7 +25,8 @@ export const KebijakanPrivasiPage = ({ loggedIn }: { loggedIn: boolean }) => Mai
     <section class="latar-sorot text-white">
       <div class="max-w-3xl mx-auto px-5 py-10 md:py-14">
         <p class="text-xs font-black uppercase tracking-widest text-highlight m-0">Data pribadi</p>
-        <h1 class="text-3xl md:text-4xl font-black mt-2 mb-3">Kebijakan Privasi</h1>
+        <h1 class="text-3xl md:text-4xl font-black mt-2 mb-2">Kebijakan Privasi</h1>
+        <div class="mb-3">${GarisHias("w-40 h-3")}</div>
         <p class="text-white/80 m-0">Berlaku sejak ${TANGGAL_BERLAKU}. Halaman ini menjelaskan data apa yang kami simpan saat kamu memakai Logos LAB, untuk apa, siapa yang bisa melihatnya, dan bagaimana kamu bisa mengunduh atau menghapusnya, sesuai Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.</p>
       </div>
     </section>

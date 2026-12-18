@@ -1,3 +1,4 @@
+import { GradasiEmas } from "./views/components/OrnamenAlkitab";
 import "./utils/timezone"; // zona waktu aplikasi (WITA) harus diatur paling awal
 import { Elysia, t } from "elysia";
 import { staticPlugin } from "@elysiajs/static";
@@ -94,6 +95,7 @@ function kotaGamePage(title: string, body: string) {
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="bg-primary-dark font-sans antialiased h-[100dvh] flex flex-col">
+  ${GradasiEmas()}
   <main class="flex-1 min-h-0">${body}</main>
 </body>
 </html>`;

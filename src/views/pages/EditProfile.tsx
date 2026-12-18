@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 import { escapeHtml, roleLabel } from "../../utils/html";
 import { KONFIRMASI_HAPUS } from "../../utils/privasi";
 
@@ -74,7 +75,8 @@ export const ProfilePage = ({ user }: { user: any }) => {
           <!-- Main Content: Form Edit -->
           <div class="flex-1 space-y-8">
             <div class="bg-white p-6 rounded-[32px] shadow-sm border border-slate-100">
-              <h1 class="text-lg font-bold text-slate-800 mb-8">Pengaturan Profil</h1>
+              <h1 class="text-lg font-bold text-slate-800 mb-1">Pengaturan Profil</h1>
+              <div class="mb-8">${GarisHias("w-40 h-3")}</div>
               
               <form id="profile-form" class="space-y-10">
                 <!-- Bagian 1: Identitas -->

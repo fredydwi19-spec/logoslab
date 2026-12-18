@@ -1,3 +1,4 @@
+import { GarisHias } from "../components/OrnamenAlkitab";
 import { escapeHtml } from "../../utils/html";
 import { GEDUNG_KOTA } from "../../utils/gedungKota";
 
@@ -9,6 +10,7 @@ export const UserGamesPage = () => `
         <i class="bi bi-buildings absolute -right-6 -bottom-10 text-[10rem] opacity-10"></i>
         <p class="text-[11px] font-black uppercase tracking-widest text-highlight mb-2">Kota Logos</p>
         <h2 class="text-2xl sm:text-3xl font-black mb-2">Semua permainan ada di dalam kota</h2>
+        <div class="mb-3">${GarisHias("w-40 h-3")}</div>
         <p class="text-white/80 max-w-xl mb-5">Jelajahi Yerusalem 3D dan datangi gedungnya. Soal diambil dari Bank Soal: pilih tema susunan tim atau tingkat soal.</p>
         <div class="flex flex-wrap gap-3">
           <a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-6 py-3 rounded-full font-black uppercase tracking-widest text-xs shadow-lg transition-colors inline-flex items-center gap-2"><i class="bi bi-play-fill text-base"></i> Masuk Kota Logos</a>
