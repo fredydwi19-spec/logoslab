@@ -20,6 +20,7 @@ import { createScholarCircle } from './kota-alim.js?v=7';
 import { createRumahBelajar } from './kota-desa-kuis.js?v=3'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
 import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
+import { createCuaca, WAKTU, CUACA } from './kota-cuaca.js?v=2'; // waktu (subuh-malam) dan cuaca
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -319,15 +320,8 @@ function scatter(name, height, list, tune) {
   return true;
 }
 
-// ---------- Langit, tanah, bukit dan lembah ----------
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x6FA4D6) }, bottom: { value: new THREE.Color(0xF1E5CC) } },
-  vertexShader: 'varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main() { float h = clamp(vP.y * 1.8 + 0.04, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.7)), 1.0); \n#include <colorspace_fragment>\n }'
-}));
-sky.renderOrder = -1;
-scene.add(sky);
+// ---------- Tanah, bukit dan lembah ----------
+// Langit (waktu dan cuaca) dibuat oleh kota-cuaca.js; lihat createCuaca di bawah
 
 // Permukaan tanah mengikuti groundHeight (kota-tempat.js). Di bawah pelataran Bait Allah tanah diturunkan
 // supaya tidak menembus lantai pelataran.
@@ -1797,15 +1791,6 @@ for (let i = 0; i < 60; i++) {
   const rock = solid(worldUV(new THREE.DodecahedronGeometry(0.5 + rand() * 0.9, 0), 1.5), surf('tembok', 0xD8CDB5), x, groundHeight(x, z) + 0.2, z);
   rock.rotation.set(rand(), rand(), rand()); scene.add(rock);
 }
-// Awan tipis
-const clouds = [];
-for (let i = 0; i < 12; i++) {
-  const c = new THREE.Group();
-  for (let k = 0; k < 3; k++) c.add(mesh(new THREE.SphereGeometry(4 + rand() * 3, 10, 8), C.white, k * 5 - 5, rand(), 0, { transparent: true, opacity: 0.85 }));
-  c.children.forEach((m) => { m.castShadow = false; });
-  c.position.set(rand() * 700 - 350, 85 + rand() * 20, rand() * 700 - 350);
-  scene.add(c); clouds.push(c);
-}
 
 // ---------- Tokoh berpakaian zaman Alkitab ----------
 // Model, pakaian, dan animasi tokoh ada di public/js/kota-tokoh.js (dipakai juga Menara Pantau).
@@ -2554,6 +2539,41 @@ function toast(text, ms = 2600) {
 
 const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Langit: waktu dan cuaca (kota-cuaca.js) ----------
+const cuaca = createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids });
+const langitUi = { btn: $('kota-langit'), icon: $('kota-langit-icon'), text: $('kota-langit-text'), panel: $('kota-langit-panel'), waktu: $('kota-langit-waktu'), cuaca: $('kota-langit-cuaca'), now: $('kota-langit-now') };
+function pilihanLangit(box, list, kind) {
+  box.textContent = '';
+  const now = cuaca.info();
+  [{ key: 'otomatis', name: 'Otomatis', icon: 'bi-magic' }, ...list].forEach((o) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const on = now.pilihan[kind] === o.key;
+    b.className = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ' + (on ? 'bg-accent text-white' : 'bg-white/10 hover:bg-white/20 text-white');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const i = document.createElement('i'); i.className = 'bi ' + o.icon + (on ? '' : ' text-highlight');
+    b.append(i, document.createTextNode(o.name));
+    b.addEventListener('click', () => cuaca.set({ [kind]: o.key }));
+    box.appendChild(b);
+  });
+}
+function renderLangit() {
+  if (!langitUi.btn) return;
+  const now = cuaca.info();
+  langitUi.icon.className = 'bi ' + now.icon + ' text-highlight';
+  langitUi.text.textContent = now.label;
+  langitUi.btn.setAttribute('aria-label', 'Langit: ' + now.label + ' (klik untuk memilih waktu dan cuaca)');
+  langitUi.now.textContent = 'Sekarang: ' + now.label;
+  pilihanLangit(langitUi.waktu, WAKTU, 'waktu');
+  pilihanLangit(langitUi.cuaca, CUACA, 'cuaca');
+}
+cuaca.onChange(renderLangit);
+if (langitUi.btn) {
+  langitUi.btn.addEventListener('click', () => { langitUi.panel.classList.toggle('hidden'); renderLangit(); });
+  $('kota-langit-close').addEventListener('click', () => langitUi.panel.classList.add('hidden'));
+  setInterval(renderLangit, 30000); // waktu dan cuaca otomatis berganti sendiri
+}
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
   const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden') || !ui.batu.classList.contains('hidden')
@@ -2647,8 +2667,7 @@ function update(dt, t) {
   camera.position.lerp(target, hit ? 1 : Math.min(1, dt * 8));
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.8); // kamera tidak masuk ke dalam bukit
   camera.lookAt(aim);
-  sky.position.copy(camera.position);
-  sun.position.set(state.x + 30, groundY + 50, state.z + 20); sun.target.position.set(state.x, groundY, state.z);
+  cuaca.update(dt, t, { x: state.x, y: groundY, z: state.z }); // langit, cahaya, awan, hujan (kota-cuaca.js)
 
   // Wilayah sekarang
   const here = placeName(state.x, state.z);
@@ -2696,11 +2715,10 @@ function update(dt, t) {
     } else ui.enter.classList.add('hidden');
   }
   signs.forEach((sp) => { sp.visible = camera.position.distanceTo(sp.position) > 7; });
-  // Awan dan bintang bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
+  // Bintang gedung bergerak pelan (diam jika pengguna memilih mengurangi gerakan)
   if (t - cityMap.drawnAt > 0.1) { cityMap.drawnAt = t; drawMini(); if (cityMap.open) drawBigMap(); } // peta digambar ulang 10 kali per detik
   if (reduceMotion) return;
   stars.forEach((st) => { st.rotation.y = t * 1.5; st.position.y += Math.sin(t * 2) * 0.004; });
-  clouds.forEach((c) => { c.position.x += dt * 1.2; if (c.position.x > 350) c.position.x = -350; });
 }
 // Nama tempat untuk papan di atas layar dan pesan selamat datang
 
@@ -3373,9 +3391,10 @@ setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
 if (sessionStorage.getItem('kota-keledai') === '1') setRiding(true, true);
 connectLive();
 
-window.__kota = { peta: MAP_KEY, state, lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { peta: MAP_KEY, state, cuaca: () => cuaca.debug(), setCuaca: (p) => cuaca.set(p), lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
+renderLangit();
 const clock = new THREE.Clock();
 let first = true;
 renderer.setAnimationLoop(() => {

@@ -93,9 +93,28 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       <button type="button" id="kota-list-open" aria-label="Daftar Gedung" class="inline-flex items-center gap-1.5 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold">
         <i class="bi bi-list-ul"></i><span class="hidden sm:inline">Daftar Gedung</span>
       </button>
+      <button type="button" id="kota-langit" class="inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-xs font-bold hover:bg-primary-dark" aria-label="Langit: waktu dan cuaca">
+        <i id="kota-langit-icon" class="bi bi-sun text-highlight"></i><span id="kota-langit-text" class="hidden lg:inline">Langit</span>
+      </button>
       <button type="button" id="kota-quality" class="rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-xs font-bold hover:bg-primary-dark">Grafik</button>
     </div>
   </div>
+
+  <!-- Pilihan langit: waktu (subuh-malam) dan cuaca; Otomatis = jam perangkat dan cuaca bersama (kota-cuaca.js) -->
+  <section id="kota-langit-panel" class="hidden fixed z-10 left-3 right-3 top-56 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl p-4 text-white" aria-labelledby="kota-langit-title">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 id="kota-langit-title" class="font-black"><i class="bi bi-cloud-sun-fill text-highlight"></i> Langit</h2>
+        <p id="kota-langit-now" class="text-[11px] font-bold text-highlight"></p>
+      </div>
+      <button type="button" id="kota-langit-close" class="h-8 w-8 shrink-0 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup pilihan langit"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Waktu</p>
+    <div id="kota-langit-waktu" class="flex flex-wrap gap-1.5"></div>
+    <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Cuaca</p>
+    <div id="kota-langit-cuaca" class="flex flex-wrap gap-1.5"></div>
+    <p class="mt-3 text-[11px] leading-snug text-white/60">Otomatis: waktu mengikuti jam perangkatmu, dan cuaca berganti setiap 20 menit, sama untuk semua pemain. Pilihanmu hanya berlaku di layarmu.</p>
+  </section>
 
   <!-- Obrolan kota: semua pengunjung membaca, hanya pemain yang login bisa menulis -->
   <section id="kota-chat" class="hidden fixed z-10 left-3 right-3 top-36 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl" aria-labelledby="kota-chat-title">
@@ -559,7 +578,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=69"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=71"></script>
 </body>
 </html>`;
 }

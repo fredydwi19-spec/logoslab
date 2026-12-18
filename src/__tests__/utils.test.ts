@@ -698,3 +698,26 @@ describe("tempat Paket Soal (kota dan gedung)", () => {
     expect(namaTempat(null)).toBe("Yerusalem");
   });
 });
+
+import { bagianHari, cuacaOtomatis, CUACA, WAKTU } from "../../public/js/kota-cuaca.js";
+describe("langit Kota Logos (waktu dan cuaca)", () => {
+  it("bagian hari mengikuti jam", () => {
+    expect(bagianHari(4.5)).toBe("subuh");
+    expect(bagianHari(7)).toBe("pagi");
+    expect(bagianHari(12)).toBe("siang");
+    expect(bagianHari(17)).toBe("sore");
+    expect(bagianHari(21)).toBe("malam");
+    expect(bagianHari(2)).toBe("malam");
+    // jam pilihan setiap waktu jatuh di bagian hari yang sama
+    WAKTU.forEach((w) => expect(bagianHari(w.hour)).toBe(w.key));
+  });
+  it("cuaca otomatis sama untuk semua pemain dalam 20 menit, dan semua cuaca bisa muncul", () => {
+    const t = Date.UTC(2026, 11, 18, 10, 0, 0);
+    expect(cuacaOtomatis(t)).toBe(cuacaOtomatis(t + 19 * 60000));
+    expect(CUACA.reduce((n, c) => n + c.chance, 0)).toBe(100);
+    const seen = new Map<string, number>();
+    for (let i = 0; i < 3000; i++) { const k = cuacaOtomatis(t + i * 20 * 60000); seen.set(k, (seen.get(k) ?? 0) + 1); }
+    CUACA.forEach((c) => expect(seen.get(c.key) ?? 0).toBeGreaterThan(0));
+    expect((seen.get("badai") ?? 0) / 3000).toBeLessThan(0.15); // badai jarang
+  });
+});
