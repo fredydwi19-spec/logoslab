@@ -49,8 +49,12 @@ export const kotaDesaRoutes = new Elysia({ prefix: "/api/kota/desa" })
   .post("/belajar/mulai", async ({ body, user, set }) => {
     const kota = String((body as any)?.kota ?? "");
     if (!isDesaKey(kota)) { set.status = 400; return { error: "Kota tidak dikenal." }; }
-    const paket = (await paketDesa(kota)).quiz;
-    if (!paket) { set.status = 404; return { error: "Soal Rumah Belajar kota ini masih ditinjau Pakar. Datanglah lagi nanti." }; }
+    // Paket pilihan pemain (harus paket Quiz terbit untuk kota ini); tanpa pilihan = paket terbaru
+    const daftar = (await paketDesa(kota)).quiz;
+    if (!daftar.length) { set.status = 404; return { error: "Soal Rumah Belajar kota ini masih ditinjau Pakar. Datanglah lagi nanti." }; }
+    const dipilih = Number((body as any)?.paketId ?? 0);
+    const paket = dipilih ? daftar.find((p) => p.paketId === dipilih) : daftar[0];
+    if (!paket) { set.status = 404; return { error: "Paket ini tidak dipakai di kota ini atau sudah ditarik." }; }
     const hasil = await soalUntukPilihan({ paketId: paket.paketId }, BELAJAR_SOAL);
     if ("error" in hasil) { set.status = hasil.status; return { error: hasil.error }; }
     sweep();

@@ -1,5 +1,8 @@
+import { TempatPaketScript } from "./TempatPaket";
+
 export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 'showAuditLog', projectType = 'GAME' }: { projectVar?: string; showAuditLogVar?: string; projectType?: string } = {}) => {
   return `
+    ${TempatPaketScript()}
     <div x-show="${projectVar}" class="bg-primary rounded-[2rem] p-6 md:p-5 mb-6 shadow-xl relative overflow-hidden border-b-4 border-highlight">
       <!-- Background Decorative Elements -->
       <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-32 -mt-32 blur-3xl"></div>
@@ -11,6 +14,7 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
           <div class="flex flex-wrap gap-2">
             <span class="bg-highlight text-primary px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-sm" x-text="${projectVar}?.type === 'MATERI' ? ${projectVar}?.materiType : ${projectVar}?.gameType"></span>
             <span class="bg-white/10 backdrop-blur-md text-white border border-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em]" x-text="(${projectVar}?.status === 'PUBLISHED' && ${projectVar}?.levelReviewStatus) ? 'PUBLISHED · LEVEL BARU: ' + ${projectVar}.levelReviewStatus.replace(/_/g, ' ') : ${projectVar}?.status.replace(/_/g, ' ')"></span>
+            <span x-show="${projectVar}?.type === 'GAME'" class="bg-white/10 backdrop-blur-md text-white border border-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em]" :title="gedungPaketTim(${projectVar})"><i class="bi bi-geo-alt-fill text-highlight"></i> <span x-text="'Dipakai di ' + gedungPaketTim(${projectVar})"></span></span>
           </div>
           <div class="flex gap-2">
             <button @click="$dispatch('open-chat-drawer', { projectId: ${projectVar}?.id, contextType: 'GENERAL', contextTargetId: null, targetName: 'Diskusi Proyek Utama', userRole: window.USER_ROLE })" class="bg-white/15 border border-white/30 text-white p-2 text-sm.5 text-sm rounded-lg rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-white/25 transition-all active:shadow-none active:translate-y-1 flex items-center gap-2 group">

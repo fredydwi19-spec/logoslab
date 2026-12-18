@@ -407,6 +407,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           status: projects.status,
           publishedLevelCount: projects.publishedLevelCount,
           levelReviewStatus: projects.levelReviewStatus,
+          kota: projects.kota,
           revisionCount: projects.revisionCount,
           deadline: projects.deadline,
           idPembuat: projects.idPembuat,
@@ -476,6 +477,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           status: projects.status,
           publishedLevelCount: projects.publishedLevelCount,
           levelReviewStatus: projects.levelReviewStatus,
+          kota: projects.kota,
           revisionCount: projects.revisionCount,
           deadline: projects.deadline,
           idPembuat: projects.idPembuat,
@@ -872,7 +874,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       if (me) { userId = me.id; playerName = me.name || playerName; }
     }
     // Paket Soal terbit untuk gedung kota ini (Rumah Belajar = Quiz, lingkaran diskusi = TTS); null = masih ditinjau
-    const paket = await paketDesa(key).catch(() => ({ quiz: null, tts: null }));
+    const paket = await paketDesa(key).catch(() => ({ quiz: [], tts: [] }));
     return new Response(KotaLogosPage({ places: [], playerName, loggedIn: userId !== null, panduanSelesai: true, kota: key, kotaName: MAP_NAMES[key], desaPaket: paket }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Tautan tantangan duel: dibuka di Arena Duel di dalam Kota Logos (kota-duel.js membaca ?duel=)

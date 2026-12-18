@@ -23,7 +23,7 @@ async function post(path, body) {
   return data;
 }
 
-// spot = { x, z, teacher }; desa = data kota (nama); paket = paket Quiz terbit kota ini (null = masih ditinjau)
+// spot = { x, z, teacher }; desa = data kota (nama); paket = daftar paket Quiz terbit untuk kota ini (dipilih Ketua Tim; kosong = belum ada)
 export function createRumahBelajar({ THREE, scene, groundHeight, makePerson, addStander, colliders, solids, addBox, label, toast, loggedIn,
   houseShell, stoneLook, solid, boxGeo, surf, spot, plaza, desa, paket, look }) {
   const face = Math.atan2(plaza.x - spot.x, plaza.z - spot.z); // menghadap alun-alun
@@ -102,22 +102,27 @@ export function createRumahBelajar({ THREE, scene, groundHeight, makePerson, add
       ui.body.appendChild(a);
       return;
     }
-    if (!paket) {
+    const list = paket || [];
+    if (!list.length) {
       ui.body.appendChild(el('p', 'mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-sm', 'Soal tentang ' + desa.name + ' sedang disusun tim dan ditinjau Pakar. Datanglah lagi nanti.'));
       return;
     }
-    const b = el('button', 'mt-4 w-full rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 text-left'); b.type = 'button';
-    b.append(el('span', 'block font-black', 'Mulai belajar: ' + paket.paket), el('span', 'block text-[11px] font-bold text-white/85', Math.min(10, paket.total) + ' soal · Disusun oleh ' + paket.penyusun + ' · Ditinjau oleh ' + paket.peninjau));
-    b.addEventListener('click', start);
-    ui.body.appendChild(b);
+    if (list.length > 1) ui.body.appendChild(el('p', 'mt-4 mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-highlight', 'Pilih tema pelajaran'));
+    list.forEach((p, i) => {
+      const b = el('button', (i || list.length > 1 ? 'mt-2' : 'mt-4') + ' w-full rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 text-left'); b.type = 'button';
+      b.append(el('span', 'block font-black', (list.length > 1 ? '' : 'Mulai belajar: ') + p.paket), el('span', 'block text-[11px] font-bold text-white/85', Math.min(10, p.total) + ' soal · Disusun oleh ' + p.penyusun + ' · Ditinjau oleh ' + p.peninjau));
+      b.addEventListener('click', () => start(p.paketId));
+      ui.body.appendChild(b);
+    });
   }
 
-  async function start() {
+  async function start(paketId) {
     if (s.busy) return;
     s.busy = true;
+    if (paketId) s.paketId = paketId;
     message(T.name + ' membuka gulungannya…');
     try {
-      const data = await post('mulai', { kota: desa.key });
+      const data = await post('mulai', { kota: desa.key, paketId: s.paketId || undefined });
       Object.assign(s, { session: data.sessionId, questions: data.questions, index: 0, results: [], xpTersedia: !!data.xpTersedia, result: null });
       if (!data.xpTersedia) toast('Hari ini XP Rumah Belajar ' + desa.name + ' sudah kamu dapat. Putaran ini latihan.');
       renderQuestion();
@@ -205,7 +210,7 @@ export function createRumahBelajar({ THREE, scene, groundHeight, makePerson, add
       : r.benar * 2 >= r.total ? 'Bagus. Kunjungi tempat-tempat kisah di kota ini, lalu coba lagi.'
         : 'Jangan berkecil hati. Bacalah kisah-kisah di tempat bertanda KISAH, lalu datang lagi.');
     const again = el('button', 'mt-4 w-full rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-black text-sm', 'Belajar lagi'); again.type = 'button';
-    again.addEventListener('click', start);
+    again.addEventListener('click', () => (paket && paket.length > 1 ? (s.result = null, renderStart()) : start()));
     ui.body.appendChild(again);
   }
 
@@ -225,6 +230,6 @@ export function createRumahBelajar({ THREE, scene, groundHeight, makePerson, add
   return {
     door, open, closeDialog,
     dialogOpen: () => s.open,
-    debug: () => ({ open: s.open, session: !!s.session, index: s.index, total: s.questions.length, results: s.results.slice(), result: s.result, paket: paket ? paket.paket : null }),
+    debug: () => ({ open: s.open, session: !!s.session, index: s.index, total: s.questions.length, results: s.results.slice(), result: s.result, paket: (paket || []).map((p) => p.paket) }),
   };
 }

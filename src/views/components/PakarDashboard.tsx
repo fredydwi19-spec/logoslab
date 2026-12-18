@@ -1,6 +1,7 @@
 import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { TempatPaketScript, LencanaTempat } from "./TempatPaket";
 import { PaginasiBar } from "./Paginasi";
 import { PreviewSoalPeninjau } from "./PreviewSoalPeninjau";
 
@@ -12,6 +13,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
   const analyticsJson = analytics ? JSON.stringify(analytics).replace(/</g, '\\u003c') : 'null';
 
   return `
+    ${TempatPaketScript()}
     <script id="pakarProjectsData" type="application/json">${myProjectsJson}</script>
     <script id="pakarPublishedData" type="application/json">${publishedProjectsJson}</script>
     <script id="pakarUsersData" type="application/json">${allUsersJson}</script>
@@ -634,7 +636,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="(p.type === 'MATERI' ? '#M' : '#G') + p.id"></div>
                     </td>
                     <td class="px-6 py-2.5">
-                      <span x-show="p.type === 'GAME'" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded-lg font-black uppercase border border-slate-200" x-text="p.gameType || '-'"></span>
+                      <span x-show="p.type === 'GAME'" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded-lg font-black uppercase border border-slate-200" x-text="p.gameType || '-'"></span>${LencanaTempat()}
                       <span x-show="p.type === 'MATERI'" class="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-1 rounded-lg font-black uppercase border border-emerald-200" x-text="p.materiType || '-'"></span>
                     </td>
                     <td class="px-6 py-2.5">
@@ -810,7 +812,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="(p.type === 'MATERI' ? '#M' : '#G') + p.id"></div>
                     </td>
                     <td class="px-6 py-2.5">
-                      <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black uppercase border border-green-200" x-text="p.gameType || '-'"></span>
+                      <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black uppercase border border-green-200" x-text="p.gameType || '-'"></span>${LencanaTempat()}
                     </td>
                     <td class="px-6 py-2.5">
                       <span class="text-slate-700 font-bold" x-text="p.deadline ? new Date(p.deadline).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'}) : '-'"></span>

@@ -4,6 +4,7 @@ import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { CrosswordEditor, CrosswordEditorScript } from "./CrosswordEditor";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { TempatPaketScript, LencanaTempat } from "./TempatPaket";
 import { PaginasiBar } from "./Paginasi";
 import { PedomanSoalPanel, PedomanSoalScript } from "./PedomanSoalPanel";
 
@@ -14,6 +15,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
   const analyticsJson = analytics ? JSON.stringify(analytics).replace(/</g, '\\u003c') : 'null';
 
   return `
+    ${TempatPaketScript()}
     <script id="pembuatProjectsData" type="application/json">${myProjectsJson}</script>
     <script id="pembuatPublishedData" type="application/json">${publishedProjectsJson}</script>
     <script id="pembuatUsersData" type="application/json">${allUsersJson}</script>
@@ -697,7 +699,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
                     </td>
                     <td class="px-6 py-5">
-                      <span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded-lg font-black uppercase border border-slate-200" x-text="p.gameType || '-'"></span>
+                      <span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded-lg font-black uppercase border border-slate-200" x-text="p.gameType || '-'"></span>${LencanaTempat()}
                     </td>
                     <td class="px-6 py-5">
                       <span :class="new Date(p.deadline) < new Date() ? 'text-red-600 font-black' : 'text-slate-700 font-bold'" x-text="p.deadline ? new Date(p.deadline).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'}) : '-'"></span>
@@ -786,7 +788,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
                     </td>
                     <td class="px-6 py-5">
-                      <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black uppercase border border-green-200" x-text="p.gameType || '-'"></span>
+                      <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black uppercase border border-green-200" x-text="p.gameType || '-'"></span>${LencanaTempat()}
                     </td>
                     <td class="px-6 py-5">
                       <span class="text-slate-700 font-bold" x-text="p.deadline ? new Date(p.deadline).toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'}) : '-'"></span>

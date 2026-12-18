@@ -642,3 +642,22 @@ describe("gedung permainan kota sekitar Yerusalem", () => {
     }
   });
 });
+
+import { bacaTempat, gedungPaket, namaTempat } from "../utils/tempatPaket";
+describe("tempat Paket Soal (Yerusalem atau kota sekitar)", () => {
+  it("membaca pilihan tempat", () => {
+    expect(bacaTempat("", "QUIZ")).toEqual({ kota: null });
+    expect(bacaTempat(null, "FILL_THE_BLANK")).toEqual({ kota: null });
+    expect(bacaTempat("Betania", "QUIZ")).toEqual({ kota: "betania" });
+    expect(bacaTempat("emaus", "CROSSWORD")).toEqual({ kota: "emaus" });
+    expect("error" in bacaTempat("betania", "WORD_SEARCH")).toBe(true);
+    expect("error" in bacaTempat("betania", "FILL_THE_BLANK")).toBe(true);
+    expect("error" in bacaTempat("roma", "QUIZ")).toBe(true);
+  });
+  it("menyebut gedung tempat paket dimainkan", () => {
+    expect(gedungPaket("QUIZ", null)).toBe("Penjaga Gerbang, Menara Pantau, dan Arena Duel di Yerusalem");
+    expect(gedungPaket("CROSSWORD", "yerikho")).toBe("Diskusi Warga di Yerikho");
+    expect(namaTempat("betlehem")).toBe("Betlehem");
+    expect(namaTempat(null)).toBe("Yerusalem");
+  });
+});

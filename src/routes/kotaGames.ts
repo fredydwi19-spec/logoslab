@@ -24,7 +24,7 @@ import { makeFloor, publicFloor, matchSegment, lantaiScore, todayThemeIndex, TIM
 import { missionDay } from "../utils/dailyMissions";
 import { weekStart, dayStart } from "../utils/timezone";
 import { pickRound, pickPaketRound, mainLevel, publicQuestion, checkBlanks, stonesFor, roundXp, roundsLeft, wallProgress, DAILY_ROUNDS, type FtbQuestion } from "../utils/tembok";
-import { paketKota, sumberOf, type Sumber } from "../utils/paketKota";
+import { paketYerusalem, sumberOf, type Sumber } from "../utils/paketKota";
 import { cekContohToken } from "../utils/contohSoal";
 import { catatJawaban } from "../services/jawabanSoalService";
 import {
@@ -224,7 +224,7 @@ export const kotaGameRoutes = new Elysia({ prefix: "/api/kota" })
   })
 
   // ---------- Paket Soal terbit per bentuk soal (pilihan "Main per tema") ----------
-  .get("/paket", async () => ({ success: true, minSoal: PAKET_MIN, paket: await paketKota() }))
+  .get("/paket", async () => ({ success: true, minSoal: PAKET_MIN, paket: await paketYerusalem() }))
 
   // ---------- Lingkaran Ahli Taurat (TTS) ----------
   // Mulai: tingkat (soal acak dari seluruh Bank) atau paketId (semua soal satu Paket Soal TTS)

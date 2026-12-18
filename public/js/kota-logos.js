@@ -15,8 +15,8 @@ import { buildKisah } from './kota-desa-bangun.js?v=1';
 import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=11';
 import { createNehemiahWall } from './kota-tembok.js?v=11';
 import { createGatekeepers } from './kota-gerbang.js?v=7';
-import { createScholarCircle } from './kota-alim.js?v=5';
-import { createRumahBelajar } from './kota-desa-kuis.js?v=1'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
+import { createScholarCircle } from './kota-alim.js?v=6';
+import { createRumahBelajar } from './kota-desa-kuis.js?v=2'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
 import { createDuelArena } from './kota-duel.js?v=1';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
@@ -1845,8 +1845,8 @@ const duel = !YER ? STUB : createDuelArena({ THREE, scene, makePerson, addStande
   x: PLAZA.x + 4, z: PLAZA.z + 10.5, look: { tunic: C.indigo, sash: C.accent, headCloth: C.white, skin: SKINS[0] } });
 if (YER) doors.push(duel.door);
 // Lingkaran Ahli Taurat (TTS) di serambi tenggara pelataran Bait Allah; logikanya di kota-alim.js.
-// Di kota sekitar: lingkaran diskusi warga dengan paket TTS kota itu (data.desaPaket.tts, null = masih ditinjau Pakar).
-const desaPaket = data.desaPaket || { quiz: null, tts: null };
+// Di kota sekitar: lingkaran diskusi warga dengan paket TTS kota itu (data.desaPaket.tts, kosong = masih ditinjau Pakar).
+const desaPaket = data.desaPaket || { quiz: [], tts: [] };
 const alim = !YER && !DESA ? STUB : createScholarCircle({ THREE, scene, heightAt, makePerson, addStander, colliders, solids, addBox, label, toast, loggedIn: !!data.loggedIn,
   stoneMat: surf(YER ? 'batu-bait' : 'tembok'), woodMat: surf('kayu'),
   town: DESA ? { ...DESA.games.diskusi, spot: { x: DESA.games.diskusi.x, z: DESA.games.diskusi.z, r: 3.6 }, name: DESA.name, region: DESA.name, kembali: '/kota/' + DESA.key, paket: desaPaket.tts } : null,

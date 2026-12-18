@@ -51,7 +51,7 @@ async function post(path, body) {
 const cellsOf = (c) => Array.from({ length: c.length }, (_, i) => (c.direction === 'ACROSS' ? [c.startRow, c.startCol + i] : [c.startRow + i, c.startCol]));
 
 // town (opsional) = lingkaran diskusi di kota sekitar Yerusalem: { spot, people, name, title, sub, region, kembali, paket }.
-// paket = Paket Soal TTS kota itu yang sudah terbit (null bila belum): diskusinya selalu memakai paket ini, tanpa pilihan tingkat.
+// paket = daftar Paket Soal TTS terbit untuk kota itu (dipilih Ketua Tim; kosong bila belum ada): pemain memilih salah satu, tanpa pilihan tingkat.
 export function createScholarCircle({ THREE, scene, heightAt, makePerson, addStander, colliders, solids, addBox, label, toast, loggedIn, look, stoneMat, woodMat, town = null }) {
   const PEOPLE = town ? town.people : JERUSALEM_PEOPLE;
   const HEAD = PEOPLE[0].name; // pemegang topik diskusi (kata rahasia)
@@ -239,15 +239,19 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
     }
     if (town) {
       // Kota sekitar: satu paket tema kota ini (soal susunan tim, ditinjau Pakar)
-      if (!town.paket) {
+      const list = town.paket || [];
+      if (!list.length) {
         ui.body.appendChild(el('p', 'mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-sm', 'Pertanyaan tentang ' + town.name + ' sedang disusun tim dan ditinjau Pakar. Datanglah lagi nanti.'));
         return;
       }
-      const b = el('button', 'mt-4 w-full rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 text-left');
-      b.type = 'button';
-      b.append(el('span', 'block font-black', 'Mulai diskusi: ' + town.paket.paket), el('span', 'block text-[11px] font-bold text-white/85', town.paket.total + ' pertanyaan · Disusun oleh ' + town.paket.penyusun + ' · Ditinjau oleh ' + town.paket.peninjau));
-      b.addEventListener('click', () => start(null, town.paket));
-      ui.body.appendChild(b);
+      if (list.length > 1) ui.body.appendChild(el('p', 'mt-4 mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-highlight', 'Pilih tema diskusi'));
+      list.forEach((p, i) => {
+        const b = el('button', (i || list.length > 1 ? 'mt-2' : 'mt-4') + ' w-full rounded-2xl bg-accent hover:bg-accent-hover px-4 py-3 text-left');
+        b.type = 'button';
+        b.append(el('span', 'block font-black', (list.length > 1 ? '' : 'Mulai diskusi: ') + p.paket), el('span', 'block text-[11px] font-bold text-white/85', p.total + ' pertanyaan · Disusun oleh ' + p.penyusun + ' · Ditinjau oleh ' + p.peninjau));
+        b.addEventListener('click', () => start(null, p));
+        ui.body.appendChild(b);
+      });
       return;
     }
     ui.body.appendChild(el('p', 'mt-4 mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-highlight', 'Pilih tingkat diskusi'));

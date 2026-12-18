@@ -4,10 +4,10 @@
 // clearPaketKota() dipanggil saat paket terbit/ditarik/dihapus.
 import { db } from "../db/db";
 import { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, projects, users } from "../db/schema";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { inArray, isNotNull } from "drizzle-orm";
 
 export type Sumber = { paketId: number; paket: string; penyusun: string; peninjau: string };
-export type PaketPilihan = Sumber & { total: number; counts: Record<string, number> };
+export type PaketPilihan = Sumber & { total: number; counts: Record<string, number>; kota: string | null };
 export type BentukKota = "quiz" | "ftb" | "tts" | "word-search";
 
 const TABLES = { quiz: bankSoalQuiz, ftb: bankSoalFtb, tts: bankSoalTts, "word-search": bankSoalWordSearch } as const;
@@ -25,7 +25,9 @@ async function load() {
   }
   const paketIds = [...new Set(rows.map((r) => r.paketId))];
   const userIds = [...new Set(rows.flatMap((r) => [r.createdBy, r.reviewedBy]).filter((v): v is number => !!v))];
-  const titles = new Map((paketIds.length ? await db.select({ id: projects.id, title: projects.title }).from(projects).where(inArray(projects.id, paketIds)) : []).map((p) => [p.id, p.title]));
+  const info = paketIds.length ? await db.select({ id: projects.id, title: projects.title, kota: projects.kota }).from(projects).where(inArray(projects.id, paketIds)) : [];
+  const titles = new Map(info.map((p) => [p.id, p.title]));
+  const kotaOf = new Map(info.map((p) => [p.id, p.kota ?? null]));
   const names = new Map((userIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : []).map((u) => [u.id, u.name]));
 
   const byId = new Map<number, Sumber>();
@@ -36,7 +38,7 @@ async function load() {
     if (!item) {
       const sumber: Sumber = { paketId: r.paketId, paket: titles.get(r.paketId)!, penyusun: names.get(r.createdBy ?? 0) ?? "-", peninjau: names.get(r.reviewedBy ?? 0) ?? "-" };
       byId.set(r.paketId, sumber);
-      item = { ...sumber, total: 0, counts: {} };
+      item = { ...sumber, total: 0, counts: {}, kota: kotaOf.get(r.paketId) ?? null };
       value[r.bentuk].push(item);
     }
     item.total++;
@@ -52,8 +54,14 @@ async function get() {
   return cache;
 }
 
-/** Daftar paket terbit per bentuk soal, untuk pilihan "Main per tema" di gedung. */
+/** Daftar paket terbit per bentuk soal (semua tempat). */
 export async function paketKota() { return (await get()).value; }
+
+/** Paket terbit untuk gedung Yerusalem (pilihan "Main per tema"): paket yang ditandai untuk kota sekitar tidak ikut. */
+export async function paketYerusalem(): Promise<Record<BentukKota, PaketPilihan[]>> {
+  const all = await paketKota();
+  return Object.fromEntries(Object.entries(all).map(([k, list]) => [k, list.filter((p) => !p.kota)])) as Record<BentukKota, PaketPilihan[]>;
+}
 
 /** Keterangan sumber satu soal Bank: null untuk soal lama (tanpa paket). */
 export async function sumberOf(paketId: number | null | undefined): Promise<Sumber | null> {
@@ -61,16 +69,13 @@ export async function sumberOf(paketId: number | null | undefined): Promise<Sumb
   return (await get()).byId.get(paketId) ?? null;
 }
 
-export type PaketDesa = { quiz: PaketPilihan | null; tts: PaketPilihan | null };
+export type PaketDesa = { quiz: PaketPilihan[]; tts: PaketPilihan[] };
 
 /**
- * Paket Soal terbit untuk gedung satu kota sekitar Yerusalem (projects.kota): Quiz untuk Rumah Belajar dan TTS untuk
- * lingkaran diskusi. Bila ada beberapa paket terbit untuk kota yang sama, yang terbaru dipakai. Null = belum ada yang terbit.
+ * Paket Soal terbit untuk gedung satu kota sekitar Yerusalem (projects.kota, diatur Ketua Tim): Quiz untuk Rumah
+ * Belajar dan TTS untuk Diskusi Warga. Terbaru di atas; bila lebih dari satu, pemain memilih. Kosong = belum ada yang terbit.
  */
 export async function paketDesa(kota: string): Promise<PaketDesa> {
-  const rows = await db.select({ id: projects.id }).from(projects)
-    .where(and(eq(projects.kota, kota), eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME")));
-  const ids = new Set(rows.map((r) => r.id));
   const list = await paketKota();
-  return { quiz: list.quiz.find((p) => ids.has(p.paketId)) ?? null, tts: list.tts.find((p) => ids.has(p.paketId)) ?? null };
+  return { quiz: list.quiz.filter((p) => p.kota === kota), tts: list.tts.filter((p) => p.kota === kota) };
 }

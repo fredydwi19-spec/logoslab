@@ -8,6 +8,7 @@ import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
 import { soalSimpanError, SKOR_TINGKAT } from "../utils/simpanSoal";
 import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
 import { clearPaketKota } from "../utils/paketKota";
+import { bacaTempat, namaTempat } from "../utils/tempatPaket";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
@@ -157,6 +158,9 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (passPercentage === null) {
       return new Response(JSON.stringify({ error: "Nilai minimal lulus harus berupa angka bulat 1–100" }), { status: 400 });
     }
+    // Tempat paket dipakai: Yerusalem (null) atau satu kota sekitar (Quiz/TTS saja)
+    const tempat = projectType === "GAME" ? bacaTempat((body as any).kota, gameType) : { kota: null };
+    if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
 
     const [result] = await db.insert(projects).values({
       title: String(title).trim(),
@@ -169,6 +173,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       idPembuat: Number(idPembuat),
       idPakar: Number(idPakar),
       passPercentage,
+      kota: tempat.kota,
       status: "DRAFT"
     });
 
@@ -212,6 +217,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       passPercentage: projects.passPercentage,
       publishedLevelCount: projects.publishedLevelCount,
       levelReviewStatus: projects.levelReviewStatus,
+      kota: projects.kota,
       pembuatName: users.name,
     })
     .from(projects)
@@ -631,6 +637,25 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
 
     return { success: true, message: "Proyek ditarik dari publikasi dan kembali menjadi Draf." };
   })
+  // Ubah tempat paket dipakai (Ketua Tim), kapan saja termasuk setelah terbit: Yerusalem atau satu kota sekitar.
+  // Soal di Bank Soal tidak berubah; gedung langsung membaca tempat yang baru (daftar paket di-cache ulang).
+  .patch("/:id/tempat", async ({ params: { id }, body, user }) => {
+    if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+    const projectId = Number(id);
+    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+    if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
+    if (project.type !== "GAME") return new Response(JSON.stringify({ error: "Tempat hanya untuk Paket Soal." }), { status: 400 });
+    const tempat = bacaTempat((body as any)?.kota, project.gameType);
+    if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
+    if (tempat.kota === project.kota) return { success: true, kota: tempat.kota };
+    await db.update(projects).set({ kota: tempat.kota }).where(eq(projects.id, projectId));
+    clearPaketKota();
+    const message = `Tempat Paket Soal "${project.title}" diubah Ketua Tim: sekarang dipakai di ${namaTempat(tempat.kota)} (sebelumnya ${namaTempat(project.kota)}).`;
+    // Pembuat dan Pakar diberi tahu (kecuali Ketua sendiri, mis. penyusun paket awal)
+    const penerima = [project.idPembuat, project.idPakar].filter((u): u is number => !!u && u !== Number(user.id));
+    if (penerima.length) await db.insert(notifications).values([...new Set(penerima)].map((userId) => ({ userId, message, projectId })));
+    return { success: true, kota: tempat.kota };
+  })
   // Update Project Info (Ketua Tim - specifically for Edit button in DRAFT)
   .patch("/:id", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
@@ -668,6 +693,11 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (passPercentage === null) {
       return new Response(JSON.stringify({ error: "Nilai minimal lulus harus berupa angka bulat 1–100" }), { status: 400 });
     }
+    // Tempat paket: tidak dikirim = tetap; dikirim = dibaca ulang (bentuk soal bisa berubah saat Draf)
+    const finalGameType = projectType === "GAME" ? (gameType || project.gameType) : null;
+    const tempat = projectType !== "GAME" ? { kota: null }
+      : (body as any).kota === undefined ? bacaTempat(project.kota, finalGameType) : bacaTempat((body as any).kota, finalGameType);
+    if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
 
     await db.update(projects).set({
       title: String(title).trim(),
@@ -679,7 +709,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       deadline: deadline ? new Date(deadline) : project.deadline,
       idPembuat: newPembuat,
       idPakar: newPakar,
-      passPercentage
+      passPercentage,
+      kota: tempat.kota
     }).where(eq(projects.id, projectId));
 
     // PIC yang baru ditunjuk mendapat notifikasi penugasan
