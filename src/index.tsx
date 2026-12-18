@@ -56,6 +56,7 @@ import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
 import { panduanTimRoutes } from "./routes/panduanTim";
 import { akunRoutes } from "./routes/akun";
 import { lupaPasswordRoutes } from "./routes/lupaPassword";
+import { balasanHalamanError, inginHalaman } from "./views/pages/HalamanErrorPage";
 import { authCookieOptions } from "./utils/authCookie";
 
 // Header keamanan untuk semua balasan (halaman, API, file statis):
@@ -168,6 +169,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .onError(({ code, error, set, request }) => {
     if (code === 'NOT_FOUND') {
       set.status = 404;
+      // Dibuka di browser: halaman "tidak ditemukan"; API dan file tetap JSON
+      if (inginHalaman(request)) return balasanHalamanError(404);
       return {
         status: 404,
         error: "Resource not found",
@@ -202,6 +205,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }
     console.error(`[Error ${code}] ${where}:`, error);
     set.status = 500;
+    if (inginHalaman(request)) return balasanHalamanError(500);
     return {
       status: 500,
       error: "Terjadi kesalahan di server. Silakan coba lagi.",
@@ -700,15 +704,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const projectId = Number(params.id);
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project || project.type !== "MATERI") {
-      set.status = 404;
-      return "Materi tidak ditemukan";
+      return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Kota Logos.");
     }
     // Materi yang belum terbit hanya boleh dibuka akun tim (peran dicek dari database); pemain dan tamu mendapat 404
     if (project.status !== "PUBLISHED") {
       const [viewer] = user ? await db.select({ role: users.role }).from(users).where(eq(users.id, Number((user as any).id))) : [];
       if (!viewer || viewer.role === "USER") {
-        set.status = 404;
-        return "Materi tidak ditemukan";
+        return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Kota Logos.");
       }
     }
     const contents = await db.select().from(materiContents).where(eq(materiContents.projectId, projectId)).orderBy(materiContents.sortOrder);
@@ -826,8 +828,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .get("/tangga/:code", async ({ params, jwt, cookie, set }) => {
     const code = String(params.code || "").toUpperCase();
     if (!isRoomCode(code)) {
-      set.status = 404;
-      return "Kode ruang tidak valid";
+      return balasanHalamanError(404, "Kode ruang Menara Pantau ini tidak valid. Minta tautan baru kepada tuan rumah, atau buat ruang sendiri di Menara Pantau.");
     }
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     if (!payload) {

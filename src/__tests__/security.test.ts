@@ -1,6 +1,7 @@
 // Tes keamanan API. Butuh server yang sedang berjalan (bun run dev) dan JWT_SECRET di .env,
 // sama seperti users.test.ts. Tes ini tidak mengubah isi database.
 import { describe, it, expect } from "bun:test";
+import { HalamanErrorPage, inginHalaman } from "../views/pages/HalamanErrorPage";
 
 const BASE_URL = `http://127.0.0.1:${Number(process.env.PORT) || 8000}`;
 const XSS = `<img src=x onerror=alert(1)>`;
@@ -35,6 +36,45 @@ describe("Pesan error tidak membocorkan detail server", () => {
   it("JSON rusak dibalas 400", async () => {
     const res = await post("/api/auth/login", "{rusak");
     expect(res.status).toBe(400);
+  });
+
+  const bukaHalaman = (path: string) => fetch(BASE_URL + path, { headers: { Accept: "text/html,application/xhtml+xml" } });
+
+  it("alamat halaman yang tidak ada menampilkan halaman 404 Logos LAB, bukan teks teknis", async () => {
+    for (const path of ["/halaman-tidak-ada", "/kota/tidak-ada", "/materi/999999999", "/tangga/!!"]) {
+      const res = await bukaHalaman(path);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      const html = await res.text();
+      expect(html).toContain("Halaman tidak ditemukan");
+      expect(html).not.toContain("NOT_FOUND");
+    }
+  });
+
+  it("API, file, dan permintaan tanpa Accept HTML yang tidak ada tetap dibalas JSON 404", async () => {
+    for (const res of [await bukaHalaman("/api/tidak-ada"), await fetch(BASE_URL + "/halaman-tidak-ada"), await bukaHalaman("/public/tidak-ada.png")]) {
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type") ?? "").not.toContain("text/html");
+    }
+  });
+
+  it("halaman error 500 tidak memuat rincian error, dan pesan tambahan di-escape", () => {
+    const html = HalamanErrorPage({ jenis: 500 });
+    expect(html).toContain("Terjadi gangguan");
+    expect(html).toContain("Muat Ulang");
+    expect(HalamanErrorPage({ jenis: 404, pesan: "<script>x</script>" })).not.toContain("<script>x</script>");
+  });
+
+  it("hanya permintaan halaman (GET, Accept HTML, bukan /api, /public, atau file) yang mendapat halaman error", () => {
+    const req = (path: string, method = "GET", accept = "text/html") => new Request("http://x" + path, { method, headers: { accept } });
+    expect(inginHalaman(req("/kota/abc"))).toBe(true);
+    expect(inginHalaman(req("/api/x"))).toBe(false);
+    expect(inginHalaman(req("/public/x"))).toBe(false);
+    expect(inginHalaman(req("/ws/kota"))).toBe(false);
+    expect(inginHalaman(req("/gambar.png"))).toBe(false);
+    expect(inginHalaman(req("/kota/abc", "POST"))).toBe(false);
+    expect(inginHalaman(req("/kota/abc", "GET", "application/json"))).toBe(false);
   });
 
   it("akses ditolak di progres materi tetap 401, bukan 500", async () => {

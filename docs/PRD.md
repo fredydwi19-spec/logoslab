@@ -187,6 +187,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Balasan selalu sama, baik email terdaftar maupun tidak (orang lain tidak bisa mengecek email siapa yang terdaftar). Paling banyak 3 permintaan per email dan 10 per alamat IP dalam 1 jam.
   - Akun yang dibuat dengan Google tidak punya password: email yang dikirim berisi cara masuk dengan tombol Google. Akun yang belum memverifikasi email ikut aktif setelah membuat password baru lewat tautan (emailnya terbukti miliknya).
   - Berlaku untuk semua peran (pemain dan tim).
+- [x] 15. Halaman tidak ditemukan & gangguan (keputusan pemilik 18 Des 2026):
+  - Alamat yang tidak ada (salah ketik, materi yang belum/tidak terbit, kode ruang Menara Pantau yang salah) kini menampilkan halaman **"Halaman tidak ditemukan"** bergaya Logos LAB dengan tombol **Ke Beranda** dan **Kota Logos**, bukan teks teknis.
+  - Bila server mengalami error, pengunjung melihat **"Terjadi gangguan"** dengan tombol **Muat Ulang** dan **Ke Beranda**; rincian error tetap hanya dicatat di log server.
+  - Keduanya mengajak melapor lewat tombol Masukan bila masalah terus muncul. Alamat `/dashboard/...` yang tidak ada tetap diarahkan ke dashboard pengguna (atau beranda bila belum login).
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
