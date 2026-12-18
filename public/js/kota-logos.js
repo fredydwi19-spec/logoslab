@@ -9,11 +9,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=9';
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=10';
-import { createNehemiahWall } from './kota-tembok.js?v=10';
-import { createGatekeepers } from './kota-gerbang.js?v=6';
-import { createScholarCircle } from './kota-alim.js?v=2';
+import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, ANTONIA, HERODES, GOLGOTA, KUBUR, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=10';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=11';
+import { createNehemiahWall } from './kota-tembok.js?v=11';
+import { createGatekeepers } from './kota-gerbang.js?v=7';
+import { createScholarCircle } from './kota-alim.js?v=3';
 import { createDuelArena } from './kota-duel.js?v=1';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
@@ -421,7 +421,8 @@ const PATHS = {
   lembah: [P0, [-20, 40], [-40, 80], [-47, 101], [-46, 130], [PASTURE.x, PASTURE.z]],
   ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR],
   penyalin: [[-11.3, -66], [SCRIBE_HALL.x + SCRIBE_HALL.half + 0.4, -66]], // berhenti di pintu Rumah Penyalin
-  tembok: [[-62, 22], [-84, 21], [NEHEMIA_YARD.x + 3, NEHEMIA_YARD.z + 2]]  // dari Kota Atas ke halaman kerja Tembok Nehemia
+  tembok: [[-62, 22], [-84, 21], [NEHEMIA_YARD.x + 3, NEHEMIA_YARD.z + 2]], // dari Kota Atas ke halaman kerja Tembok Nehemia
+  golgota: [[43, -152], [10, -160], [-30, -154], [-55, -136], [KUBUR.x + 9, KUBUR.z - 1]] // dari luar Gerbang Domba ke Golgota dan kubur di taman
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
@@ -524,16 +525,26 @@ function starMesh() {
 // di atap), 'kubah' (kubah kecil di atap), 'el' (blok kedua lebih rendah di samping, denah huruf L).
 // Warna lumpur: oker, pasir, tanah tua, kapur putih; sebagian rumah tetap batu kapur Yerusalem (plester krem).
 const MUD_TONES = [[1.0, 0.96, 0.9], [1.1, 1.08, 1.02], [0.88, 0.8, 0.7], [1.24, 1.24, 1.22]];
-const HOUSE_SHAPES = ['blok', 'menara', 'loteng', 'kubah', 'el'];
+// Kota Bawah dan Kota Daud (rakyat biasa): rumah tanah liat dan batu kapur sederhana; kubah jarang (baru umum berabad-abad kemudian)
+const HOUSE_SHAPES = ['blok', 'menara', 'loteng', 'el'];
+// Kota Atas (bukit barat, tempat tinggal imam dan orang kaya): rumah batu kapur bertingkat, sering dengan halaman berpagar
+const STONE_SHAPES = ['halaman', 'halaman', 'loteng', 'blok'];
+const upperCity = (x, z) => z > -58 && z < 100 && x < 2 + (z + 70) * 0.123 - 14; // barat Lembah Tiropeon
 const lighter = (tone) => tone.map((c) => c * 1.02);
 const holeMat = mat(0x24190F);
+function stoneLook(pick) {
+  // Batu kapur berplester (dua warna) atau batu potong (rumah orang kaya)
+  if (pick < 0.4) return { wall: surf('plester', LIME), trim: surf('plester2', [1.1, 1.08, 1.04]), stone: true };
+  if (pick < 0.75) return { wall: surf('plester2', LIME2), trim: surf('plester', [1.06, 1.05, 1.02]), stone: true };
+  return { wall: surf('batu-bait', [1.12, 1.07, 1.0]), trim: surf('plester2', [1.1, 1.08, 1.04]), stone: true };
+}
 function wallLook(pick) {
   // pick 0..1: 0-0.78 lumpur (4 warna), sisanya batu kapur
   if (pick < 0.78) {
     const tone = MUD_TONES[Math.floor(pick / 0.78 * MUD_TONES.length) % MUD_TONES.length];
     return { wall: surf('lumpur', tone), trim: surf('plester2', lighter(tone)) };
   }
-  return { wall: surf(pick < 0.9 ? 'plester' : 'plester2', pick < 0.9 ? LIME : LIME2), trim: surf('plester2', [1.1, 1.08, 1.04]) };
+  return stoneLook(pick < 0.9 ? 0.2 : 0.6);
 }
 // Kotak yang mengecil ke atas sebesar `t` meter di tiap sisi
 function taperBox(w, h, d, t, tile = 2.2) {
@@ -545,7 +556,7 @@ function taperBox(w, h, d, t, tile = 2.2) {
 }
 // Blok dinding lumpur: badan miring, pembatas atap rendah, atap datar. Mengembalikan fungsi letak permukaan depan.
 function mudBlock(g, look, w, h, d, x = 0, z = 0, y = 0) {
-  const t = Math.min(0.22, h * 0.035);
+  const t = look.stone ? 0 : Math.min(0.22, h * 0.035); // dinding batu tegak lurus
   g.add(solid(taperBox(w, h, d, t), look.wall, x, y + h / 2, z));
   const tw = w - 2 * t, td = d - 2 * t, ph = 0.38, pt = 0.24;
   g.add(solid(boxGeo(tw - 0.1, 0.12, td - 0.1, 2.2), look.trim, x, y + h + 0.02, z)); // atap datar
@@ -569,7 +580,8 @@ function mudWindow(g, look, x, y, z, size = 0.6, tri = true, rotY = 0) {
   }
 }
 // Ujung balok kayu atap yang menonjol dari dinding depan
-function beamEnds(g, xs, y, z) {
+function beamEnds(g, xs, y, z, look) {
+  if (look && look.stone) return; // rumah batu: ujung balok tertutup plester
   xs.forEach((bx) => {
     const m = solid(new THREE.CylinderGeometry(0.07, 0.08, 0.55, 6), surf('kayu', 0x9A8A78), bx, y, z + 0.18);
     m.rotation.x = Math.PI / 2 + 0.12; g.add(m);
@@ -590,30 +602,45 @@ function houseShell(g, w, h, d, opts = {}) {
     const by = h + 0.55;
     g.add(solid(boxGeo(tw * 0.8, 0.8, 0.1, 1.5), look.trim, 0, by, tf(by) + 0.02));
     [-tw * 0.25, 0, tw * 0.25].forEach((wx) => g.add(solid(new THREE.BoxGeometry(0.28, 0.4, 0.06), holeMat, wx, by + 0.05, tf(by) + 0.07)));
-    beamEnds(g, [-tw * 0.3, 0, tw * 0.3], by - 0.55, tf(by - 0.55));
+    beamEnds(g, [-tw * 0.3, 0, tw * 0.3], by - 0.55, tf(by - 0.55), look);
     windows = windows.filter((wx) => Math.abs(wx) > tw / 2 + 0.6);
     if (!windows.length) windows = [-(tw / 2 + (w / 2 - tw / 2) / 2), tw / 2 + (w / 2 - tw / 2) / 2];
-    beamEnds(g, beams.filter((bx) => Math.abs(bx) > tw / 2 + 0.2), h - 0.45, front(h - 0.45));
+    beamEnds(g, beams.filter((bx) => Math.abs(bx) > tw / 2 + 0.2), h - 0.45, front(h - 0.45), look);
   } else {
-    beamEnds(g, beams, h - 0.45, front(h - 0.45));
+    beamEnds(g, beams, h - 0.45, front(h - 0.45), look);
   }
   if (shape === 'loteng') {
     // Kamar kecil di atap bagian belakang
     const lw = w * 0.45, ld = d * 0.45, lh = 2.1, lx = w / 2 - lw / 2 - 0.35, lz = -d / 2 + ld / 2 + 0.35;
     const lf = mudBlock(g, look, lw, lh, ld, lx, lz, h);
     mudWindow(g, look, lx, h + 1.1, lf(h + 1.1), 0.45, false);
-    beamEnds(g, [lx - lw / 4, lx + lw / 4], h + lh - 0.35, lf(h + lh - 0.35));
+    beamEnds(g, [lx - lw / 4, lx + lw / 4], h + lh - 0.35, lf(h + lh - 0.35), look);
   }
   if (shape === 'kubah') g.add(solid(worldUV(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 2), look.trim, -w * 0.12, h + 0.08, -d * 0.08));
   if (shape === 'el') {
     // Blok kedua yang lebih rendah di sisi kanan, sedikit mundur
     const ew = opts.elW, ed = d * 0.7, eh = h * 0.72, ex = w / 2 + ew / 2 - 0.15, ez = -d * 0.15;
     const ef = mudBlock(g, look, ew, eh, ed, ex, ez);
-    mudWindow(g, look, ex, eh * 0.55, ef(eh * 0.55), 0.5);
-    beamEnds(g, [ex - ew / 4, ex + ew / 4], eh - 0.4, ef(eh - 0.4));
+    mudWindow(g, look, ex, eh * 0.55, ef(eh * 0.55), 0.5, !look.stone);
+    beamEnds(g, [ex - ew / 4, ex + ew / 4], eh - 0.4, ef(eh - 0.4), look);
+  }
+  if (shape === 'halaman') {
+    // Halaman tengah berpagar tembok di depan rumah (rumah orang kaya di Kota Atas), gerbang di tengah
+    const cd = opts.court, wh = 2.4, wt = 0.4, z0 = d / 2, gap = 1.8;
+    g.add(solid(boxGeo(w - 0.2, 0.1, cd, 2.5), surf('jalan', 0xEFE4CF), 0, 0.05, z0 + cd / 2)); // lantai batu halaman
+    [-1, 1].forEach((sd) => g.add(solid(boxGeo(wt, wh, cd, 2.2), look.wall, sd * (w / 2 - wt / 2), wh / 2, z0 + cd / 2)));
+    const half = (w - gap) / 2;
+    [-1, 1].forEach((sd) => g.add(solid(boxGeo(half, wh, wt, 2.2), look.wall, sd * (gap / 2 + half / 2), wh / 2, z0 + cd - wt / 2)));
+    g.add(solid(boxGeo(gap + 0.8, 0.35, wt + 0.1, 1.5), look.trim, 0, wh + 0.2, z0 + cd - wt / 2)); // ambang gerbang
+    g.add(solid(new THREE.BoxGeometry(gap, wh - 0.2, 0.08), mat(0x3A2C20), 0, (wh - 0.2) / 2, z0 + cd - wt - 0.05)); // daun pintu kayu
   }
   const winY = Math.min(h * 0.55, h - 1.3);
-  windows.forEach((wx) => mudWindow(g, look, wx, winY, front(winY), opts.winSize || 0.6));
+  windows.forEach((wx) => mudWindow(g, look, wx, winY, front(winY), opts.winSize || 0.6, !look.stone));
+  if (h > 5.2) {
+    // Rumah bertingkat: deretan jendela lantai atas
+    const upY = h - 1.15;
+    [-w / 3, 0, w / 3].forEach((wx) => mudWindow(g, look, wx, upY, front(upY), 0.45, false));
+  }
   // Jendela kecil di dinding belakang dan samping kiri supaya rumah tidak tampak polos dari arah lain
   const inset = (yy) => d / 2 - front(yy); // seberapa jauh dinding masuk pada ketinggian yy
   const sideY = winY + 0.3;
@@ -625,7 +652,7 @@ function houseShell(g, w, h, d, opts = {}) {
     g.add(solid(new THREE.BoxGeometry(1.05, 2.0, 0.06), holeMat, opts.door, 1.0, front(1.0) + 0.07));
   }
   if (opts.stairs) {
-    // Tangga lumpur di sisi kanan menuju atap
+    // Tangga di sisi kanan menuju atap
     for (let i = 0; i < 6; i++) g.add(solid(boxGeo(0.9, (i + 1) * (h / 6), 0.7, 2.2), look.wall, w / 2 + 0.45, (i + 1) * (h / 12), d / 2 - 0.4 - i * 0.7));
   }
 }
@@ -637,7 +664,7 @@ function building(place, x, z, faceX, faceZ, index) {
   const decor = place.kind === 'HIASAN';
   const soon = place.kind === 'SOON' || decor;
   const w = 6, d = 5, h = soon ? 3.6 : 4.4;
-  const look = soon && !decor ? { wall: surf('plester', LIME_DIM), trim: surf('plester2', LIME_DIM) } : wallLook(((index * 37) % 100) / 100);
+  const look = soon && !decor ? { wall: surf('plester', LIME_DIM), trim: surf('plester2', LIME_DIM) } : (place.region === 'Kota Atas' ? stoneLook(((index * 53) % 100) / 100) : wallLook(((index * 37) % 100) / 100));
   const plaster = look.wall;
   houseShell(g, w, h, d, { look, stairs: !soon && index % 3 !== 1 });
   // Pintu kayu dengan ambang batu
@@ -1128,6 +1155,148 @@ const PEN = { x: REGIONS[1].x, z: REGIONS[1].z };
   sign.position.set(x, groundHeight(x, z) + 6, z); sign.scale.multiplyScalar(0.8); scene.add(sign);
 });
 
+// ---------- Bangunan sejarah (hiasan, tidak bisa dimasuki) ----------
+// Benteng Antonia, Istana Herodes, Golgota, dan kubur di taman. Letak dan alasannya di kota-tempat.js.
+const rectBase = (r) => Math.max(...[[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]].map(([x, z]) => groundHeight(x, z)));
+// Gigi benteng di tepi atap sebuah blok (cx, cz = pusat blok di dalam grup)
+function crenels(g, m, w, d, y, cx = 0, cz = 0) {
+  const step = 1.6;
+  for (let x = -w / 2 + 0.4; x <= w / 2 - 0.4 + 1e-6; x += step) [-1, 1].forEach((sd) => g.add(solid(boxGeo(0.8, 0.8, 0.5, 2), m, cx + x, y + 0.4, cz + sd * (d / 2 - 0.25))));
+  for (let z = -d / 2 + 0.4 + step; z <= d / 2 - 0.4 - step + 1e-6; z += step) [-1, 1].forEach((sd) => g.add(solid(boxGeo(0.5, 0.8, 0.8, 2), m, cx + sd * (w / 2 - 0.25), y + 0.4, cz + z)));
+}
+// Menara persegi berlubang panah di keempat sisinya
+function squareTower(g, m, x, z, s, h) {
+  g.add(solid(boxGeo(s, h, s, 2.5), m, x, h / 2, z));
+  crenels(g, m, s, s, h, x, z);
+  for (let y = h * 0.45; y < h - 1.5; y += 3.2) {
+    g.add(solid(new THREE.BoxGeometry(0.3, 1.1, 0.06), holeMat, x, y, z + s / 2 + 0.03));
+    g.add(solid(new THREE.BoxGeometry(0.3, 1.1, 0.06), holeMat, x, y, z - s / 2 - 0.03));
+    g.add(solid(new THREE.BoxGeometry(0.06, 1.1, 0.3), holeMat, x + s / 2 + 0.03, y, z));
+    g.add(solid(new THREE.BoxGeometry(0.06, 1.1, 0.3), holeMat, x - s / 2 - 0.03, y, z));
+  }
+}
+// Batu alam tidak rata: bola yang permukaannya digeser acak (posisi sama selalu bergeser sama, jadi tidak retak)
+function rockGeo(r, rough = 0.22, tile = 3) {
+  const geo = new THREE.IcosahedronGeometry(r, 3);
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 1.7 + v.z * 0.9) * Math.cos(v.y * 2.1 - v.x * 0.6) + 0.5 * Math.sin(v.z * 3.3 + v.y * 1.3);
+    v.multiplyScalar(1 + rough * n * 0.6);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return worldUV(geo, tile);
+}
+function landmarkSign(lines, x, y, z) {
+  const sign = label(lines, { bg: 'rgba(18,24,88,0.88)', sub: '#FFC107' });
+  sign.position.set(x, y, z); sign.scale.multiplyScalar(0.85); scene.add(sign);
+}
+
+// Benteng Antonia: benteng batu persegi dengan empat menara sudut; menara tenggara (menghadap Bait Allah) paling tinggi.
+// Josefus menulis tentara Romawi mengawasi pelataran Bait Allah dari sini (bdk. Kisah Para Rasul 21:31-35).
+(function antonia() {
+  const r = ANTONIA, w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, y = rectBase(r);
+  const stone = surf('tembok', [1.02, 0.98, 0.92]);
+  const g = new THREE.Group();
+  g.add(solid(boxGeo(w, 8, d, 2.5), stone, 0, -4, 0)); // fondasi di lereng
+  const h = 9;
+  g.add(solid(boxGeo(w - 3, h, d - 3, 2.5), stone, 0, h / 2, 0));
+  crenels(g, stone, w - 3, d - 3, h);
+  [[-1, -1, 15], [1, -1, 15], [-1, 1, 15], [1, 1, 20]].forEach(([sx, sz, th]) => squareTower(g, stone, sx * (w / 2 - 2.5), sz * (d / 2 - 2.5), 5, th));
+  // Jendela sempit di kedua sisi panjang dan gerbang beratap lengkung di sisi barat (menghadap kota)
+  for (let x = -w / 2 + 7; x <= w / 2 - 7; x += 2.4) [-1, 1].forEach((sd) => g.add(solid(new THREE.BoxGeometry(0.4, 1.3, 0.06), holeMat, x, 6, sd * ((d - 3) / 2 + 0.03))));
+  g.add(solid(new THREE.BoxGeometry(0.06, 3.6, 2.8), holeMat, -(w - 3) / 2 - 0.03, 1.8, 0));
+  g.add(solid(boxGeo(0.4, 0.5, 3.6, 1.5), surf('batu-bait'), -(w - 3) / 2 - 0.1, 3.8, 0));
+  // Panji merah Romawi di menara tenggara
+  const pole = solid(boxGeo(0.12, 4, 0.12, 1), surf('kayu'), w / 2 - 2.5, 22, d / 2 - 2.5); g.add(pole);
+  const flag = solid(new THREE.BoxGeometry(1.6, 1.1, 0.04), mat(0x8E2B22), w / 2 - 2.5 + 0.86, 23.2, d / 2 - 2.5); g.add(flag);
+  g.add(solid(new THREE.BoxGeometry(1.6, 0.14, 0.05), mat(0xC9A227), w / 2 - 2.5 + 0.86, 22.6, d / 2 - 2.5));
+  g.position.set(cx, y, cz);
+  scene.add(g); solids.push(g);
+  addBox(cx, cz, w / 2 + 0.3, d / 2 + 0.3);
+  landmarkSign(['BENTENG ANTONIA', 'Markas tentara Romawi'], cx, y + 26, cz);
+})();
+
+// Istana Herodes: kompleks bertembok di tepi barat Kota Atas. Tiga menara di sisi utara (Hipikus, Fasael, Mariamne),
+// sayap utara dan selatan, dan taman di halaman tengah dengan kolam dan pohon kurma. Gerbang di sisi timur.
+(function herodes() {
+  const r = HERODES, w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, y = rectBase(r);
+  const ashlar = surf('batu-bait', [1.14, 1.09, 1.02]), stone = surf('tembok', [1.05, 1.0, 0.94]), plaster = surf('plester', LIME);
+  const g = new THREE.Group();
+  g.add(solid(boxGeo(w, 8, d, 2.5), ashlar, 0, -4 + 0.1, 0)); // fondasi dan lantai halaman
+  const wh = 6, wt = 1;
+  // Tembok keliling (gerbang di tengah sisi timur)
+  [-1, 1].forEach((sz) => g.add(solid(boxGeo(w, wh, wt, 2.5), ashlar, 0, wh / 2, sz * (d / 2 - wt / 2))));
+  g.add(solid(boxGeo(wt, wh, d, 2.5), ashlar, -(w / 2 - wt / 2), wh / 2, 0));
+  const gate = 3.2, seg = (d - gate) / 2;
+  [-1, 1].forEach((sz) => g.add(solid(boxGeo(wt, wh, seg, 2.5), ashlar, w / 2 - wt / 2, wh / 2, sz * (gate / 2 + seg / 2))));
+  g.add(solid(boxGeo(wt + 0.2, 1.6, gate + 0.6, 2), ashlar, w / 2 - wt / 2, wh - 0.8, 0)); // ambang gerbang
+  g.add(solid(new THREE.BoxGeometry(0.1, wh - 1.6, gate), mat(0x3A2C20), w / 2 - wt - 0.1, (wh - 1.6) / 2, 0)); // daun pintu
+  // Sayap utara (tinggi) dan sayap selatan, berplester putih dengan deretan jendela
+  const nd = 7, nh = 10, sd = 6, sh = 8;
+  g.add(solid(boxGeo(w - 2, nh, nd, 2.5), plaster, 0, nh / 2, -d / 2 + 1 + nd / 2));
+  g.add(solid(boxGeo(w - 2, sh, sd, 2.5), plaster, 0, sh / 2, d / 2 - 1 - sd / 2));
+  for (let x = -w / 2 + 3; x <= w / 2 - 3; x += 2.6) {
+    [3, 7].forEach((wy) => g.add(solid(new THREE.BoxGeometry(0.7, 1.2, 0.06), holeMat, x, wy, -d / 2 + 1 + nd + 0.03)));
+    [3, 6].forEach((wy) => g.add(solid(new THREE.BoxGeometry(0.7, 1.2, 0.06), holeMat, x, wy, d / 2 - 1 - sd - 0.03)));
+  }
+  // Serambi bertiang di depan kedua sayap, menghadap taman
+  for (let x = -w / 2 + 2.5; x <= w / 2 - 2.5; x += 2.2) [[-d / 2 + 1 + nd + 1.2, 4.2], [d / 2 - 1 - sd - 1.2, 4.2]].forEach(([z, ch]) => g.add(solid(worldUV(new THREE.CylinderGeometry(0.22, 0.26, ch, 10), 1.5), ashlar, x, ch / 2, z)));
+  [-d / 2 + 1 + nd + 1.2, d / 2 - 1 - sd - 1.2].forEach((z) => g.add(solid(boxGeo(w - 4, 0.35, 0.7, 2), ashlar, 0, 4.35, z)));
+  // Tiga menara di sisi utara, menonjol keluar tembok
+  [[-9, 5, 15], [0, 6, 19], [9, 4.5, 13]].forEach(([tx, s, th]) => squareTower(g, stone, tx, -d / 2 - s / 2 + 1.5, s, th));
+  // Taman: rumput, kolam persegi
+  const gz0 = -d / 2 + 1 + nd + 2, gz1 = d / 2 - 1 - sd - 2;
+  const lawn = solid(new THREE.BoxGeometry(w - 6, 0.08, gz1 - gz0), mat(0x7E8F4A), 0, 0.15, (gz0 + gz1) / 2); g.add(lawn);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.2), mat(C.water, { transparent: true, opacity: 0.88 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, 0.22, (gz0 + gz1) / 2); g.add(water);
+  g.add(solid(boxGeo(5.6, 0.25, 2.8, 1.5), ashlar, 0, 0.13, (gz0 + gz1) / 2));
+  g.position.set(cx, y, cz);
+  scene.add(g); solids.push(g);
+  [[-8, 0], [8, 0]].forEach(([px, pz]) => prop('kurma', 7, cx + px, cz + (gz0 + gz1) / 2 + pz, 0, y + 0.2));
+  addBox(cx, cz, w / 2 + 0.3, d / 2 + 0.3);
+  addBox(cx, r.z0 - 2, w / 2 - 2, 3.5); // menara di sisi utara
+  landmarkSign(['ISTANA HERODES', 'Kota Atas'], cx, y + 23, cz);
+})();
+
+// Golgota: bukit batu kecil di luar tembok dengan tiga salib kayu yang kosong (Yohanes 19:17-18)
+(function golgota() {
+  const { x, z } = GOLGOTA, y = groundHeight(x, z);
+  const mound = solid(rockGeo(9, 0.2, 4), surf('batu-bait', [0.95, 0.9, 0.82]), x, y - 0.6, z);
+  mound.scale.set(1, 0.45, 0.85); scene.add(mound); solids.push(mound);
+  const g = new THREE.Group(), wood = surf('kayu', 0xB8A68E);
+  [[-2.8, 3.6], [0, 4.4], [2.8, 3.6]].forEach(([cx, ch]) => {
+    g.add(solid(boxGeo(0.26, ch, 0.26, 1), wood, cx, ch / 2, 0));
+    g.add(solid(boxGeo(1.9, 0.22, 0.22, 1), wood, cx, ch * 0.74, 0));
+  });
+  g.position.set(x, y + 3.9, z);
+  g.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); // menghadap ke kota
+  scene.add(g);
+  colliders.push({ x, z, r: 8.6 });
+  landmarkSign(['GOLGOTA', 'Yohanes 19:17'], x, y + 12, z);
+})();
+
+// Kubur di taman: tebing batu dengan pintu kubur rendah dan batu bundar yang sudah terguling; pohon zaitun di sekitarnya
+// (Yohanes 19:41-42; Matius 28:2, 6)
+(function kubur() {
+  const { x, z } = KUBUR, y = groundHeight(x, z);
+  const g = new THREE.Group(), rock = surf('batu-bait', [0.86, 0.82, 0.76]);
+  const cliff = solid(rockGeo(5, 0.25, 3), rock, 0, 1.2, -2.2); // bukit batu (sebagian di bawah tanah)
+  cliff.scale.set(1.15, 0.85, 0.75); g.add(cliff);
+  g.add(solid(boxGeo(4.2, 2.6, 0.6, 2), rock, 0.3, 1.3, 1.1)); // muka batu yang dipahat rata
+  g.add(solid(new THREE.BoxGeometry(1.1, 1.6, 0.06), holeMat, 0.6, 0.8, 1.42)); // pintu kubur
+  const stoneDisc = solid(worldUV(new THREE.CylinderGeometry(1.15, 1.15, 0.4, 24), 1.5), rock, -1.6, 1.15, 1.9);
+  stoneDisc.rotation.x = Math.PI / 2; g.add(stoneDisc);
+  g.position.set(x, y, z);
+  g.rotation.y = Math.PI / 2; // pintu menghadap timur, ke jalan setapak
+  scene.add(g); solids.push(g);
+  addBox(x - 1, z, 2.8, 4.8);
+  [[6, -6], [7, 5], [-3, 8], [-4, -8]].forEach(([dx, dz]) => prop('zaitun', 4.2, x + dx, z + dz, dx * 0.7));
+  [[6, -6], [7, 5], [-3, 8], [-4, -8]].forEach(([dx, dz]) => colliders.push({ x: x + dx, z: z + dz, r: 0.6 }));
+  landmarkSign(['KUBUR DI TAMAN', 'Ia telah bangkit · Matius 28:6'], x + 1, y + 10, z);
+})();
+
 // ---------- Bait Allah di atas pelataran ----------
 // Pelataran batu yang ditinggikan (tembok penahan di keempat sisi), tangga di setiap sisi, serambi bertiang di tepi,
 // dan gedung Bait Suci yang menghadap ke timur (ke Bukit Zaitun) dengan mezbah di depannya.
@@ -1315,6 +1484,9 @@ function freeSpot(x, z, rad, inside = true) {
   if (BREACHES.some((b) => Math.hypot(x - b.x, z - b.z) < b.half + 8 + rad)) return false; // tempat kerja Tembok Nehemia
   if (REGIONS.some((g) => Math.hypot(g.x - x, g.z - z) < 19 + rad)) return false;
   if (Math.hypot(x - SILOAM.x, z - SILOAM.z) < 8 + rad) return false;
+  // Bangunan sejarah: Benteng Antonia, Istana Herodes (dengan menara di utaranya), Golgota, kubur di taman
+  if ([ANTONIA, { ...HERODES, z0: HERODES.z0 - 6 }].some((r) => x > r.x0 - 3 - rad && x < r.x1 + 3 + rad && z > r.z0 - 3 - rad && z < r.z1 + 3 + rad)) return false;
+  if (Math.hypot(x - GOLGOTA.x, z - GOLGOTA.z) < 12 + rad || Math.hypot(x - KUBUR.x, z - KUBUR.z) < 11 + rad) return false;
   if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
   if (nearRoad(x, z, rad + 0.5)) return false;
   if (nearLine(x, z, rad + 1)) return false;
@@ -1340,29 +1512,36 @@ function bake(group) {
   let placed = 0;
   for (let tries = 0; tries < 4000 && placed < want; tries++) {
     const x = -112 + rand() * 205, z = -142 + rand() * 278;
-    const w = 4.5 + rand() * 3, d = 4 + rand() * 3, h = 3.2 + rand() * 2.6;
-    const shape = HOUSE_SHAPES[Math.floor(rand() * HOUSE_SHAPES.length)];
+    // Kota Atas: rumah batu kapur lebih besar dan bertingkat; kawasan lain: rumah rakyat (tanah liat atau batu sederhana)
+    const atas = upperCity(x, z);
+    const w = atas ? 6.5 + rand() * 3 : 4.5 + rand() * 3, d = atas ? 5.5 + rand() * 2.5 : 4 + rand() * 3;
+    const h = atas ? 5.6 + rand() * 1.6 : 3.2 + rand() * 2.6;
+    const shape = atas ? STONE_SHAPES[Math.floor(rand() * STONE_SHAPES.length)]
+      : (rand() < 0.05 ? 'kubah' : HOUSE_SHAPES[Math.floor(rand() * HOUSE_SHAPES.length)]);
     const elW = 2.6 + rand() * 1.4;
-    const rad = Math.hypot(w + (shape === 'el' ? elW * 2 : 0), d) / 2;
+    const court = shape === 'halaman' ? 4 + rand() * 1.5 : 0;
+    const rad = Math.hypot(w + (shape === 'el' ? elW * 2 : 0), d + court * 2) / 2;
     if (!freeSpot(x, z, rad)) continue;
     const rot = rand() * Math.PI * 2;
     const c = Math.cos(rot), sn = Math.sin(rot);
-    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([lx, lz]) => groundHeight(x + lx * c + lz * sn, z - lx * sn + lz * c));
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2 + court], [-w / 2, d / 2 + court]].map(([lx, lz]) => groundHeight(x + lx * c + lz * sn, z - lx * sn + lz * c));
     const lo = Math.min(...corners), hi = Math.max(...corners);
     if (hi - lo > 2.5) continue; // terlalu curam
     const g = new THREE.Group();
-    const look = wallLook(rand());
+    const look = atas ? stoneLook(rand()) : wallLook(rand());
     // Pintu di salah satu sisi, jendela di sisi lain (rumah lebar mendapat dua jendela)
     const doorX = (rand() < 0.5 ? -1 : 1) * w / 4;
     const windows = w > 5.6 ? [-doorX * 0.4 - Math.sign(doorX) * 0.6, -doorX * 1.25].sort((a, b) => a - b) : [-doorX];
-    houseShell(g, w, h, d, { look, shape, elW, windows, door: shape === 'menara' ? 0 : doorX, winSize: 0.5 + rand() * 0.2 });
+    houseShell(g, w, h, d, { look, shape, elW, court, windows, door: shape === 'menara' ? 0 : doorX, winSize: 0.5 + rand() * 0.2 });
     g.add(solid(boxGeo(w, 4, d, 2.2), look.wall, 0, -2, 0)); // fondasi di lereng
+    if (court) g.add(solid(boxGeo(w, 4, court, 2.2), look.wall, 0, -2, d / 2 + court / 2));
     if (shape === 'el') g.add(solid(boxGeo(elW, 4, d * 0.7, 2.2), look.wall, w / 2 + elW / 2 - 0.15, -2, -d * 0.15));
     g.position.set(x, hi, z);
     g.rotation.y = rot;
     bake(g);
     addBox(x, z, w / 2 + 0.2, d / 2 + 0.2, rot);
     if (shape === 'el') { const ox = w / 2 + elW / 2 - 0.15, oz = -d * 0.15; addBox(x + ox * c + oz * sn, z - ox * sn + oz * c, elW / 2 + 0.2, d * 0.35 + 0.2, rot); }
+    if (court) { const oz = d / 2 + court / 2; addBox(x + oz * sn, z + oz * c, w / 2 + 0.2, court / 2 + 0.2, rot); }
     placed++;
   }
   baked.forEach((list, material) => {
@@ -2687,7 +2866,9 @@ const MAP_LABELS = [
   ...GATES.map((g) => [g.x, g.z, g.name, 'gerbang']),
   [GETHSEMANE.x + 2, GETHSEMANE.z + 16, 'Getsemani', 'alam'], [172, -62, 'Bukit Zaitun', 'alam'], [110, 30, 'Lembah Kidron', 'alam'],
   [16, 80, 'Lembah Tiropeon', 'alam'], [SILOAM.x - 2, SILOAM.z + 11, 'Kolam Siloam', 'alam'], [-82, 132, 'Lembah Hinom', 'alam'],
-  [PASTURE.x, PASTURE.z + 14, 'Padang Gembala', 'alam'], [IBADAT.x - 20, IBADAT.z + 4, 'Rumah Ibadat', 'kawasan']
+  [PASTURE.x, PASTURE.z + 14, 'Padang Gembala', 'alam'], [IBADAT.x - 20, IBADAT.z + 4, 'Rumah Ibadat', 'kawasan'],
+  [(ANTONIA.x0 + ANTONIA.x1) / 2, ANTONIA.z0 - 4, 'Benteng Antonia', 'kawasan'], [(HERODES.x0 + HERODES.x1) / 2, HERODES.z1 + 5, 'Istana Herodes', 'kawasan'],
+  [GOLGOTA.x, GOLGOTA.z - 12, 'Golgota', 'alam'], [KUBUR.x, KUBUR.z + 11, 'Kubur di Taman', 'alam']
 ];
 function buildBaseMap() {
   const { x0, z0, w, h, s: S } = MAP;

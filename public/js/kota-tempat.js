@@ -42,6 +42,16 @@ export const REGIONS = [
 export const SILOAM = { x: 32, z: 112 }; // Kolam Siloam di ujung selatan Kota Daud
 export const GETHSEMANE = { x: 135, z: -28 }; // Taman Getsemani di kaki Bukit Zaitun
 export const PASTURE = { x: -30, z: 168 }; // Padang Gembala di selatan kota, di seberang Lembah Hinom
+// Bangunan sejarah (hiasan, tidak bisa dimasuki), sejak 18 Des 2026:
+// - Benteng Antonia: markas tentara Romawi di sudut barat laut pelataran Bait Allah (Kisah Para Rasul 21:34-37).
+// - Istana Herodes: di tepi barat Kota Atas, dengan tiga menara di sisi utara (Hipikus, Fasael, Mariamne).
+// - Golgota dan kubur di taman: di luar tembok barat laut (Yohanes 19:17, 41-42).
+// x0..x1, z0..z1 = batas denah persegi panjang
+export const ANTONIA = { x0: 2, x1: 30, z0: -104, z1: -90 };
+export const HERODES = { x0: -88, x1: -60, z0: -44, z1: -22 };
+export const GOLGOTA = { x: -70, z: -146 };
+export const KUBUR = { x: -92, z: -130 };
+const inRect = (r, x, z, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
 // Rumah Ibadat (sinagoge) di selatan pasar, di tepi jalan ke Kota Daud: tempat gulungan kitab (materi) dibaca (Lukas 4:16-20)
 export const IBADAT = { x: 12, z: 33, faceX: 22, faceZ: 26 };
 // Halaman Para Penyalin: lapangan datar antara Pasar Kota dan Pasar Domba. Di tengahnya berdiri Rumah Penyalin, ruang
@@ -170,6 +180,10 @@ export function insideWall(x, z) {
 export function placeName(x, z) {
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 3) return { name: 'Pasar Kota', verse: 'Pusat keramaian Yerusalem, di Lembah Tiropeon' };
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 2 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 2) return { name: 'Bait Allah', verse: 'Rumah-Ku akan disebut rumah doa (Matius 21:13)' };
+  if (Math.hypot(x - GOLGOTA.x, z - GOLGOTA.z) < 14) return { name: 'Golgota', verse: 'Tempat Yesus disalibkan (Yohanes 19:17-18)' };
+  if (Math.hypot(x - KUBUR.x, z - KUBUR.z) < 12) return { name: 'Kubur di Taman', verse: 'Ia tidak ada di sini, sebab Ia telah bangkit (Matius 28:6)' };
+  if (inRect(ANTONIA, x, z, 3)) return { name: 'Benteng Antonia', verse: 'Markas tentara Romawi; Paulus dibawa ke sini (Kisah Para Rasul 21:34)' };
+  if (inRect(HERODES, x, z, 3)) return { name: 'Istana Herodes', verse: 'Istana raja; banyak ahli menduga Pilatus mengadili Yesus di sini (Markus 15:16)' };
   if (!insideWall(x, z)) {
     if (x > 95) return { name: 'Bukit Zaitun', verse: 'Taman Getsemani, tempat Yesus berdoa (Matius 26:36)' };
     return { name: 'Padang Gembala', verse: 'Tuhan adalah gembalaku (Mazmur 23:1)' };

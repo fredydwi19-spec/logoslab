@@ -4,7 +4,7 @@
 // Tempat kerja (perancah, papan mandor, papan nama) pindah ke bagian berikutnya setiap kali satu bagian pulih.
 // Ronde bisa per tingkat (soal acak dari Bank) atau per tema (satu Paket Soal terbit, semua tingkat).
 // Semua teks dari server dipasang dengan textContent.
-import { BREACHES, insideWall } from './kota-tempat.js?v=9';
+import { BREACHES, insideWall } from './kota-tempat.js?v=10';
 import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const COURSES = 20;            // lapis batu per bagian

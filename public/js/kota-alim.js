@@ -5,7 +5,7 @@
 // dibalas dengan pemahaman/ayat dan tertulis di gulungan di atas meja. Aturan dan kunci jawaban ada di server
 // (/api/kota/gulungan/*, src/utils/gulungan.ts). Diskusi bisa per tingkat (soal acak dari Bank) atau per tema
 // (semua soal satu Paket Soal terbit). Semua teks dari server dipasang dengan textContent.
-import { SCHOLARS } from './kota-tempat.js?v=9';
+import { SCHOLARS } from './kota-tempat.js?v=10';
 import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const API = '/api/kota/gulungan/';

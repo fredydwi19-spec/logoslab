@@ -14,7 +14,7 @@ import { targetPercent, monthKey, monthLabel, publishedPerMonth, averageDays, TR
 import { badgeEarned, kotaBadgeText, DISCOVERY_NAMES } from "../utils/kotaBadges";
 import { lastWeek, weekLabel, weekLabelFromKey, championText } from "../utils/weeklyChampions";
 import { missionDay, missionsForDay, addTalk, TALKABLE_NAMES, reminderText } from "../utils/dailyMissions";
-import { placeName, VISIT_PLACES, REGIONS, TEMPLE, GETHSEMANE, PASTURE, SILOAM, PLAZA, WORLD, STAIRS, groundHeight, heightAt, insideWall } from "../../public/js/kota-tempat.js";
+import { placeName, VISIT_PLACES, REGIONS, TEMPLE, GETHSEMANE, PASTURE, SILOAM, PLAZA, WORLD, STAIRS, ANTONIA, HERODES, GOLGOTA, KUBUR, groundHeight, heightAt, insideWall } from "../../public/js/kota-tempat.js";
 import { cleanChat, chatAllowed, maskBadWords, CHAT_MAX_LENGTH, CHAT_WINDOW_MAX, CHAT_MIN_GAP_MS, chatUserKey, cleanReason, newMessageId, reportAllowed, REPORT_WINDOW_MAX, REPORT_WINDOW_MS, muteActive, muteUntil, longerMute, muteText, MUTE_OPTIONS } from "../utils/chat";
 import { allowedFileTypes, saveMateriFile, isValidMateriFileUrl } from "../utils/materiUpload";
 import { lockedSeconds, recordFailure, recordSuccess, resetLoginLimiter, clientIp, MAX_FAILS_PER_ACCOUNT, MAX_FAILS_PER_IP, WINDOW_MS } from "../services/loginLimiter";
@@ -399,6 +399,19 @@ describe("misi harian Kota Logos", () => {
     expect(placeName(PLAZA.x, PLAZA.z).name).toBe("Pasar Kota");
     // Semua tempat misi ada di dalam batas dunia (server menolak posisi di luar WORLD)
     [...REGIONS, TEMPLE, GETHSEMANE, PASTURE, SILOAM].forEach((p) => expect(Math.hypot(p.x, p.z)).toBeLessThan(WORLD));
+  });
+  it("bangunan sejarah: Antonia dan Istana Herodes di dalam tembok, Golgota dan kubur di luar", () => {
+    const mid = (r: { x0: number; x1: number; z0: number; z1: number }) => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2] as const;
+    expect(placeName(...mid(ANTONIA)).name).toBe("Benteng Antonia");
+    expect(placeName(...mid(HERODES)).name).toBe("Istana Herodes");
+    expect(placeName(GOLGOTA.x, GOLGOTA.z).name).toBe("Golgota");
+    expect(placeName(KUBUR.x, KUBUR.z).name).toBe("Kubur di Taman");
+    expect(insideWall(...mid(ANTONIA))).toBe(true);
+    expect(insideWall(...mid(HERODES))).toBe(true);
+    expect(insideWall(GOLGOTA.x, GOLGOTA.z)).toBe(false); // disalibkan di luar kota (Ibrani 13:12)
+    expect(insideWall(KUBUR.x, KUBUR.z)).toBe(false);
+    expect(ANTONIA.x1).toBeLessThan(TEMPLE.x - TEMPLE.w / 2 + 12); // di sudut barat laut Bait Allah
+    expect(ANTONIA.z1).toBeLessThanOrEqual(TEMPLE.z - TEMPLE.d / 2);
   });
   it("peta kota: bukit dan lembah sesuai Yerusalem zaman Yesus", () => {
     const atas = REGIONS.find((r) => r.name === "Kota Atas")!;

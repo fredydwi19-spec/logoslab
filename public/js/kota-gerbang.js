@@ -3,7 +3,7 @@
 // di surat jalan; keempat cap = lencana "Peziarah Gerbang". Kunci jawaban dan batas waktu dicek di server.
 // "Latihan per tema": soal dari satu Paket Soal Quiz terbit (tanpa cap, tanpa XP, tidak memakai kesempatan harian).
 // Semua teks dari server dipasang dengan textContent.
-import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=9';
+import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=10';
 import { paketPicker, sumberLine } from './kota-paket.js?v=1';
 
 const API = '/api/kota/gerbang/';
