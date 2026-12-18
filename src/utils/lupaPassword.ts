@@ -42,15 +42,16 @@ export function periksaPasswordBaru(password: unknown, konfirmasi: unknown): { o
   return { ok: true };
 }
 
-// Batas permintaan email reset, disimpan di memori server (hilang saat server restart):
+// Batas permintaan email (reset password dan verifikasi), disimpan di memori server (hilang saat server restart):
 // per email 3 kali per jam (supaya kotak masuk orang tidak dibanjiri), per alamat IP 10 kali per jam.
 export const MAKS_PER_EMAIL = 3;
 export const MAKS_PER_IP = 10;
 const JENDELA_MS = 60 * 60 * 1000;
 const catatan = new Map<string, number[]>();
 
-export function bolehMinta(email: string, ip: string, now = Date.now()): boolean {
-  const kunci: [string, number][] = [[`email:${email}`, MAKS_PER_EMAIL], [`ip:${ip}`, MAKS_PER_IP]];
+// `jenis` memisahkan hitungan per fitur: "reset" (Lupa password) dan "verifikasi" (kirim ulang email verifikasi, tahap 19).
+export function bolehMinta(email: string, ip: string, now = Date.now(), jenis = "reset"): boolean {
+  const kunci: [string, number][] = [[`${jenis}:email:${email}`, MAKS_PER_EMAIL], [`${jenis}:ip:${ip}`, MAKS_PER_IP]];
   const segar = kunci.map(([k]) => (catatan.get(k) ?? []).filter((t) => now - t < JENDELA_MS));
   const boleh = kunci.every(([, maks], i) => segar[i]!.length < maks);
   if (boleh) kunci.forEach(([k], i) => catatan.set(k, [...segar[i]!, now]));
@@ -86,3 +87,6 @@ export function periksaPasswordDaftar(password: unknown): { ok: true } | { ok: f
   }
   return { ok: true };
 }
+
+// Kirim ulang email verifikasi (tahap 19): balasan sama untuk akun yang ada, tidak ada, atau sudah aktif
+export const PESAN_VERIFIKASI_TERKIRIM = "Kalau akun dengan email itu ada dan belum aktif, email verifikasi baru sudah kami kirim. Cek kotak masuk dan folder spam. Tautan berlaku 24 jam.";

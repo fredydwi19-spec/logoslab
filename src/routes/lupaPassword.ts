@@ -1,17 +1,17 @@
 import { Elysia } from "elysia";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, lte, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "../db/db";
-import { passwordResetTokens, users } from "../db/schema";
+import { passwordResetTokens, users, verificationTokens } from "../db/schema";
 import { sameOrigin } from "../utils/sameOrigin";
 import { clientIp } from "../services/loginLimiter";
-import { sendInfoAkunGoogleEmail, sendResetPasswordEmail } from "../utils/mailer";
+import { sendInfoAkunGoogleEmail, sendResetPasswordEmail, sendVerificationEmail } from "../utils/mailer";
 import { lupakanVersiSesi, naikkanVersiSesi } from "../services/sesiService";
 import {
-  MASA_BERLAKU_MENIT, PESAN_TERKIRIM, bentukTokenBenar, bolehMinta, buatToken, emailWajar, hashToken,
+  MASA_BERLAKU_MENIT, PESAN_TERKIRIM, PESAN_VERIFIKASI_TERKIRIM, bentukTokenBenar, bolehMinta, buatToken, emailWajar, hashToken,
   periksaPasswordBaru, rapikanEmail,
 } from "../utils/lupaPassword";
-import { LupaPasswordPage, ResetPasswordPage } from "../views/pages/LupaPasswordPage";
+import { KirimVerifikasiPage, LupaPasswordPage, ResetPasswordPage } from "../views/pages/LupaPasswordPage";
 
 // Lupa password (tahap 14). Alur: /lupa-password → email berisi tautan → /reset-password?token=… → password baru.
 // - Balasan permintaan selalu sama (email terdaftar atau tidak), dan email dikirim di belakang layar
@@ -50,7 +50,37 @@ async function prosesPermintaan(email: string) {
   }
 }
 
+// Kirim ulang email verifikasi (tahap 19). Hanya untuk akun berpassword yang belum aktif; token lama dibatalkan.
+async function prosesKirimUlangVerifikasi(identitas: string) {
+  const [user] = await db.select({ id: users.id, email: users.email, isVerified: users.isVerified, password: users.password })
+    .from(users).where(or(eq(users.email, identitas), eq(users.username, identitas)));
+  if (!user?.email || user.isVerified || !user.password) return;
+  const token = crypto.randomUUID();
+  await db.transaction(async (tx) => {
+    await tx.delete(verificationTokens).where(eq(verificationTokens.userId, user.id));
+    await tx.insert(verificationTokens).values({ userId: user.id, token, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) });
+  });
+  await sendVerificationEmail(user.email, token);
+}
+
 export const lupaPasswordRoutes = new Elysia()
+  .get("/kirim-verifikasi", () => halaman(KirimVerifikasiPage()))
+  // JSON { email } — boleh juga username (dari kotak Masuk). Balasan selalu sama.
+  .post("/api/auth/kirim-ulang-verifikasi", async ({ body, request, server, set }) => {
+    if (!sameOrigin(request)) { set.status = 403; return { error: "Ditolak." }; }
+    const identitas = rapikanEmail((body as any)?.email);
+    if (!identitas || identitas.length > 255 || /\s/.test(identitas) || (identitas.includes("@") && !emailWajar(identitas))) {
+      set.status = 400;
+      return { error: "Masukkan alamat email yang benar." };
+    }
+    const ip = clientIp(request, server?.requestIP(request)?.address);
+    if (!bolehMinta(identitas, ip, Date.now(), "verifikasi")) {
+      set.status = 429;
+      return { error: "Terlalu banyak permintaan untuk email ini. Coba lagi dalam 1 jam." };
+    }
+    prosesKirimUlangVerifikasi(identitas).catch((err) => console.error("[Verifikasi] Gagal mengirim ulang:", err));
+    return { pesan: PESAN_VERIFIKASI_TERKIRIM };
+  })
   .get("/lupa-password", () => halaman(LupaPasswordPage()))
   .get("/reset-password", async ({ query }) => halaman(ResetPasswordPage({ berlaku: !!(await tokenBerlaku(query.token)) })))
   .post("/api/auth/lupa-password", async ({ body, request, server, set }) => {

@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { clientIp, lockedSeconds, recordFailure, recordSuccess } from "../services/loginLimiter";
 import { authCookieOptions } from "../utils/authCookie";
 import { periksaPasswordDaftar } from "../utils/lupaPassword";
+import { KirimVerifikasiPage } from "../views/pages/LupaPasswordPage";
 
 // Hash bcrypt acak untuk menyamakan waktu cek password saat akun tidak ditemukan
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
@@ -51,7 +52,8 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       // Check if verified
       if (!user.isVerified) {
         set.status = 403;
-        return { error: "Tolong cek email Anda untuk verifikasi" };
+        // Kode ini membuat jendela Masuk menampilkan tombol "Kirim ulang email verifikasi" (tahap 19)
+        return { error: "Akunmu belum aktif. Klik tautan di email verifikasi yang kami kirim saat kamu mendaftar.", code: "BELUM_VERIFIKASI" };
       }
 
       // Generate JWT
@@ -218,7 +220,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       const existingUser = await db.select().from(users).where(eq(users.email, email));
       if (existingUser.length > 0) {
         set.status = 400;
-        return { error: "Email already exists" };
+        return { error: "Email ini sudah terdaftar. Silakan masuk, atau pakai Lupa password." };
       }
       
       const hashedPassword = await bcrypt.hash(password, 10);
@@ -252,7 +254,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         console.error("Email error, but user created:", err);
       }
       
-      return { message: "Sign up successful. Please check your email to verify your account." };
+      return { message: "Pendaftaran berhasil! Cek email kamu (juga folder spam) dan klik tautan verifikasi untuk mengaktifkan akun." };
     },
     {
       body: t.Object({
@@ -263,29 +265,23 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       }),
     }
   )
-  .get("/verify", async ({ query, set }) => {
-    const { token } = query;
-    if (!token) {
-      set.status = 400;
-      return "Token is missing";
-    }
-    
-    const [verifToken] = await db.select().from(verificationTokens).where(eq(verificationTokens.token, token as string));
-    
-    if (!verifToken) {
-      set.status = 400;
-      return "Invalid token";
-    }
-    
-    if (new Date() > new Date(verifToken.expiresAt)) {
-      set.status = 400;
-      return "Token has expired";
-    }
-    
+  // Tautan di email verifikasi. Berhasil: buka jendela Masuk dengan pesan "akun aktif".
+  // Tidak berlaku: halaman ramah untuk meminta email verifikasi baru (tahap 19).
+  .get("/verify", async ({ query }) => {
+    const tidakBerlaku = () => new Response(KirimVerifikasiPage({ tautanTidakBerlaku: true }), {
+      status: 400,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    });
+    const token = typeof query.token === "string" ? query.token : "";
+    if (!token || token.length > 255) return tidakBerlaku();
+
+    const [verifToken] = await db.select().from(verificationTokens).where(eq(verificationTokens.token, token));
+    if (!verifToken || new Date() > new Date(verifToken.expiresAt)) return tidakBerlaku();
+
     await db.update(users).set({ isVerified: true }).where(eq(users.id, verifToken.userId));
-    await db.delete(verificationTokens).where(eq(verificationTokens.id, verifToken.id));
-    
-    return Response.redirect("/?verified=true", 302);
+    await db.delete(verificationTokens).where(eq(verificationTokens.userId, verifToken.userId));
+
+    return Response.redirect("/?auth=masuk&verified=1", 302);
   })
   .get("/me", async ({ jwt, cookie, set }) => {
     const auth = cookie.auth;

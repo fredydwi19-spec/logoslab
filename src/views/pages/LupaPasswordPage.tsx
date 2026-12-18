@@ -1,7 +1,8 @@
 import { MainLayout } from "../layouts/MainLayout";
 import { MASA_BERLAKU_MENIT, PANJANG_PASSWORD_MIN } from "../../utils/lupaPassword";
 
-// Halaman "Lupa password" (tahap 14): /lupa-password (minta tautan) dan /reset-password (buat password baru).
+// Halaman "Lupa password" (tahap 14): /lupa-password (minta tautan) dan /reset-password (buat password baru);
+// juga halaman kirim ulang email verifikasi (tahap 19).
 // Tidak ada data pengguna yang dimasukkan ke HTML; pesan dari server ditampilkan dengan Alpine x-text.
 // Token dibaca browser dari alamat halaman, lalu dihapus dari alamat setelah berhasil.
 
@@ -113,3 +114,42 @@ export const ResetPasswordPage = ({ berlaku }: { berlaku: boolean }) => kerangka
       <h1 class="text-2xl font-black text-primary m-0 mb-2">Tautan tidak berlaku</h1>
       <p class="text-slate-600 text-[15px] leading-relaxed m-0 mb-5">Tautan ini sudah kedaluwarsa (lebih dari ${MASA_BERLAKU_MENIT} menit), sudah pernah dipakai, atau tidak lengkap. Minta tautan baru untuk membuat password.</p>
       <a href="/lupa-password" class="block text-center rounded-full bg-accent hover:bg-accent-hover text-white font-black uppercase tracking-wider text-sm py-3">Minta Tautan Baru</a>`);
+
+// Kirim ulang email verifikasi (tahap 19): /kirim-verifikasi, juga tampil saat tautan verifikasi tidak berlaku.
+export const KirimVerifikasiPage = ({ tautanTidakBerlaku = false }: { tautanTidakBerlaku?: boolean } = {}) => kerangka(tautanTidakBerlaku ? "Tautan Verifikasi Tidak Berlaku" : "Kirim Ulang Verifikasi", `
+      <div x-data="kirimVerifikasi()">
+        ${ikonJudul(tautanTidakBerlaku ? "bi-hourglass-bottom" : "bi-envelope-paper")}
+        <h1 class="text-2xl font-black text-primary m-0 mb-2">${tautanTidakBerlaku ? "Tautan verifikasi tidak berlaku" : "Kirim ulang email verifikasi"}</h1>
+        <p class="text-slate-600 text-[15px] leading-relaxed m-0 mb-5">${tautanTidakBerlaku
+          ? "Tautan ini sudah lewat 24 jam, sudah pernah dipakai, atau tidak lengkap. Kalau akunmu sudah aktif, langsung saja masuk. Kalau belum, minta email verifikasi baru di bawah."
+          : "Belum menerima email verifikasi setelah mendaftar? Masukkan email yang kamu pakai saat mendaftar, lalu kami kirim tautan aktivasi yang baru (berlaku 24 jam)."}</p>
+        ${kotakPesan("terkirim", "bg-success/10 text-success", "bi-envelope-check", "pesan")}
+        ${kotakPesan("galat", "bg-error/10 text-error", "bi-exclamation-circle", "galat")}
+        <form x-show="!terkirim" @submit.prevent="kirim()" class="space-y-4">
+          <label class="block">
+            <span class="block text-sm font-bold text-slate-700 mb-1.5">Email</span>
+            <input type="email" x-model="email" required maxlength="255" autocomplete="email" placeholder="nama@email.com" class="${kelasInput}">
+          </label>
+          <button type="submit" :disabled="memuat" class="${kelasTombol}"><span x-text="memuat ? 'Mengirim…' : 'Kirim Email Verifikasi'"></span></button>
+        </form>
+        <div class="mt-4">
+          <a href="/?auth=masuk" class="block text-center rounded-full bg-primary-soft text-primary hover:bg-primary/15 font-black uppercase tracking-wider text-sm py-3">Ke Halaman Masuk</a>
+        </div>
+      </div>
+      <script>
+        function kirimVerifikasi() {
+          return {
+            email: '', memuat: false, terkirim: false, pesan: '', galat: '',
+            async kirim() {
+              this.memuat = true; this.galat = '';
+              try {
+                const res = await fetch('/api/auth/kirim-ulang-verifikasi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: this.email }) });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) { this.pesan = data.pesan; this.terkirim = true; }
+                else this.galat = data.error || 'Gagal mengirim. Coba lagi.';
+              } catch (e) { this.galat = 'Tidak tersambung ke server. Periksa internet lalu coba lagi.'; }
+              this.memuat = false;
+            },
+          };
+        }
+      </script>`);

@@ -34,6 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
       authModal.classList.remove('active');
       document.body.style.overflow = '';
       if(loginError) loginError.style.display = 'none';
+      const okMasuk = document.getElementById('login-success');
+      const tombolUlang = document.getElementById('kirim-ulang-verifikasi');
+      if(okMasuk) okMasuk.style.display = 'none';
+      if(tombolUlang) tombolUlang.style.display = 'none';
       if(signupError) signupError.style.display = 'none';
       if(signupSuccess) signupSuccess.style.display = 'none';
       if(loginForm) loginForm.reset();
@@ -62,6 +66,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Dibuka dari halaman lain (/kota, /materi): ?auth=masuk atau ?auth=daftar langsung membuka jendela login/daftar
     const authParam = new URLSearchParams(window.location.search).get('auth');
+    const loginSuccess = document.getElementById('login-success');
+    const kirimUlangBtn = document.getElementById('kirim-ulang-verifikasi');
+    // Kembali dari tautan verifikasi email yang berhasil (tahap 19)
+    if (loginSuccess && new URLSearchParams(window.location.search).get('verified') === '1') {
+      loginSuccess.textContent = 'Email terverifikasi, akunmu sudah aktif. Silakan masuk.';
+      loginSuccess.style.display = 'block';
+    }
+    // Akun belum aktif: kirim ulang email verifikasi ke email/username yang diketik (balasan selalu sama)
+    if (kirimUlangBtn && loginForm) {
+      kirimUlangBtn.addEventListener('click', async () => {
+        const identitas = String(new FormData(loginForm).get('username') || '').trim();
+        kirimUlangBtn.disabled = true;
+        kirimUlangBtn.textContent = 'Mengirim...';
+        try {
+          const res = await fetch('/api/auth/kirim-ulang-verifikasi', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: identitas })
+          });
+          const data = await res.json().catch(() => ({}));
+          loginError.style.display = 'none';
+          if (res.ok) {
+            loginSuccess.textContent = data.pesan || 'Email verifikasi baru sudah dikirim.';
+            loginSuccess.style.display = 'block';
+            kirimUlangBtn.style.display = 'none';
+          } else {
+            loginError.textContent = data.error || 'Gagal mengirim. Coba lagi.';
+            loginError.style.display = 'block';
+          }
+        } catch (err) {
+          loginError.textContent = 'Terjadi kesalahan koneksi.';
+          loginError.style.display = 'block';
+        } finally {
+          kirimUlangBtn.disabled = false;
+          kirimUlangBtn.textContent = 'Kirim ulang email verifikasi';
+        }
+      });
+    }
     if (authParam === 'masuk' || authParam === 'daftar') {
       authModal.classList.add('active');
       document.body.style.overflow = 'hidden';
@@ -73,6 +115,8 @@ document.addEventListener('DOMContentLoaded', () => {
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         loginError.style.display = 'none';
+        if (loginSuccess) loginSuccess.style.display = 'none';
+        if (kirimUlangBtn) kirimUlangBtn.style.display = 'none';
         loginSubmitBtn.disabled = true;
         loginSubmitBtn.textContent = 'Memproses...';
 
@@ -95,6 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
           } else {
             loginError.textContent = result.error || 'Login gagal. Silakan coba lagi.';
             loginError.style.display = 'block';
+            if (result.code === 'BELUM_VERIFIKASI' && kirimUlangBtn) kirimUlangBtn.style.display = 'inline-block';
           }
         } catch (err) {
           console.error('Login error:', err);

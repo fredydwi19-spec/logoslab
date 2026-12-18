@@ -95,6 +95,17 @@ describe("Pesan error tidak membocorkan detail server", () => {
     expect(((await res.json()) as any).error).toBe("Password minimal 8 karakter.");
   });
 
+  it("tautan verifikasi yang tidak berlaku menampilkan halaman ramah untuk meminta email baru", async () => {
+    const res = await fetch(`${BASE_URL}/api/auth/verify?token=tidak-ada`);
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain("Tautan verifikasi tidak berlaku");
+  });
+
+  it("kirim ulang email verifikasi hanya dari situs ini sendiri", async () => {
+    expect((await post("/api/auth/kirim-ulang-verifikasi", { email: "x@example.invalid" })).status).toBe(403);
+  });
+
   it("akses ditolak di progres materi tetap 401, bukan 500", async () => {
     const res = await fetch(`${BASE_URL}/api/materi/1/progress`);
     expect(res.status).toBe(401);

@@ -139,6 +139,20 @@
   font-weight: 700;
   text-decoration: underline;
 }
+.auth-container button.tautan-kirim-ulang {
+  /* tahap 19: muncul di bawah pesan "Akunmu belum aktif" */
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1A237E;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .auth-container .catatan-google {
   font-size: 11px;
   color: #64748B;

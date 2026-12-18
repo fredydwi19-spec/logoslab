@@ -542,7 +542,9 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                 <input type="text" name="username" placeholder="Email/Username" required />
                 <input type="password" name="password" placeholder="Password" required />
                 <a href="/lupa-password">Lupa password?</a>
+                <div id="login-success" class="form-success" style="display: none; color: green; font-size: 12px; margin-bottom: 5px;"></div>
                 <div id="login-error" class="form-error" style="display: none; color: red; font-size: 12px; margin-bottom: 5px;"></div>
+                <button type="button" id="kirim-ulang-verifikasi" class="tautan-kirim-ulang" style="display: none;">Kirim ulang email verifikasi</button>
                 <button type="submit" class="primary-btn" id="login-submit-btn">Masuk</button>
               </form>
             </div>

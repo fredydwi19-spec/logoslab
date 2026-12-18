@@ -204,6 +204,11 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Formulir daftar kini mewajibkan password **minimal 8 karakter** (dulu boleh sependek apa pun), sama dengan Lupa password dan Ganti password. Kolomnya bertuliskan "Password (minimal 8 karakter)"; pesan "Password minimal 8 karakter." muncul di formulir, dan server juga menolak.
   - Akun lama dengan password pendek tetap bisa masuk; pemiliknya dianjurkan menggantinya lewat kartu Password di Pengaturan Profil.
   - Jendela Masuk/Daftar sedikit lebih tinggi dan isinya bisa digulir, sehingga pesan error tidak lagi memotong judul "Buat Akun" atau tombol Daftar.
+- [x] 19. Kirim ulang email verifikasi (keputusan pemilik 18 Des 2026, supaya pendaftar tidak terjebak bila email verifikasi tidak sampai atau lewat 24 jam):
+  - Saat masuk dengan akun yang belum aktif, jendela Masuk menampilkan "Akunmu belum aktif…" dan tautan **Kirim ulang email verifikasi** (memakai email/username yang diketik). Halaman `/kirim-verifikasi` berisi formulir email yang sama.
+  - Tautan verifikasi yang sudah lewat 24 jam, sudah dipakai, atau rusak kini menampilkan halaman **"Tautan verifikasi tidak berlaku"** dengan formulir minta email baru (dulu teks "Invalid token"/"Token has expired"). Verifikasi berhasil membuka jendela Masuk dengan pesan "Email terverifikasi, akunmu sudah aktif. Silakan masuk." (dulu tanpa pesan).
+  - Balasan selalu sama, baik akun ada, tidak ada, maupun sudah aktif. Paling banyak 3 permintaan per email dan 10 per alamat IP dalam 1 jam (terpisah dari hitungan Lupa password). Email baru membatalkan tautan lama.
+  - Pesan daftar kini berbahasa Indonesia: "Pendaftaran berhasil! Cek email kamu…" dan "Email ini sudah terdaftar. Silakan masuk, atau pakai Lupa password."
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
