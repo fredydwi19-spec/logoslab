@@ -1,6 +1,6 @@
 import { MasukanDialog } from "../components/MasukanDialog";
 import { GradasiEmas, Menorah, GarisHias } from "../components/OrnamenAlkitab";
-import { FAVICON_TAGS } from "../../utils/html";
+import { FAVICON_TAGS, escapeHtml } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
@@ -10,15 +10,16 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 
 // Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
-export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean }) {
+// kota = kunci kota sekitar (betania, betfage, betlehem, emaus, yerikho) atau kosong untuk Yerusalem; kotaName = nama tampilannya
+export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false, kota = null, kotaName = "Yerusalem" }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean; kota?: string | null; kotaName?: string }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">${FAVICON_TAGS}
-  <title>Kota Logos - Logos Lab</title>
+  <title>${kota ? escapeHtml(kotaName) + " - " : ""}Kota Logos - Logos Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/public/js/tailwind-config.js?v=3"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -361,6 +362,62 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <span class="flex flex-col items-center"><i class="bi bi-arrow-up-circle-fill text-2xl"></i>Lompat</span>
   </button>
 
+  <!-- Sedang menunggang keledai: tombol turun -->
+  <button type="button" id="kota-turun" class="hidden fixed left-1/2 -translate-x-1/2 rounded-full bg-primary-dark/85 backdrop-blur px-4 py-2 text-xs font-bold shadow-lg" style="bottom: calc(env(safe-area-inset-bottom) + 6.5rem)">
+    <i class="bi bi-arrow-down-circle-fill text-highlight mr-1"></i>Turun dari keledai
+  </button>
+
+  <!-- Tempat kisah di kota sekitar: kisah, kutipan ayat, dan rujukan (diisi kota-logos.js dengan textContent) -->
+  <div id="kota-kisah" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-kisah-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
+        <i class="bi bi-book-half text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-kisah-title" class="font-heading font-extrabold text-lg leading-tight"></h2>
+          <p id="kota-kisah-town" class="text-[11px] uppercase tracking-widest text-highlight"></p>
+        </div>
+        <button type="button" id="kota-kisah-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-kisah-body" class="p-4 overflow-y-auto space-y-3 text-sm text-white/90"></div>
+    </div>
+  </div>
+
+  <!-- Jalan ke kota lain: pilih berjalan kaki atau naik keledai -->
+  <div id="kota-jalan" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-jalan-title">
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
+        <i class="bi bi-signpost-split-fill text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-jalan-title" class="font-heading font-extrabold text-lg leading-tight"></h2>
+          <p id="kota-jalan-sub" class="text-[11px] uppercase tracking-widest text-highlight"></p>
+        </div>
+        <button type="button" id="kota-jalan-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-sm text-white/90">
+        <p id="kota-jalan-text"></p>
+        <button type="button" id="kota-jalan-kaki" class="w-full flex items-center gap-3 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-3 text-left">
+          <i class="bi bi-person-walking text-2xl text-highlight"></i>
+          <span class="flex-1"><span class="block font-bold">Jalan kaki</span><span id="kota-jalan-kaki-time" class="block text-[11px] text-white/60"></span></span>
+          <i class="bi bi-chevron-right"></i>
+        </button>
+        <button type="button" id="kota-jalan-keledai" class="w-full flex items-center gap-3 rounded-xl bg-accent hover:bg-accent-hover px-4 py-3 text-left">
+          <i class="bi bi-chevron-double-right text-2xl"></i>
+          <span class="flex-1"><span class="block font-bold">Naik keledai</span><span id="kota-jalan-keledai-time" class="block text-[11px] text-white/80"></span></span>
+          <i class="bi bi-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sedang dalam perjalanan ke kota lain -->
+  <div id="kota-pergi" class="hidden fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3 p-6 text-center" role="status" aria-live="polite">
+    <i id="kota-pergi-icon" class="bi bi-person-walking text-highlight text-5xl"></i>
+    <p id="kota-pergi-title" class="font-heading font-extrabold text-xl"></p>
+    ${GarisHias("w-48 h-4")}
+    <p id="kota-pergi-text" class="text-sm text-white/70 max-w-sm"></p>
+    <div class="w-56 h-2 rounded-full bg-white/15 overflow-hidden"><div id="kota-pergi-bar" class="h-full w-0 bg-highlight"></div></div>
+  </div>
+
   <!-- Daftar gedung: cara lain untuk masuk tanpa berjalan -->
   <div id="kota-list" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-list-title">
     <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
@@ -458,7 +515,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   <!-- Sedang memuat -->
   <div id="kota-loading" class="fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3">
     <div class="animate-pulse">${Menorah("w-16 h-16")}</div>
-    <p class="font-heading font-extrabold text-xl">Menuju Yerusalem...</p>
+    <p class="font-heading font-extrabold text-xl">Menuju ${escapeHtml(kotaName)}...</p>
     ${GarisHias("w-48 h-4")}
     <p id="kota-loading-text" class="text-sm text-white/60">Sebentar ya, dunia 3D sedang disiapkan.</p>
   </div>
@@ -486,7 +543,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=63"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=64"></script>
 </body>
 </html>`;
 }

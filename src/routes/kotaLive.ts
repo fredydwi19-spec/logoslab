@@ -8,6 +8,7 @@ import { cleanChat, chatAllowed, chatUserKey, cleanReason, newMessageId, CHAT_HI
 import { canReport, saveChatReport } from "../utils/chatReport";
 import { getMute, onMuteChange } from "../utils/chatMute";
 import { WORLD, placeName } from "../../public/js/kota-tempat.js";
+import { isDesaKey } from "../../public/js/kota-desa.js";
 import { loadKotaProgress, progressMessage, recordDiscovery, type KotaProgress } from "../services/kotaBadgeService";
 import type { DiscoveryKind } from "../utils/kotaBadges";
 import { getMissions, guestMissionState, recordTalk, recordVisit, todayMissions, type MissionUpdate } from "../services/dailyMissionService";
@@ -24,6 +25,7 @@ type Visitor = {
   socket: Socket;
   userId: number | null;
   name: string;
+  k: string; // peta: "yerusalem" atau kunci kota sekitar (kota-desa.js)
   x: number; z: number; y: number; h: number;
   lastMessageAt: number;
   moved: boolean;
@@ -57,7 +59,9 @@ export function cleanPosition(message: any) {
   let z = clamp(message?.z, -WORLD, WORLD);
   const dist = Math.hypot(x, z);
   if (dist > WORLD) { x = (x * WORLD) / dist; z = (z * WORLD) / dist; }
-  return { x: round2(x), z: round2(z), y: round2(clamp(message?.y, 0, 5)), h: round2(clamp(message?.h, -10, 10)) };
+  // k = peta tempat pemain berada (Yerusalem atau kota sekitar); nilai lain dianggap Yerusalem
+  const k = isDesaKey(message?.k) ? (message.k as string) : "yerusalem";
+  return { k, x: round2(x), z: round2(z), y: round2(clamp(message?.y, 0, 5)), h: round2(clamp(message?.h, -10, 10)) };
 }
 
 function broadcastSnapshot() {
@@ -71,7 +75,7 @@ function broadcastSnapshot() {
   const message = JSON.stringify({
     t: "snap",
     online: shown.length,
-    players: shown.map((v) => ({ i: v.socket.id, n: v.name, x: v.x, z: v.z, y: v.y, h: v.h })),
+    players: shown.map((v) => ({ i: v.socket.id, n: v.name, k: v.k, x: v.x, z: v.z, y: v.y, h: v.h })),
   });
   visitors.forEach((v) => v.socket.send(message));
 }
@@ -163,7 +167,7 @@ export const kotaLiveRoutes = new Elysia()
           }
         });
       }
-      const visitor: Visitor = { socket: ws as unknown as Socket, userId, name, x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [], lastTalkAt: 0, visit: { day: "", place: null }, visitChecking: true, kota: null };
+      const visitor: Visitor = { socket: ws as unknown as Socket, userId, name, k: "yerusalem", x: 0, z: 15, y: 0, h: Math.PI, lastMessageAt: 0, moved: false, chatTimes: [], lastTalkAt: 0, visit: { day: "", place: null }, visitChecking: true, kota: null };
       visitors.set(ws.id, visitor);
       const muted = userId !== null ? await getMute(userId).catch(() => null) : null;
       ws.send(JSON.stringify({ t: "hi", you: ws.id, shown: userId !== null, u: userId !== null ? chatUserKey(userId) : null, muted }));
@@ -240,6 +244,7 @@ export const kotaLiveRoutes = new Elysia()
       visitor.lastMessageAt = now;
       if (message?.t !== "pos") return;
       Object.assign(visitor, cleanPosition(message), { moved: true });
+      if (visitor.k !== "yerusalem") return; // misi kunjungan dan Lencana Peziarah memakai tempat di Yerusalem
       checkVisit(visitor).catch((err) => console.error("Misi kunjungan gagal:", err));
       discover(visitor, "TEMPAT", placeName(visitor.x, visitor.z).name).catch((err) => console.error("Catatan tempat gagal:", err));
     },

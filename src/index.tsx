@@ -43,6 +43,7 @@ import { MateriViewer, MateriViewerScript } from "./views/components/MateriViewe
 import { DuelHubPage } from "./views/pages/DuelHubPage";
 import { MenaraPantauGame } from "./views/pages/MenaraPantauPage";
 import { KotaLogosPage } from "./views/pages/KotaLogosPage";
+import { isDesaKey, MAP_NAMES } from "../public/js/kota-desa.js";
 import { KamusKataView } from "./views/pages/KamusKataPage";
 import { kotaGameRoutes } from "./routes/kotaGames";
 import { menaraPantauRoutes } from "./routes/menaraPantau";
@@ -854,6 +855,20 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }
     const title = tanggaRoomTitle(code) ?? "Ruang bersama";
     return new Response(menaraPage(`Ruang Menara Pantau ${code} - Logos Lab`, MenaraPantauGame({ title, roomCode: code })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  // Kota-kota sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho): peta sendiri dengan mesin Kota Logos yang sama.
+  // Terbuka untuk tamu seperti /kota. Kunci kota dicek terhadap daftar tetap di public/js/kota-desa.js.
+  .get("/kota/:desa", async ({ params, jwt, cookie }) => {
+    const key = String(params.desa || "").toLowerCase();
+    if (!isDesaKey(key)) return balasanHalamanError(404, "Kota ini tidak ada di peta Kota Logos.");
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    let playerName = "Tamu";
+    let userId: number | null = null;
+    if (payload) {
+      const [me] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
+      if (me) { userId = me.id; playerName = me.name || playerName; }
+    }
+    return new Response(KotaLogosPage({ places: [], playerName, loggedIn: userId !== null, panduanSelesai: true, kota: key, kotaName: MAP_NAMES[key] }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Tautan tantangan duel: dibuka di Arena Duel di dalam Kota Logos (kota-duel.js membaca ?duel=)
   .get("/duel/:id", ({ params, set }) => {

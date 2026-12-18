@@ -9,7 +9,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // teks percakapan warga
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
-import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, ANTONIA, HERODES, GOLGOTA, KUBUR, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=10';
+import { WORLD as Y_WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, ANTONIA, HERODES, GOLGOTA, KUBUR, placeName as yPlaceName, groundHeight as yGround, heightAt as yHeightAt, insideWall as yInsideWall, stairBottom } from './kota-tempat.js?v=10';
+import { DESA_LIST, MAP_NAMES, YERUSALEM_EXITS, YERUSALEM_KELEDAI, desaPlaceName, desaSpawn, yerusalemSpawn, routeOf, travelTime } from './kota-desa.js?v=1'; // lima kota di sekitar Yerusalem
+import { buildKisah } from './kota-desa-bangun.js?v=1';
 import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=11';
 import { createNehemiahWall } from './kota-tembok.js?v=11';
 import { createGatekeepers } from './kota-gerbang.js?v=7';
@@ -20,6 +22,19 @@ window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
 const $ = (id) => document.getElementById(id);
+
+// ---------- Peta yang dibuka: Yerusalem (/kota) atau salah satu kota sekitar (/kota/<kunci>) ----------
+// Kota sekitar memakai mesin yang sama; bagian khusus Yerusalem (Bait Allah, tembok, gedung permainan) hanya dibangun bila YER.
+const DESA = data.kota && DESA_LIST[data.kota] ? DESA_LIST[data.kota] : null;
+const YER = !DESA;
+const MAP_KEY = DESA ? DESA.key : 'yerusalem';
+const WORLD = DESA ? DESA.world : Y_WORLD;
+const groundHeight = DESA ? DESA.ground : yGround;
+const heightAt = DESA ? DESA.ground : yHeightAt;
+const insideWall = DESA ? DESA.village : yInsideWall;
+const placeName = DESA ? (x, z) => desaPlaceName(DESA, x, z) : yPlaceName;
+const CENTER = DESA ? DESA.plaza : PLAZA; // alun-alun / pasar tempat pemain muncul
+const fromUrl = new URLSearchParams(location.search).get('dari'); // kota asal perjalanan (tempat pemain tiba)
 
 // ---------- Warna (palet Logos LAB untuk penanda; warna alam untuk lingkungan) ----------
 const C = {
@@ -50,6 +65,9 @@ const KIND = {
   LANTAI: { color: C.success, label: 'Cari Kata · Word Search', icon: 'Aa', verb: 'Buka', bi: 'bi-grid-3x3-gap-fill' },
   DUEL: { color: C.accent, label: 'Duel Quiz', icon: '?', verb: 'Tantang', bi: 'bi-lightning-charge-fill' },
   TANDAI: { color: C.highlight, label: 'Gulungan Rusak', icon: 'Aa', verb: 'Tandai', bi: 'bi-cursor-fill' },
+  KISAH: { color: C.highlight, label: 'Tempat kisah', icon: '¶', verb: 'Baca', bi: 'bi-book-half' },
+  JALAN: { color: C.success, label: 'Perjalanan ke kota lain', icon: '→', verb: 'Berangkat', bi: 'bi-signpost-split-fill' },
+  KELEDAI: { color: C.brown, label: 'Keledai sewaan', icon: '·', verb: 'Naik', bi: 'bi-arrow-up-circle-fill' },
   SOON: { color: C.roofDark, label: 'Segera hadir', icon: '…' }
 };
 
@@ -256,7 +274,7 @@ function loadModel(name) {
   });
 }
 const models = Object.fromEntries((await Promise.all(MODEL_NAMES.map(loadModel))).map((g, i) => [MODEL_NAMES[i], g]));
-if (loadingText) loadingText.textContent = 'Membangun Yerusalem…';
+if (loadingText) loadingText.textContent = 'Membangun ' + MAP_NAMES[MAP_KEY] + '…';
 
 // Ukuran asli model diubah ke tinggi tertentu (meter); titik bawah tepat di tanah
 function fitModel(name, height) {
@@ -329,6 +347,7 @@ function vnoise(x, z, scale, s) {
 }
 // Seberapa "taman" sebuah titik (0..1), dengan tepi yang melandai 6 m
 function gardenAmount(x, z) {
+  if (DESA) return DESA.garden(x, z); // ladang dan kebun di sekitar kota kecil
   const dx = Math.max(GARDEN.x0 - x, 0, x - GARDEN.x1), dz = Math.max(GARDEN.z0 - z, 0, z - GARDEN.z1);
   const g = 1 - Math.min(1, Math.hypot(dx, dz) / 6);
   const p = 1 - Math.min(1, Math.max(0, Math.hypot(x - PASTURE.x, z - PASTURE.z) - 20) / 8);
@@ -360,7 +379,7 @@ function groundSplat(x, z) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     let h = groundHeight(x, z);
-    if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 0.5 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 0.5) h = Math.min(h, TEMPLE.h - 1);
+    if (YER && Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 0.5 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 0.5) h = Math.min(h, TEMPLE.h - 1);
     pos.setY(i, h);
     uv.setXY(i, x / 8, z / 8); // satu ulangan tekstur batu = 8 m (tekstur lain diatur di shader)
     splat.set(groundSplat(x, z), i * 4);
@@ -406,7 +425,7 @@ const [ST_W, ST_S, ST_N, ST_E] = STAIRS; // tangga barat, selatan, utara, timur 
 // Arah hadap Rumah Ibadat (ke jalan Kota Daud) dan titik di depan tangga serambinya
 const IB_DIR = (() => { const dx = IBADAT.faceX - IBADAT.x, dz = IBADAT.faceZ - IBADAT.z, l = Math.hypot(dx, dz); return [dx / l, dz / l]; })();
 const IB_DOOR = [IBADAT.x + IB_DIR[0] * 9.5, IBADAT.z + IB_DIR[1] * 9.5];
-const PATHS = {
+const PATHS = DESA ? { ...DESA.paths, ...Object.fromEntries(DESA.exits.filter((e) => e.path).map((e) => ['ke-' + e.to, e.path])) } : {
   atas: [P0, [-30, 12], [-42, 22], [-62, 22]],
   domba: [P0, [-10, -30], [-12, -100], [-32, -100]],
   betesda: [[-12, -100], [0, -112], [8, -116], [28, -116]],
@@ -422,11 +441,12 @@ const PATHS = {
   ibadat: [[IBADAT.faceX, IBADAT.faceZ], IB_DOOR],
   penyalin: [[-11.3, -66], [SCRIBE_HALL.x + SCRIBE_HALL.half + 0.4, -66]], // berhenti di pintu Rumah Penyalin
   tembok: [[-62, 22], [-84, 21], [NEHEMIA_YARD.x + 3, NEHEMIA_YARD.z + 2]], // dari Kota Atas ke halaman kerja Tembok Nehemia
-  golgota: [[43, -152], [10, -160], [-30, -154], [-55, -136], [KUBUR.x + 9, KUBUR.z - 1]] // dari luar Gerbang Domba ke Golgota dan kubur di taman
+  golgota: [[43, -152], [10, -160], [-30, -154], [-55, -136], [KUBUR.x + 9, KUBUR.z - 1]], // dari luar Gerbang Domba ke Golgota dan kubur di taman
+  ...Object.fromEntries(YERUSALEM_EXITS.map((e) => ['ke-' + e.to, e.path])) // jalan ke Betfage, Betania, Betlehem, Emaus
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
-const onStair = (x, z) => STAIRS.some((s) => {
+const onStair = (x, z) => YER && STAIRS.some((s) => {
   const dx = s.x2 - s.x1, dz = s.z2 - s.z1, len2 = dx * dx + dz * dz, t = ((x - s.x1) * dx + (z - s.z1) * dz) / len2;
   return t > -0.02 && t < 1.02 && Math.abs((x - s.x1) * dz - (z - s.z1) * dx) / Math.sqrt(len2) < s.w / 2 + 0.5;
 });
@@ -458,6 +478,8 @@ Object.values(PATHS).forEach((pts) => road(pts));
 })();
 
 // ---------- Pasar kota ----------
+const STALLS = [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].map(([x, z, r]) => [PLAZA.x + x, PLAZA.z + z, r]);
+if (YER) {
 const PY = groundHeight(PLAZA.x, PLAZA.z);
 const plaza = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(PLAZA.r, PLAZA.r, 1, 48), 3), surf('jalan', 0xF2E6D0));
 plaza.position.set(PLAZA.x, PY - 0.4, PLAZA.z); plaza.receiveShadow = true; scene.add(plaza);
@@ -475,7 +497,6 @@ const cityName = label(['SELAMAT DATANG DI', 'Yerusalem'], { width: 600 });
 cityName.position.set(PLAZA.x, PY + 5.4, PLAZA.z);
 scene.add(cityName);
 // Lapak pedagang, gerobak, tempayan, dan peti di sekeliling pasar
-const STALLS = [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].map(([x, z, r]) => [PLAZA.x + x, PLAZA.z + z, r]);
 STALLS.forEach(([x, z, r]) => {
   if (prop('lapak', 3.2, x, z, r)) colliders.push({ x, z, r: 1.8 });
   prop('peti', 0.6, x + Math.cos(r) * 1.6, z - Math.sin(r) * 1.6, r);
@@ -483,6 +504,7 @@ STALLS.forEach(([x, z, r]) => {
 });
 prop('gerobak', 1.8, PLAZA.x - 4, PLAZA.z + 10.5, 1.2); colliders.push({ x: PLAZA.x - 4, z: PLAZA.z + 10.5, r: 1.4 });
 [[3, 2.6], [2.4, 3.1], [-2.7, -2.6]].forEach(([x, z]) => prop('kendi', 0.55, PLAZA.x + x, PLAZA.z + z, x));
+}
 
 // ---------- Kemajuan pemain ----------
 // place.progress hanya ada jika pemain login: game = level lulus/total, materi = selesai (0/1) + persen baca
@@ -747,6 +769,7 @@ function ibLocal(x, z) {
 const onIbStair = (lx, lz) => lx > IB_STAIR.x0 - 0.1 && lx < IB_STAIR.x1 && lz < IB_STAIR.zLow && lz > IB_STAIR.zHigh;
 // Tinggi lantai di dalam gedung (di atas tanah) untuk lantai `level` (0 = lantai 1, 1 = lantai 2); di tangga mengikuti anak tangga
 function ibFloorY(x, z, level) {
+  if (DESA) return 0;
   const [lx, lz] = ibLocal(x, z);
   if (Math.abs(lx) > IB.w / 2 || Math.abs(lz) > IB.d / 2) return 0;
   if (onIbStair(lx, lz)) return IB.f2 * (IB_STAIR.zLow - lz) / (IB_STAIR.zLow - IB_STAIR.zHigh);
@@ -754,6 +777,7 @@ function ibFloorY(x, z, level) {
 }
 // Lantai pemain diperbarui saat berjalan: di tangga, separuh atas = lantai 2; di luar gedung selalu lantai 1
 function ibLevelAt(x, z, level) {
+  if (DESA) return 0;
   const [lx, lz] = ibLocal(x, z);
   if (Math.abs(lx) > IB.w / 2 || Math.abs(lz) > IB.d / 2) return 0;
   if (onIbStair(lx, lz)) return lz < 0 ? 1 : 0;
@@ -961,7 +985,7 @@ function ibadat() {
 // Rumah warga di keempat kawasan (hiasan, tanpa pintu masuk). Sejak 17 Des 2026 permainan ada di gedung-gedung
 // permainan Kota dan materi di Rumah Ibadat, jadi tidak ada lagi rumah per proyek.
 let houseIndex = 0;
-REGIONS.forEach((r) => {
+if (YER) REGIONS.forEach((r) => {
   for (let s = 0; s < 3; s++) {
     const [ox, oz] = SLOTS[s];
     building({ kind: 'HIASAN', title: '', region: r.name }, r.x + ox, r.z + oz, r.x, r.z, houseIndex++);
@@ -969,19 +993,20 @@ REGIONS.forEach((r) => {
   const sign = label(['KAWASAN', r.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
   sign.position.set(r.x, groundHeight(r.x, r.z) + 5.2, r.z + 5); sign.scale.multiplyScalar(0.75); scene.add(sign);
 });
-tower();
-ibadat();
+// Gedung permainan Yerusalem. Di kota sekitar diganti tiruan kosong (STUB) supaya bagian lain tetap bisa memanggilnya.
+const STUB = { door: null, doors: [], dialogOpen: () => false, closeDialog() {}, update() {}, debug: () => null, tileDoor: () => null, site: () => null, open() {}, openBoard() {}, openGate() {}, mark() {} };
+if (YER) { tower(); ibadat(); }
 const SCRIBE_SPOTS = []; // letak para penyalin (diisi scribeHall)
 const scribeQuills = []; // pena bulu yang bergerak di meja tulis
-scribeHall();
+if (YER) scribeHall();
 // lantai huruf Gulungan Rusak (Word Search sambil berjalan) di halaman yang sama; logikanya di kota-lantai.js
-const lantai = createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn,
+const lantai = !YER ? STUB : createLetterFloor({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn,
   // Selama animasi gulungan pulih: kamera diputar menghadap gulungan besar di dinding barat
   look: (x, z) => { state.yaw = Math.atan2(state.x - x, state.z - z); state.pitch = 0.3; } });
-doors.push(lantai.door);
+if (YER) doors.push(lantai.door);
 // Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat; logikanya di kota-tembok.js
-const tembok = createNehemiahWall({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn, addLine, colliders, WALL });
-doors.push(tembok.door);
+const tembok = !YER ? STUB : createNehemiahWall({ THREE, scene, groundHeight, label, toast, loggedIn: !!data.loggedIn, addLine, colliders, WALL });
+if (YER) doors.push(tembok.door);
 
 // ---------- Halaman Para Penyalin dan Rumah Penyalin ----------
 // Halaman berlantai batu di antara Pasar Kota dan Pasar Domba. Di tengahnya Rumah Penyalin: ruang kerja besar para
@@ -1118,7 +1143,7 @@ function pool(x, z, w, d, round) {
   return y;
 }
 // Kolam Betesda: kolam persegi dengan serambi bertiang
-(function bethesda() {
+if (YER) (function bethesda() {
   const [bx, bz] = [REGIONS[0].x, REGIONS[0].z];
   const y = pool(bx, bz, 6, 4, false);
   for (let i = -1; i <= 1; i++) [[bx + i * 3, bz + 2.8], [bx + i * 3, bz - 2.8]].forEach(([cx, cz]) => {
@@ -1127,10 +1152,10 @@ function pool(x, z, w, d, round) {
   [bz + 2.8, bz - 2.8].forEach((cz) => scene.add(solid(boxGeo(7, 0.4, 0.6, 2), surf('batu-bait'), bx, y + 3.2, cz)));
 })();
 // Kolam Siloam: kolam bundar di ujung selatan Kota Daud
-pool(SILOAM.x, SILOAM.z, 7, 7, true);
+if (YER) pool(SILOAM.x, SILOAM.z, 7, 7, true);
 // Pasar Domba: kandang kayu berisi domba
 const PEN = { x: REGIONS[1].x, z: REGIONS[1].z };
-(function pen() {
+if (YER) (function pen() {
   const cx = PEN.x, cz = PEN.z, hw = 3.2, hd = 2.4, y = groundHeight(cx, cz);
   for (let i = -hw; i <= hw + 0.01; i += 1.6) [cz - hd, cz + hd].forEach((pz) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), cx + i, y + 0.55, pz)));
   for (let i = -hd; i <= hd + 0.01; i += 1.6) [cx - hw, cx + hw].forEach((px) => scene.add(solid(boxGeo(0.14, 1.1, 0.14, 1), surf('kayu'), px, y + 0.55, cz + i)));
@@ -1142,7 +1167,7 @@ const PEN = { x: REGIONS[1].x, z: REGIONS[1].z };
 })();
 
 // ---------- Papan nama alam (bukit, lembah, taman) ----------
-[
+if (YER) [
   [GETHSEMANE.x + 4, GETHSEMANE.z + 8, 'TAMAN', 'Getsemani'],
   [112, 10, 'LEMBAH', 'Kidron'],
   [172, -36, 'BUKIT', 'Zaitun'],
@@ -1195,7 +1220,7 @@ function landmarkSign(lines, x, y, z) {
 
 // Benteng Antonia: benteng batu persegi dengan empat menara sudut; menara tenggara (menghadap Bait Allah) paling tinggi.
 // Josefus menulis tentara Romawi mengawasi pelataran Bait Allah dari sini (bdk. Kisah Para Rasul 21:31-35).
-(function antonia() {
+if (YER) (function antonia() {
   const r = ANTONIA, w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, y = rectBase(r);
   const stone = surf('tembok', [1.02, 0.98, 0.92]);
   const g = new THREE.Group();
@@ -1220,7 +1245,7 @@ function landmarkSign(lines, x, y, z) {
 
 // Istana Herodes: kompleks bertembok di tepi barat Kota Atas. Tiga menara di sisi utara (Hipikus, Fasael, Mariamne),
 // sayap utara dan selatan, dan taman di halaman tengah dengan kolam dan pohon kurma. Gerbang di sisi timur.
-(function herodes() {
+if (YER) (function herodes() {
   const r = HERODES, w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, y = rectBase(r);
   const ashlar = surf('batu-bait', [1.14, 1.09, 1.02]), stone = surf('tembok', [1.05, 1.0, 0.94]), plaster = surf('plester', LIME);
   const g = new THREE.Group();
@@ -1261,7 +1286,7 @@ function landmarkSign(lines, x, y, z) {
 })();
 
 // Golgota: bukit batu kecil di luar tembok dengan tiga salib kayu yang kosong (Yohanes 19:17-18)
-(function golgota() {
+if (YER) (function golgota() {
   const { x, z } = GOLGOTA, y = groundHeight(x, z);
   const mound = solid(rockGeo(9, 0.2, 4), surf('batu-bait', [0.95, 0.9, 0.82]), x, y - 0.6, z);
   mound.scale.set(1, 0.45, 0.85); scene.add(mound); solids.push(mound);
@@ -1279,7 +1304,7 @@ function landmarkSign(lines, x, y, z) {
 
 // Kubur di taman: tebing batu dengan pintu kubur rendah dan batu bundar yang sudah terguling; pohon zaitun di sekitarnya
 // (Yohanes 19:41-42; Matius 28:2, 6)
-(function kubur() {
+if (YER) (function kubur() {
   const { x, z } = KUBUR, y = groundHeight(x, z);
   const g = new THREE.Group(), rock = surf('batu-bait', [0.86, 0.82, 0.76]);
   const cliff = solid(rockGeo(5, 0.25, 3), rock, 0, 1.2, -2.2); // bukit batu (sebagian di bawah tanah)
@@ -1302,7 +1327,7 @@ function landmarkSign(lines, x, y, z) {
 // dan gedung Bait Suci yang menghadap ke timur (ke Bukit Zaitun) dengan mezbah di depannya.
 const SANCTUARY = { x: TEMPLE.x - 6, z: TEMPLE.z - 4 };
 const ALTAR = { x: SANCTUARY.x + 17, z: SANCTUARY.z };
-(function temple() {
+if (YER) (function temple() {
   const stone = surf('batu-bait'), gold = mat(0xC9A227, { emissive: 0x3A2A00 });
   const top = TEMPLE.h, x1 = TEMPLE.x - TEMPLE.w / 2, x2 = TEMPLE.x + TEMPLE.w / 2, z1 = TEMPLE.z - TEMPLE.d / 2, z2 = TEMPLE.z + TEMPLE.d / 2;
   const base = -8;
@@ -1395,7 +1420,7 @@ const ALTAR = { x: SANCTUARY.x + 17, z: SANCTUARY.z };
 // Tembok mengikuti garis WALL (kota-tempat.js) dan naik-turun mengikuti tanah. Bagian yang berimpit dengan sisi timur
 // pelataran Bait Allah tidak diberi tembok lagi, karena tembok penahan pelataran sudah menjadi tembok kota.
 const alongTemple = (x, z) => Math.abs(x - (TEMPLE.x + TEMPLE.w / 2)) < 1 && Math.abs(z - TEMPLE.z) <= TEMPLE.d / 2 + 0.5;
-(function walls() {
+if (YER) (function walls() {
   const stone = surf('tembok');
   const pieces = [], merlons = [], towers = [];
   const ring = [...WALL, WALL[0]];
@@ -1454,6 +1479,52 @@ const alongTemple = (x, z) => Math.abs(x - (TEMPLE.x + TEMPLE.w / 2)) < 1 && Mat
   });
 })();
 
+// ---------- Kota sekitar: alun-alun dan tempat kisah; semua peta: jalan ke kota lain dan keledai sewaan ----------
+const EXITS = DESA ? DESA.exits : YERUSALEM_EXITS;
+const RIDE_STAND = DESA ? DESA.keledai : YERUSALEM_KELEDAI;
+if (DESA) {
+  // Alun-alun berlantai batu dengan sumur, dan papan selamat datang
+  const py = groundHeight(CENTER.x, CENTER.z);
+  const square = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(CENTER.r, CENTER.r, 1, 40), 3), surf('jalan', 0xF2E6D0));
+  square.position.set(CENTER.x, py - 0.4, CENTER.z); square.receiveShadow = true; scene.add(square);
+  const w = new THREE.Group();
+  w.add(solid(worldUV(new THREE.CylinderGeometry(1.4, 1.6, 1.0, 18), 1.2), surf('tembok'), 0, 0.5, 0));
+  w.add(solid(new THREE.CylinderGeometry(1.1, 1.1, 0.05, 18), mat(C.water), 0, 0.92, 0));
+  [-1.2, 1.2].forEach((x) => w.add(solid(boxGeo(0.22, 2.1, 0.22, 1), surf('kayu'), x, 1.45, 0)));
+  w.add(solid(boxGeo(2.8, 0.2, 0.28, 1), surf('kayu'), 0, 2.5, 0));
+  w.position.set(CENTER.x, py, CENTER.z); scene.add(w); solids.push(w);
+  colliders.push({ x: CENTER.x, z: CENTER.z, r: 2 });
+  const welcome = label(['SELAMAT DATANG DI', DESA.name], { width: 600 });
+  welcome.position.set(CENTER.x, py + 5, CENTER.z); scene.add(welcome);
+  // Tempat kisah (bentuknya di kota-desa-bangun.js) dengan titik "Baca" di depannya
+  const kctx = { THREE, scene, solids, colliders, addBox, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, houseShell, stoneLook, wallLook, rockGeo, holeMat, C, lightMode, pool };
+  DESA.kisah.forEach((k) => {
+    const [x, z, yaw] = buildKisah(k, CENTER, kctx);
+    doors.push({ x, z, yaw, place: { kind: 'KISAH', title: k.title, kisah: k }, region: DESA.name });
+  });
+}
+// Jalan ke kota lain: tiang penunjuk arah kayu dengan papan hijau; titik "Berangkat" di ujung jalan
+EXITS.forEach((e) => {
+  const y = groundHeight(e.x, e.z), out = Math.atan2(e.x - CENTER.x, e.z - CENTER.z);
+  const post = solid(boxGeo(0.2, 3, 0.2, 1), surf('kayu'), e.x + Math.cos(out) * 2.4, y + 1.5, e.z - Math.sin(out) * 2.4);
+  scene.add(post); colliders.push({ x: post.position.x, z: post.position.z, r: 0.3 });
+  const board = solid(boxGeo(1.6, 0.4, 0.08, 1), surf('kayu', 0xC8B08A), post.position.x, y + 2.7, post.position.z);
+  board.rotation.y = out + Math.PI / 2; scene.add(board);
+  const sign = label(['JALAN KE', e.sign || MAP_NAMES[e.to]], { bg: 'rgba(22,163,74,0.9)', sub: '#FFFFFF' });
+  sign.position.set(e.x, y + 4.6, e.z); sign.scale.multiplyScalar(0.85); scene.add(sign);
+  doors.push({ x: e.x, z: e.z, yaw: out + Math.PI, place: { kind: 'JALAN', title: 'Ke ' + MAP_NAMES[e.to], to: e.to }, region: null });
+});
+// Keledai sewaan: tiang tambatan dan seekor keledai; titik "Naik" di sampingnya
+(function rideStand() {
+  const { x, z, heading } = RIDE_STAND, y = groundHeight(x, z);
+  scene.add(solid(boxGeo(0.2, 1.5, 0.2, 1), surf('kayu'), x - Math.cos(heading) * 1.3, y + 0.75, z + Math.sin(heading) * 1.3));
+  const donkey = prop('keledai', 1.35, x, z, heading + Math.PI / 2);
+  if (donkey) donkey.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+  RIDE_STAND.model = donkey;
+  colliders.push({ x, z, r: 0.9 });
+  doors.push({ x: x + Math.sin(heading) * 2.2, z: z + Math.cos(heading) * 2.2, yaw: heading, place: { kind: 'KELEDAI', title: 'Keledai sewaan' }, region: null });
+})();
+
 // ---------- Rumah-rumah penduduk (hiasan, tidak bisa dimasuki) ----------
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -1475,7 +1546,10 @@ function nearLine(x, z, margin) {
 function freeSpot(x, z, rad, inside = true) {
   if (inside !== null && insideWall(x, z) !== inside) return false;
   if (Math.hypot(x, z) > WORLD - 2) return false;
-  if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 4 + rad) return false;
+  if (Math.hypot(x - CENTER.x, z - CENTER.z) < CENTER.r + 4 + rad) return false;
+  if (EXITS.some((e) => Math.hypot(x - e.x, z - e.z) < 9 + rad) || Math.hypot(x - RIDE_STAND.x, z - RIDE_STAND.z) < 4 + rad) return false;
+  if (DESA && DESA.kisah.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + rad)) return false;
+  if (YER) {
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
   if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
   if (Math.hypot(x - IBADAT.x, z - IBADAT.z) < 12 + rad) return false;
@@ -1488,6 +1562,7 @@ function freeSpot(x, z, rad, inside = true) {
   if ([ANTONIA, { ...HERODES, z0: HERODES.z0 - 6 }].some((r) => x > r.x0 - 3 - rad && x < r.x1 + 3 + rad && z > r.z0 - 3 - rad && z < r.z1 + 3 + rad)) return false;
   if (Math.hypot(x - GOLGOTA.x, z - GOLGOTA.z) < 12 + rad || Math.hypot(x - KUBUR.x, z - KUBUR.z) < 11 + rad) return false;
   if (onStair(x, z) || STAIRS.some((st) => Math.hypot(st.x2 - x, st.z2 - z) < 5 + rad)) return false;
+  }
   if (nearRoad(x, z, rad + 0.5)) return false;
   if (nearLine(x, z, rad + 1)) return false;
   if (doors.some((d) => Math.hypot(d.x - x, d.z - z) < rad + 3)) return false;
@@ -1508,12 +1583,14 @@ function bake(group) {
   });
 }
 (function town() {
-  const want = lightMode ? 70 : 130;
+  const want = DESA ? Math.round(DESA.houses.n * (lightMode ? 0.65 : 1)) : (lightMode ? 70 : 130);
   let placed = 0;
   for (let tries = 0; tries < 4000 && placed < want; tries++) {
-    const x = -112 + rand() * 205, z = -142 + rand() * 278;
-    // Kota Atas: rumah batu kapur lebih besar dan bertingkat; kawasan lain: rumah rakyat (tanah liat atau batu sederhana)
-    const atas = upperCity(x, z);
+    const x = DESA ? DESA.map.x0 + rand() * DESA.map.w : -112 + rand() * 205, z = DESA ? DESA.map.z0 + rand() * DESA.map.h : -142 + rand() * 278;
+    if (DESA && !insideWall(x, z)) continue;
+    // Kota Atas: rumah batu kapur lebih besar dan bertingkat; kawasan lain: rumah rakyat (tanah liat atau batu sederhana).
+    // Kota sekitar: sebagian kecil rumah batu (orang berada), sisanya rumah tanah liat
+    const atas = YER ? upperCity(x, z) : rand() < DESA.houses.stone;
     const w = atas ? 6.5 + rand() * 3 : 4.5 + rand() * 3, d = atas ? 5.5 + rand() * 2.5 : 4 + rand() * 3;
     const h = atas ? 5.6 + rand() * 1.6 : 3.2 + rand() * 2.6;
     const shape = atas ? STONE_SHAPES[Math.floor(rand() * STONE_SHAPES.length)]
@@ -1554,14 +1631,14 @@ function bake(group) {
 // ---------- Pohon zaitun, pohon kurma, dan batu ----------
 const olives = [], palms = [];
 // Beberapa pohon di dalam kota
-for (let i = 0; i < 600 && olives.length < (lightMode ? 16 : 30); i++) {
+for (let i = 0; i < 600 && olives.length < (DESA ? (lightMode ? 4 : 8) : (lightMode ? 16 : 30)); i++) {
   const x = -110 + rand() * 200, z = -140 + rand() * 275;
   if (freeSpot(x, z, 1.4)) { olives.push({ x, z, s: 0.8 + rand() * 0.4, r: rand() * 6 }); colliders.push({ x, z, r: 0.6 }); }
 }
 // Taman Getsemani ("pemerasan minyak"): kebun zaitun bertembok batu rendah di kaki Bukit Zaitun (Matius 26:36; Yohanes 18:1)
 // Tanahnya teras landai (lihat FLATS di kota-tempat.js). Tembok berlubang di tempat jalan setapak masuk dan keluar.
 const PRAYER_ROCK = { x: GETHSEMANE.x - 5, z: GETHSEMANE.z + 7 }; // batu tempat berdoa, "kira-kira sepelempar batu jauhnya" (Lukas 22:41)
-(() => {
+if (YER) (() => {
   const { x0, x1, z0, z1 } = GARDEN;
   const edges = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
   const path = PATHS.timur, pieces = [];
@@ -1618,22 +1695,41 @@ const PRAYER_ROCK = { x: GETHSEMANE.x - 5, z: GETHSEMANE.z + 7 }; // batu tempat
   }
 })();
 // Kebun zaitun di lereng Bukit Zaitun
-for (let i = 0, n = 0; i < 900 && n < (lightMode ? 35 : 75); i++) {
+for (let i = 0, n = 0; YER && i < 900 && n < (lightMode ? 35 : 75); i++) {
   const x = 118 + rand() * 90, z = -150 + rand() * 230;
   if (inGarden(x, z, 2.5) || !freeSpot(x, z, 1.2, false)) continue;
   olives.push({ x, z, s: 0.8 + rand() * 0.5, r: rand() * 6 }); n++;
   if (Math.hypot(x, z) < WORLD + 2) colliders.push({ x, z, r: 0.6 });
 }
 // Pohon di padang dan lereng lain di luar tembok
-for (let i = 0, n = 0; i < 900 && n < (lightMode ? 30 : 70); i++) {
+for (let i = 0, n = 0; YER && i < 900 && n < (lightMode ? 30 : 70); i++) {
   const a = rand() * Math.PI * 2, dist = 120 + rand() * 120;
   const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
   if (x > 100 || !freeSpot(x, z, 1.2, null) || insideWall(x, z)) continue;
   olives.push({ x, z, s: 0.7 + rand() * 0.4, r: rand() * 6 }); n++;
   if (Math.hypot(x, z) < WORLD + 2) colliders.push({ x, z, r: 0.6 });
 }
+// Kota sekitar: kebun zaitun di lereng (persegi [x0, z0, x1, z1, jumlah]) dan pohon kurma (Yerikho: kebun kurma di ladang oasis)
+if (DESA) {
+  DESA.trees.olives.forEach(([ax, az, bx, bz, n]) => {
+    for (let i = 0, k = 0; i < n * 12 && k < Math.round(n * (lightMode ? 0.5 : 1)); i++) {
+      const x = ax + rand() * (bx - ax), z = az + rand() * (bz - az);
+      if (!freeSpot(x, z, 1.2, null)) continue;
+      olives.push({ x, z, s: 0.75 + rand() * 0.45, r: rand() * 6 }); k++;
+      colliders.push({ x, z, r: 0.6 });
+    }
+  });
+  if (DESA.trees.palms === 'banyak') {
+    for (let i = 0, k = 0; i < 2500 && k < (lightMode ? 45 : 110); i++) {
+      const x = DESA.map.x0 + rand() * DESA.map.w, z = DESA.map.z0 + rand() * DESA.map.h;
+      if ((DESA.garden(x, z) < 0.5 && !(insideWall(x, z) && rand() < 0.12)) || !freeSpot(x, z, 1.1, null)) continue;
+      palms.push({ x, z, s: 0.8 + rand() * 0.45, r: rand() * 6 }); k++;
+      colliders.push({ x, z, r: 0.5 });
+    }
+  } else DESA.trees.palms.forEach(([x, z]) => { palms.push({ x, z, s: 0.9 + rand() * 0.2, r: rand() * 6 }); colliders.push({ x, z, r: 0.5 }); });
+}
 // Pohon kurma di sekitar kolam, pasar, dan taman Kota Atas
-[[REGIONS[0].x - 5, REGIONS[0].z + 6], [REGIONS[0].x + 5, REGIONS[0].z - 6], [SILOAM.x + 7, SILOAM.z + 3], [SILOAM.x - 6, SILOAM.z - 5],
+if (YER) [[REGIONS[0].x - 5, REGIONS[0].z + 6], [REGIONS[0].x + 5, REGIONS[0].z - 6], [SILOAM.x + 7, SILOAM.z + 3], [SILOAM.x - 6, SILOAM.z - 5],
   [REGIONS[3].x + 4, REGIONS[3].z - 3], [REGIONS[3].x - 4, REGIONS[3].z + 4], [REGIONS[2].x + 3, REGIONS[2].z + 3], [PLAZA.x - 6, PLAZA.z + 14], [PLAZA.x + 6, PLAZA.z + 14]].forEach(([x, z]) => {
   palms.push({ x, z, s: 0.85 + rand() * 0.3, r: rand() * 6 }); colliders.push({ x, z, r: 0.5 });
 });
@@ -1733,23 +1829,23 @@ function addStander(person, x, z, heading, talk = null) {
   scene.add(person.group); npcs.push({ person, still: true, heading, talk, talking: false });
 }
 // Asaf, pejabat rumah ibadat, berdiri di balik meja dekat pintu Rumah Ibadat (diajak bicara lewat meja)
-{
+if (YER) {
   const c = Math.cos(IB.rot), s = Math.sin(IB.rot);
   addStander(makePerson({ model: 'pria', tunic: C.linen, sash: C.indigo, headCloth: C.white, skin: SKINS[2], name: 'Asaf' }), IB_SPOT.asaf[0], IB_SPOT.asaf[1], Math.atan2(-c, s));
 }
 // Penjaga Gerbang (Quiz, cap di surat jalan) di sisi dalam keempat gerbang; logikanya di kota-gerbang.js
-const gerbang = createGatekeepers({ THREE, scene, makePerson, addStander, colliders, loggedIn: !!data.loggedIn, toast,
+const gerbang = !YER ? STUB : createGatekeepers({ THREE, scene, makePerson, addStander, colliders, loggedIn: !!data.loggedIn, toast,
   look: { tunic: C.madder, sash: C.brown, headCloth: C.wool, skin: SKINS[1], shaft: C.trunk, tip: C.wool } });
-doors.push(...gerbang.doors);
+if (YER) doors.push(...gerbang.doors);
 // Arena Duel (Quiz satu lawan satu) di Pasar Kota, dekat tempat pemain muncul; logikanya di kota-duel.js
-const duel = createDuelArena({ THREE, scene, makePerson, addStander, colliders, label, heightAt, loggedIn: !!data.loggedIn, toast,
+const duel = !YER ? STUB : createDuelArena({ THREE, scene, makePerson, addStander, colliders, label, heightAt, loggedIn: !!data.loggedIn, toast,
   x: PLAZA.x + 4, z: PLAZA.z + 10.5, look: { tunic: C.indigo, sash: C.accent, headCloth: C.white, skin: SKINS[0] } });
-doors.push(duel.door);
+if (YER) doors.push(duel.door);
 // Lingkaran Ahli Taurat (TTS) di serambi tenggara pelataran Bait Allah; logikanya di kota-alim.js
-const alim = createScholarCircle({ THREE, scene, heightAt, makePerson, addStander, colliders, solids, addBox, label, toast, loggedIn: !!data.loggedIn,
+const alim = !YER ? STUB : createScholarCircle({ THREE, scene, heightAt, makePerson, addStander, colliders, solids, addBox, label, toast, loggedIn: !!data.loggedIn,
   stoneMat: surf('batu-bait'), woodMat: surf('kayu'),
   look: (x, z) => { state.yaw = Math.atan2(state.x - x, state.z - z); } });
-doors.push(...alim.doors);
+if (YER) doors.push(...alim.doors);
 // Para penyalin di Rumah Penyalin: empat orang di meja tulis dan kepala penyalin di mejanya (letak dari scribeHall)
 SCRIBE_SPOTS.forEach((sp, i) => {
   const look = { model: 'pria', tunic: sp.head ? C.white : C.linen, sash: sp.head ? C.indigo : [C.brown, C.olive, C.madder, C.indigo][i % 4],
@@ -1758,7 +1854,7 @@ SCRIBE_SPOTS.forEach((sp, i) => {
   colliders.push({ x: sp.x, z: sp.z, r: 0.4 });
 });
 const npcLook = (i, model) => ({ model, tunic: TUNICS[i % TUNICS.length], sash: [C.brown, C.madder, C.indigo, C.olive][i % 4], headCloth: [C.linen, C.white, C.wool, C.indigo][(i + 1) % 4], skin: SKINS[i % SKINS.length] });
-if (models.pria || models.wanita) {
+if (YER && (models.pria || models.wanita)) {
   // Jalur jalan warga (urutan sama dengan WALKERS di kota-warga.js), mengikuti jalan batu
   const rev = (pts) => [...pts].reverse();
   const walkers = [
@@ -1806,7 +1902,26 @@ if (models.pria || models.wanita) {
   addStander(makePerson({ model: 'pria', tunic: C.wool, sash: C.brown, headCloth: C.linen, skin: SKINS[3] }), PASTURE.x + 6, PASTURE.z + 2, -0.8, SHEPHERD);
 }
 // Domba merumput di padang dan di kandang Pasar Domba
-const sheepSpots = [[3, -2], [-2, -4], [1, 3], [5, 2], [-4, 1], [7, -3]].map(([x, z]) => [PASTURE.x + x + 3, PASTURE.z + z + 6])
+// Kota sekitar: tokoh kisah berdiri di dekat tempatnya, warga berjalan di jalan desa; semuanya bisa diajak bicara
+if (DESA && (models.pria || models.wanita)) {
+  DESA.people.forEach((p, i) => {
+    const look = { ...npcLook(i + 2, p.model || 'pria'), name: p.name };
+    addStander(makePerson(look), p.x, p.z, p.heading, { name: p.name, role: p.role, lines: p.lines, ref: p.ref });
+    colliders.push({ x: p.x, z: p.z, r: 0.4 });
+  });
+  DESA.walkers.forEach((w, i) => {
+    const model = w.model || 'pria';
+    const person = makePerson(npcLook(i + 5, model));
+    if (model === 'wanita') { const jar = prop('kendi', 0.42, 0, 0, 0); if (jar) { scene.remove(jar); jar.position.y = person.height + 0.08; person.group.add(jar); } }
+    addWalker(person, w.path, 1.15 + (i % 3) * 0.15, null, { name: w.name, role: w.role, lines: w.lines, ref: w.ref });
+  });
+  // Beberapa warga lain berjalan di jalan desa (tanpa percakapan)
+  Object.values(DESA.paths).slice(0, lightMode ? 1 : 3).forEach((path, i) => {
+    const pts = path.map(([x, z]) => [x + (i % 2 ? 1 : -1), z + (i % 2 ? -1 : 1)]);
+    addWalker(makePerson(npcLook(i + 9, i % 2 ? 'wanita' : 'pria')), pts, 1.0 + i * 0.15);
+  });
+}
+const sheepSpots = !YER ? [] : [[3, -2], [-2, -4], [1, 3], [5, 2], [-4, 1], [7, -3]].map(([x, z]) => [PASTURE.x + x + 3, PASTURE.z + z + 6])
   .concat([[-1, -1], [1.5, 1], [-1.5, 1.5]].map(([x, z]) => [PEN.x + x, PEN.z + z])).slice(0, lightMode ? 6 : 9);
 sheepSpots.forEach(([x, z], i) => {
   const s = prop('domba', 0.8, x, z, rand() * 6);
@@ -1850,16 +1965,24 @@ function updateNpcs(dt) {
 }
 
 // state.y = tinggi lompatan di atas tanah (bukan tinggi mutlak); tanah dihitung dengan heightAt
-const state = { x: PLAZA.x, z: PLAZA.z + 15, y: 0, level: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null, npc: null };
+const state = { x: CENTER.x, z: CENTER.z + 15, y: 0, level: 0, vy: 0, heading: Math.PI, yaw: 0, pitch: 0.42, dist: 10, region: null, door: null, npc: null, riding: false };
 // Kembali ke posisi terakhir setelah keluar dari gedung (posisi dari peta lama, sebelum v2, diabaikan)
 const MAP_VERSION = 2;
+let savedHere = false; // posisi tersimpan di peta ini dipakai
 try {
   const saved = JSON.parse(sessionStorage.getItem('kota-posisi') || 'null');
-  if (saved && saved.v === MAP_VERSION) Object.assign(state, { x: saved.x, z: saved.z, heading: saved.heading, yaw: saved.yaw, level: saved.level === 1 ? 1 : 0 });
+  if (saved && saved.v === MAP_VERSION && (saved.k || 'yerusalem') === MAP_KEY && !fromUrl) { Object.assign(state, { x: saved.x, z: saved.z, heading: saved.heading, yaw: saved.yaw, level: saved.level === 1 ? 1 : 0 }); savedHere = true; }
 } catch (e) { /* abaikan */ }
+// Baru tiba dari kota lain (?dari=betania): pemain muncul di ujung jalan dari kota itu, menghadap ke dalam kota.
+// Kota sekitar tanpa posisi tersimpan: juga di ujung jalan pertama. Alamat dirapikan supaya muat ulang tidak memindahkan lagi.
+{
+  const arrive = DESA ? (savedHere ? null : desaSpawn(DESA, fromUrl)) : (fromUrl ? yerusalemSpawn(fromUrl) : null);
+  if (arrive) Object.assign(state, { x: arrive[0], z: arrive[1], heading: arrive[2], yaw: arrive[2] + Math.PI, level: 0 });
+  if (fromUrl) history.replaceState(null, '', location.pathname);
+}
 // Tautan tantangan duel (/duel/<id> -> /kota?duel=<id>) atau tombol "Ke Arena Duel" (?duel=baru): pemain diantar ke
 // Arena Duel dan jendelanya langsung terbuka. Alamat dirapikan supaya memuat ulang halaman tidak membukanya lagi.
-const duelParam = new URLSearchParams(location.search).get('duel');
+const duelParam = YER ? new URLSearchParams(location.search).get('duel') : null;
 if (duelParam) {
   Object.assign(state, { x: duel.door.x, z: duel.door.z, yaw: duel.door.yaw, heading: duel.door.yaw + Math.PI, level: 0 });
   duel.open(/^[0-9a-f-]{36}$/i.test(duelParam) ? duelParam : null);
@@ -1868,7 +1991,7 @@ if (duelParam) {
 // Tombol "Lanjutkan di <gedung>" di halaman depan (/kota?ke=TEMBOK): pemain diantar ke pintu gedung itu.
 // Jendela gedung tidak dibuka otomatis; pemain menekan Masuk sendiri. Hanya jenis gedung permainan yang diterima.
 const keParam = new URLSearchParams(location.search).get('ke');
-if (!duelParam && keParam) {
+if (YER && !duelParam && keParam) {
   const keDoor = ['GERBANG', 'TANGGA', 'DUEL', 'TEMBOK', 'ALIM', 'LANTAI'].includes(keParam) && doors.find((d) => d.place.kind === keParam);
   if (keDoor) goToDoor(keDoor);
   history.replaceState(null, '', '/kota');
@@ -1900,7 +2023,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { e.preventDefault(); openChat(true); }
   if (e.code === 'KeyM') { e.preventDefault(); toggleMap(); }
   if (e.code === 'Escape' && cityMap.open) closeMap();
-  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); ui.batu.classList.add('hidden'); lantai.closeDialog(); tembok.closeDialog(); gerbang.closeDialog(); alim.closeDialog(); duel.closeDialog(); }
+  if (e.code === 'Escape') { ui.ibadat.classList.add('hidden'); ui.tangga.classList.add('hidden'); ui.ask.classList.add('hidden'); ui.batu.classList.add('hidden'); kisahUi.panel.classList.add('hidden'); travelUi.panel.classList.add('hidden'); lantai.closeDialog(); tembok.closeDialog(); gerbang.closeDialog(); alim.closeDialog(); duel.closeDialog(); }
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1998,11 +2121,99 @@ function openDoor(door) {
   if (door.place.kind === 'GERBANG') { gerbang.openGate(door.place); return; }
   if (door.place.kind === 'DUEL') { duel.open(); return; }
   if (door.place.kind === 'TANDAI') { lantai.mark(door); return; }
+  if (door.place.kind === 'KISAH') { openKisah(door.place.kisah); return; }
+  if (door.place.kind === 'JALAN') { openTravel(door.place.to); return; }
+  if (door.place.kind === 'KELEDAI') { setRiding(!state.riding); return; }
   const url = placeUrl(door.place);
   if (url) window.location.href = url;
 }
+// ---------- Tempat kisah (kota sekitar) ----------
+const kisahUi = { panel: $('kota-kisah'), title: $('kota-kisah-title'), town: $('kota-kisah-town'), body: $('kota-kisah-body') };
+function openKisah(k) {
+  kisahUi.title.textContent = k.title;
+  kisahUi.town.textContent = DESA ? DESA.name : '';
+  kisahUi.body.textContent = '';
+  k.text.forEach((t) => { const p = document.createElement('p'); p.textContent = t; kisahUi.body.appendChild(p); });
+  const q = document.createElement('blockquote'); q.className = 'rounded-2xl bg-white/10 px-4 py-3 font-semibold'; q.textContent = k.quote;
+  const ref = document.createElement('p'); ref.className = 'text-xs font-semibold text-highlight';
+  const ic = document.createElement('i'); ic.className = 'bi bi-book-half mr-1';
+  ref.append(ic, document.createTextNode(k.ref));
+  kisahUi.body.append(q, ref);
+  kisahUi.panel.classList.remove('hidden');
+  $('kota-kisah-close').focus({ preventScroll: true });
+}
+$('kota-kisah-close').addEventListener('click', () => kisahUi.panel.classList.add('hidden'));
+
+// ---------- Perjalanan ke kota lain (jalan kaki atau naik keledai) ----------
+// Jarak antarkota diperpendek: perjalanan ditampilkan sebagai layar singkat, lalu peta kota tujuan dibuka.
+const travelUi = { panel: $('kota-jalan'), title: $('kota-jalan-title'), sub: $('kota-jalan-sub'), text: $('kota-jalan-text'),
+  kakiTime: $('kota-jalan-kaki-time'), keledaiTime: $('kota-jalan-keledai-time'), go: $('kota-pergi'), goTitle: $('kota-pergi-title'),
+  goText: $('kota-pergi-text'), goIcon: $('kota-pergi-icon'), goBar: $('kota-pergi-bar') };
+let travelTo = null;
+function openTravel(to) {
+  travelTo = to;
+  const route = routeOf(MAP_KEY, to);
+  travelUi.title.textContent = 'Perjalanan ke ' + MAP_NAMES[to];
+  travelUi.sub.textContent = 'Kira-kira ' + String(route.km).replace('.', ',') + ' km';
+  travelUi.text.textContent = 'Dari ' + MAP_NAMES[MAP_KEY] + ' ke ' + MAP_NAMES[to] + (route.via ? ', ' + route.via : '') + '. Pilih cara berangkat:';
+  travelUi.kakiTime.textContent = 'Kira-kira ' + travelTime(route.km, 'kaki') + ' perjalanan';
+  travelUi.keledaiTime.textContent = 'Lebih cepat, kira-kira ' + travelTime(route.km, 'keledai');
+  travelUi.panel.classList.remove('hidden');
+  $('kota-jalan-close').focus({ preventScroll: true });
+}
+function startTravel(mode) {
+  if (!travelTo) return;
+  const to = travelTo, route = routeOf(MAP_KEY, to);
+  travelUi.panel.classList.add('hidden');
+  sessionStorage.setItem('kota-keledai', mode === 'keledai' ? '1' : '0');
+  sessionStorage.removeItem('kota-posisi'); // tiba di ujung jalan kota tujuan
+  travelUi.goIcon.className = 'bi text-highlight text-5xl ' + (mode === 'keledai' ? 'bi-chevron-double-right' : 'bi-person-walking');
+  travelUi.goTitle.textContent = (mode === 'keledai' ? 'Menunggang keledai ke ' : 'Berjalan kaki ke ') + MAP_NAMES[to] + '…';
+  travelUi.goText.textContent = route.via ? 'Melewati ' + route.via.replace(/^lewat /, '') + '.' : '';
+  travelUi.go.classList.remove('hidden');
+  const ms = reduceMotion ? 500 : mode === 'keledai' ? 1800 : 3000;
+  travelUi.goBar.style.transition = 'width ' + ms + 'ms linear';
+  requestAnimationFrame(() => { travelUi.goBar.style.width = '100%'; });
+  setTimeout(() => { location.href = (to === 'yerusalem' ? '/kota' : '/kota/' + to) + '?dari=' + MAP_KEY; }, ms + 150);
+}
+$('kota-jalan-close').addEventListener('click', () => travelUi.panel.classList.add('hidden'));
+$('kota-jalan-kaki').addEventListener('click', () => startTravel('kaki'));
+$('kota-jalan-keledai').addEventListener('click', () => startTravel('keledai'));
+// Kembali ke halaman ini lewat tombol Back browser: layar perjalanan disembunyikan lagi
+window.addEventListener('pageshow', () => { travelUi.go.classList.add('hidden'); travelUi.goBar.style.transition = 'none'; travelUi.goBar.style.width = '0'; });
+
+// ---------- Keledai: naik dan turun ----------
+// Keledai ikut di bawah pemain; pemain sedikit lebih tinggi dan berjalan lebih cepat. Tidak bisa melompat saat menunggang.
+const ride = { holder: null, mixer: null, action: null };
+function makeMount() {
+  if (ride.holder) return true;
+  if (!models.keledai) return false;
+  const info = fitModel('keledai', 1.55);
+  const donkey = SkeletonUtils.clone(info.g.scene);
+  donkey.scale.setScalar(info.scale); donkey.position.set(-info.center.x * info.scale, -info.minY * info.scale, -info.center.z * info.scale);
+  donkey.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const holder = new THREE.Group(); holder.add(donkey); holder.visible = false; scene.add(holder);
+  const mixer = new THREE.AnimationMixer(donkey);
+  const clip = info.g.animations.find((a) => /\|Walk$/.test(a.name)) || info.g.animations.find((a) => /Walk/.test(a.name));
+  if (clip) { ride.action = mixer.clipAction(clip); ride.action.play(); }
+  Object.assign(ride, { holder, mixer });
+  return true;
+}
+const RIDE_UP = 0.62; // tinggi pemain di atas punggung keledai
+function setRiding(on, quiet = false) {
+  if (on && !makeMount()) { toast('Keledai belum bisa dimuat. Coba lagi nanti.'); return; }
+  state.riding = on;
+  if (ride.holder) ride.holder.visible = on;
+  if (RIDE_STAND.model) RIDE_STAND.model.visible = !on;
+  sessionStorage.setItem('kota-keledai', on ? '1' : '0');
+  $('kota-turun').classList.toggle('hidden', !on);
+  state.door = undefined; // kartu Masuk diperbarui (Naik/Turun)
+  if (!quiet) toast(on ? 'Kamu menunggang keledai. Jalanmu lebih cepat.' : 'Kamu turun dari keledai.');
+}
+$('kota-turun').addEventListener('click', () => setRiding(false));
+
 function savePosition() {
-  sessionStorage.setItem('kota-posisi', JSON.stringify({ v: MAP_VERSION, x: state.x, z: state.z, heading: state.heading, yaw: state.yaw, level: state.level }));
+  sessionStorage.setItem('kota-posisi', JSON.stringify({ v: MAP_VERSION, k: MAP_KEY, x: state.x, z: state.z, heading: state.heading, yaw: state.yaw, level: state.level }));
 }
 ui.enterBtn.addEventListener('click', enterDoor);
 
@@ -2146,7 +2357,7 @@ const talkUi = {
   go: $('kota-talk-go'), enter: $('kota-talk-enter')
 };
 function suggestDoor(n) {
-  const items = doors.filter((d) => !d.inner && d.place.kind !== 'TANGGA' && !(d.place.kind === 'IBADAT' && !d.place.materials.length));
+  const items = doors.filter((d) => !d.inner && !['TANGGA', 'JALAN', 'KELEDAI'].includes(d.place.kind) && !(d.place.kind === 'IBADAT' && !d.place.materials.length));
   if (!items.length) return null;
   const open = items.filter((d) => !isDone(d.place));
   const pool = open.length ? open : items;
@@ -2187,7 +2398,7 @@ function showTalkLine() {
   // Sampai kalimat terakhir = selesai bercakap: dicatat untuk misi harian (server memeriksa nama warga)
   if (last && !talk.reported) {
     talk.reported = true;
-    if (live.ws && live.ws.readyState === 1 && live.shown) live.ws.send(JSON.stringify({ t: 'talk', npc: talk.npc.talk.name }));
+    if (YER && live.ws && live.ws.readyState === 1 && live.shown) live.ws.send(JSON.stringify({ t: 'talk', npc: talk.npc.talk.name }));
   }
 }
 function nextTalk() {
@@ -2290,7 +2501,8 @@ const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja
-  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden') || !ui.batu.classList.contains('hidden');
+  const paused = talk.open || cityMap.open || !ui.list.classList.contains('hidden') || !ui.tangga.classList.contains('hidden') || !ui.ibadat.classList.contains('hidden') || !ui.ask.classList.contains('hidden') || !ui.batu.classList.contains('hidden')
+    || !kisahUi.panel.classList.contains('hidden') || !travelUi.panel.classList.contains('hidden') || !travelUi.go.classList.contains('hidden');
   if (paused) { input.jx = input.jz = 0; input.jump = false; }
   // Arah gerak mengikuti arah kamera
   const k = paused ? {} : keys;
@@ -2303,7 +2515,7 @@ function update(dt, t) {
     fx /= Math.max(1, len); fz /= Math.max(1, len);
     const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
     const wx = fx * cos + fz * sin, wz = -fx * sin + fz * cos;
-    speed = (running ? 9 : 5) * Math.min(1, len);
+    speed = (state.riding ? (running ? 13 : 8) : (running ? 9 : 5)) * Math.min(1, len);
     state.x += wx * speed * dt; state.z += wz * speed * dt;
     state.heading = Math.atan2(wx, wz);
     moving = true;
@@ -2347,23 +2559,30 @@ function update(dt, t) {
   const fromCenter = Math.hypot(state.x, state.z);
   if (fromCenter > WORLD) { state.x *= WORLD / fromCenter; state.z *= WORLD / fromCenter; }
   // Lompat
-  if (input.jump && state.y <= 0.001) state.vy = 7.5;
+  if (input.jump && state.y <= 0.001 && !state.riding) state.vy = 7.5;
   input.jump = false;
   state.vy -= 22 * dt; state.y = Math.max(0, state.y + state.vy * dt);
   if (state.y === 0) state.vy = 0;
 
   const groundY = heightAt(state.x, state.z) + ibFloorY(state.x, state.z, state.level); // + tinggi lantai/tangga di Rumah Ibadat
-  player.position.set(state.x, groundY + state.y, state.z);
+  player.position.set(state.x, groundY + state.y + (state.riding ? RIDE_UP : 0), state.z);
   let diff = state.heading - player.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.rotation.y += diff * Math.min(1, dt * 12);
-  animatePerson(me, moving ? speed : 0, state.y > 0.25);
+  animatePerson(me, moving && !state.riding ? speed : 0, state.y > 0.25);
+  if (state.riding && ride.holder) {
+    // Keledai di bawah pemain, sedikit ke belakang; kakinya bergerak hanya saat berjalan
+    const bx = -Math.sin(player.rotation.y) * 0.25, bz = -Math.cos(player.rotation.y) * 0.25;
+    ride.holder.position.set(state.x + bx, heightAt(state.x + bx, state.z + bz), state.z + bz);
+    ride.holder.rotation.y = player.rotation.y;
+    ride.mixer.update(moving ? dt * Math.min(2.2, speed / 4) : 0);
+  }
   if (me.tag) me.tag.visible = camera.position.distanceTo(player.position) > 3.2; // papan nama sendiri tidak menutupi layar saat kamera dekat
   me.update(dt);
   updateNpcs(dt);
 
   // Kamera orang ketiga
-  const aim = new THREE.Vector3(state.x, groundY + state.y + 1.5, state.z);
+  const aim = new THREE.Vector3(state.x, groundY + state.y + 1.5 + (state.riding ? RIDE_UP : 0), state.z);
   const back = new THREE.Vector3(Math.sin(state.yaw) * Math.cos(state.pitch), Math.sin(state.pitch), Math.cos(state.yaw) * Math.cos(state.pitch));
   // Jika ada bangunan di antara pemain dan kamera, dekatkan kamera supaya tidak masuk ke dalam dinding
   ray.set(aim, back); ray.far = state.dist;
@@ -2411,7 +2630,7 @@ function update(dt, t) {
     if (near) {
       const kind = KIND[near.place.kind] || KIND.SOON;
       ui.enterIcon.className = 'bi ' + (kind.bi || 'bi-door-open-fill');
-      ui.enterLabel.textContent = kind.verb || 'Masuk';
+      ui.enterLabel.textContent = near.place.kind === 'KELEDAI' && state.riding ? 'Turun' : (kind.verb || 'Masuk');
       ui.enterTitle.textContent = near.place.title;
       ui.enterKind.textContent = (KIND[near.place.kind] || KIND.SOON).label;
       const extra = near.place.kind === 'TANGGA' || near.inner ? '' : progressText(near.place);
@@ -2473,7 +2692,8 @@ function connectLive() {
 function applySnapshot(m) {
   const now = performance.now();
   const ids = new Set();
-  (m.players || []).forEach((p) => {
+  const here = (m.players || []).filter((p) => (p.k || 'yerusalem') === MAP_KEY); // hanya pemain di peta yang sama
+  here.forEach((p) => {
     if (p.i === live.you) return;
     ids.add(p.i);
     let o = others.get(p.i);
@@ -2492,7 +2712,7 @@ function applySnapshot(m) {
     o.to.set(p.x, p.y, p.z); o.h = p.h; o.at = now;
   });
   others.forEach((o, id) => { if (!ids.has(id)) { removeBubble(o.avatar); scene.remove(o.avatar.group); others.delete(id); } });
-  setOnline(m.online || 0);
+  setOnline(here.length);
 }
 function updateLive(dt, t) {
   // Gerak pemain lain dihaluskan di antara dua kiriman server (~150 ms)
@@ -2517,7 +2737,7 @@ function updateLive(dt, t) {
   bubbles.forEach((b, avatar) => { if (now > b.until) removeBubble(avatar); });
   // Kirim posisi sendiri jika berubah, paling sering 8 kali per detik
   if (live.ws && live.ws.readyState === 1 && live.shown && now - (live.sentAt || 0) > 125) {
-    const msg = JSON.stringify({ t: 'pos', x: +state.x.toFixed(2), z: +state.z.toFixed(2), y: +(state.y + ibFloorY(state.x, state.z, state.level)).toFixed(2), h: +state.heading.toFixed(2) });
+    const msg = JSON.stringify({ t: 'pos', k: MAP_KEY, x: +state.x.toFixed(2), z: +state.z.toFixed(2), y: +(state.y + ibFloorY(state.x, state.z, state.level)).toFixed(2), h: +state.heading.toFixed(2) });
     if (msg !== live.lastSent) { live.ws.send(msg); live.lastSent = msg; live.sentAt = now; }
   }
 }
@@ -2850,7 +3070,7 @@ missionUi.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') clo
 // ---------- Peta kota ----------
 // Gambar dasar (tanah berbayang, jalan, tembok, pelataran, rumah) dibuat sekali di kanvas tersembunyi; peta kecil dan
 // peta besar menyalinnya lalu menambahkan titik yang bergerak (pemain, warga, pemain lain). Utara (-z) selalu di atas.
-const MAP = { x0: -150, z0: -200, w: 360, h: 400, s: 2 }; // batas peta (meter) dan piksel per meter gambar dasar
+const MAP = DESA ? { ...DESA.map, s: 2 } : { x0: -150, z0: -200, w: 360, h: 400, s: 2 }; // batas peta (meter) dan piksel per meter gambar dasar
 const cityMap = { open: false, base: null, drawnAt: 0 };
 const mapUi = { mini: $('kota-mini'), miniCanvas: $('kota-mini-canvas'), panel: $('kota-map'), box: $('kota-map-box'), canvas: $('kota-map-canvas'), goal: $('kota-map-goal') };
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -2860,7 +3080,9 @@ const PLACE_POINTS = Object.fromEntries([
   ['Bait Allah', [TEMPLE.x, TEMPLE.z]], ['Bukit Zaitun', [GETHSEMANE.x, GETHSEMANE.z]], ['Padang Gembala', [PASTURE.x, PASTURE.z]]
 ]);
 // Nama tempat di peta besar: [x, z, teks, jenis] (jenis: kawasan / gerbang / alam)
-const MAP_LABELS = [
+const EXIT_LABELS = EXITS.map((e) => [e.x - Math.sin(Math.atan2(e.x - CENTER.x, e.z - CENTER.z)) * 10, e.z - Math.cos(Math.atan2(e.x - CENTER.x, e.z - CENTER.z)) * 10, 'Ke ' + MAP_NAMES[e.to], 'alam']);
+const MAP_LABELS = DESA ? [...DESA.labels, ...EXIT_LABELS] : [
+  ...EXIT_LABELS,
   ...REGIONS.map((r) => [r.x, r.z - 15, r.name, 'kawasan']),
   [TEMPLE.x, TEMPLE.z + 14, 'Bait Allah', 'kawasan'], [PLAZA.x, PLAZA.z + 19, 'Pasar Kota', 'kawasan'],
   ...GATES.map((g) => [g.x, g.z, g.name, 'gerbang']),
@@ -2897,8 +3119,9 @@ function buildBaseMap() {
   // Jalan batu
   g.strokeStyle = 'rgba(247,240,222,0.95)'; g.lineWidth = 3.6;
   Object.values(PATHS).forEach((pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); });
-  // Pasar kota
-  g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(PLAZA.x, PLAZA.z, PLAZA.r, 0, Math.PI * 2); g.fill();
+  // Pasar kota / alun-alun
+  g.fillStyle = '#F2E6D0'; g.beginPath(); g.arc(CENTER.x, CENTER.z, CENTER.r, 0, Math.PI * 2); g.fill();
+  if (YER) {
   g.fillStyle = '#EFE3C8'; g.beginPath(); g.arc(PENYALIN.x, PENYALIN.z, PENYALIN.r - 3, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#D8C79C'; g.fillRect(LETTER_FLOOR.x - MAX_SIDE / 2, LETTER_FLOOR.z - MAX_SIDE / 2, MAX_SIDE, MAX_SIDE); // lantai huruf Gulungan Rusak
   // Pelataran Bait Allah dan tangga
@@ -2911,6 +3134,9 @@ function buildBaseMap() {
   g.fillStyle = hex(C.water);
   g.fillRect(REGIONS[0].x - 3, REGIONS[0].z - 2, 6, 4);
   g.beginPath(); g.arc(SILOAM.x, SILOAM.z, 3.5, 0, Math.PI * 2); g.fill();
+  }
+  // Mata air dan kolam di kota sekitar
+  if (DESA) DESA.kisah.filter((k) => k.key === 'mataAirElisa').forEach((k) => { g.fillStyle = hex(C.water); g.beginPath(); g.arc(k.x, k.z, 3.5, 0, Math.PI * 2); g.fill(); });
   // Rumah dan bangunan (kotak penghalang)
   g.fillStyle = '#FBF6EA'; g.strokeStyle = 'rgba(90,70,40,0.35)'; g.lineWidth = 0.4;
   boxes.forEach((bx) => {
@@ -2921,7 +3147,7 @@ function buildBaseMap() {
   });
   // Tembok kota (celah di gerbang) dan menara
   g.strokeStyle = '#6B5A3E'; g.lineWidth = 2.6;
-  const ring = [...WALL, WALL[0]];
+  const ring = YER ? [...WALL, WALL[0]] : [];
   for (let i = 1; i < ring.length; i++) splitLine(ring[i - 1], ring[i], GATE_GAPS).forEach(([a, b]) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
   // Rumah game/materi: titik berwarna jenis di depan pintu (Menara Pantau: kuning)
   doors.forEach((d) => {
@@ -2972,6 +3198,7 @@ function drawGameTags(g, toX, toY, mapPx, placed) { // placed = kotak tulisan ya
   });
 }
 function missionGoal() {
+  if (DESA) return null; // tempat misi "kunjungi" semuanya di Yerusalem
   const list = (missions.state && missions.state.missions) || [];
   const visit = list.find((m) => m.key === 'KUNJUNGI' && !m.done && m.place);
   return visit ? { name: visit.place, at: PLACE_POINTS[visit.place] } : null;
@@ -3087,9 +3314,11 @@ mapUi.panel.addEventListener('click', (e) => { if (e.target === mapUi.panel) clo
 // Gambar dasar dibuat sesudah kota tampil, supaya layar memuat tidak bertambah lama
 setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
 
+// Tiba dengan keledai (atau masih menunggang sebelum memuat ulang halaman)
+if (sessionStorage.getItem('kota-keledai') === '1') setRiding(true, true);
 connectLive();
 
-window.__kota = { state, lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { peta: MAP_KEY, state, lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
 
 applyQuality();
 const clock = new THREE.Clock();
@@ -3102,5 +3331,5 @@ renderer.setAnimationLoop(() => {
   scribeQuills.forEach((q) => { const k = clock.elapsedTime * 2.4 + q.phase; q.m.position.x = q.x0 + Math.sin(k) * 0.12; q.m.rotation.z = 0.5 + Math.sin(k * 1.7) * 0.18; });
   updateLive(dt, clock.elapsedTime);
   renderer.render(scene, camera);
-  if (first) { first = false; ui.loading.classList.add('hidden'); panduan.autoStart({ lewati: !!duelParam }); }
+  if (first) { first = false; ui.loading.classList.add('hidden'); if (YER) panduan.autoStart({ lewati: !!duelParam }); }
 });

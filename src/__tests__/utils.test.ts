@@ -551,3 +551,45 @@ describe("contohToken (contoh soal halaman depan)", () => {
     expect(cekContohToken(0, contohToken(0))).toBe(false);
   });
 });
+
+// ---------- Kota sekitar Yerusalem (public/js/kota-desa.js) ----------
+import { DESA_LIST, DESA_KEYS, YERUSALEM_EXITS, routeOf, travelTime, desaPlaceName, desaSpawn, yerusalemSpawn, isDesaKey } from "../../public/js/kota-desa.js";
+describe("kota sekitar Yerusalem", () => {
+  const ends = (k: string) => (k === "yerusalem" ? YERUSALEM_EXITS.map((e) => e.to) : DESA_LIST[k as keyof typeof DESA_LIST].exits.map((e) => e.to));
+  it("setiap jalan bisa dilalui pulang-pergi dan jaraknya tercatat", () => {
+    expect(DESA_KEYS.length).toBe(5);
+    for (const k of ["yerusalem", ...DESA_KEYS]) {
+      for (const to of ends(k)) {
+        expect(to === "yerusalem" || isDesaKey(to)).toBe(true);
+        // ada jalan kembali (kecuali jalan pintas Yerikho -> Yerusalem; pulangnya lewat Betania)
+        if (!(k === "yerikho" && to === "yerusalem")) expect(ends(to)).toContain(k);
+        expect(routeOf(k, to).km).toBeGreaterThan(0);
+        expect(routeOf(k, to).via.length).toBeGreaterThan(0);
+      }
+    }
+    // setiap kota bisa dicapai dari Yerusalem (langsung atau lewat kota lain)
+    const seen = new Set(["yerusalem"]); const queue = ["yerusalem"];
+    while (queue.length) for (const to of ends(queue.shift()!)) if (!seen.has(to)) { seen.add(to); queue.push(to); }
+    DESA_KEYS.forEach((k) => expect(seen.has(k)).toBe(true));
+  });
+  it("tempat kisah, warga, jalan keluar, dan titik tiba ada di dalam batas peta", () => {
+    for (const k of DESA_KEYS) {
+      const d = DESA_LIST[k];
+      const inside = (x: number, z: number) => expect(Math.hypot(x, z)).toBeLessThan(d.world - 2);
+      d.kisah.forEach((p) => { inside(p.x, p.z); expect(desaPlaceName(d, p.x, p.z).name).toBe(p.title); expect(p.text.length).toBeGreaterThan(0); expect(p.ref).toMatch(/\d/); });
+      d.people.forEach((p) => inside(p.x, p.z));
+      d.exits.forEach((e) => { inside(e.x, e.z); const [x, z] = desaSpawn(d, e.to); inside(x, z); });
+      expect(d.village(d.plaza.x, d.plaza.z)).toBe(true);
+      expect(desaPlaceName(d, d.plaza.x, d.plaza.z).name).toBe(d.name);
+      expect(Number.isFinite(d.ground(0, 0))).toBe(true);
+    }
+    YERUSALEM_EXITS.forEach((e) => { expect(Math.hypot(e.x, e.z)).toBeLessThan(WORLD - 2); expect(yerusalemSpawn(e.to)).not.toBeNull(); });
+    expect(yerusalemSpawn("yerikho")).not.toBeNull(); // dari Yerikho tiba lewat jalan Betania
+    expect(yerusalemSpawn(null)).toBeNull();
+  });
+  it("waktu tempuh: keledai lebih cepat dari jalan kaki", () => {
+    expect(travelTime(3, "kaki")).toBe("40 menit");
+    expect(travelTime(22, "kaki")).toBe("4 jam 55 menit");
+    expect(travelTime(1, "keledai")).toBe("10 menit");
+  });
+});
