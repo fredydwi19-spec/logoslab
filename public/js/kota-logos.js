@@ -11,7 +11,7 @@ import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, rela
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
 import { WORLD as Y_WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, ANTONIA, HERODES, GOLGOTA, KUBUR, placeName as yPlaceName, groundHeight as yGround, heightAt as yHeightAt, insideWall as yInsideWall, stairBottom } from './kota-tempat.js?v=10';
 import { DESA_LIST, MAP_NAMES, YERUSALEM_EXITS, YERUSALEM_KELEDAI, desaPlaceName, desaSpawn, yerusalemSpawn, routeOf, travelTime } from './kota-desa.js?v=3'; // lima kota di sekitar Yerusalem
-import { buildKisah } from './kota-desa-bangun.js?v=2';
+import { buildKisah } from './kota-desa-bangun.js?v=3';
 import { buildDesaLife, inReserved } from './kota-desa-hias.js?v=1'; // suasana kampung dan bangunan khas kota sekitar
 import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=12';
 import { createNehemiahWall } from './kota-tembok.js?v=12';
@@ -474,6 +474,48 @@ Object.values(PATHS).forEach((pts) => road(pts));
   m.receiveShadow = true; scene.add(m);
 })();
 
+// Sumur batu berlubang: dinding luar, bibir batu, dinding dalam yang makin gelap ke bawah (kesan dalam),
+// air gelap di dasar, dan kerekan kayu dengan tali dan ember. Dipakai alun-alun Yerusalem, alun-alun kota
+// sekitar, dan Sumur Daud di Betlehem (lewat ctx.well). rOut = jari-jari luar, h = tinggi bibir dari tanah.
+function buildWell(rOut, h) {
+  const g = new THREE.Group();
+  const rIn = rOut - 0.38;
+  const stone = surf('tembok');
+  g.add(solid(worldUV(new THREE.CylinderGeometry(rOut, rOut + 0.12, h, 24, 1, true), 1.2), stone, 0, h / 2, 0));
+  const inner = worldUV(new THREE.CylinderGeometry(rIn, rIn, h, 24, 6, true), 1.2);
+  const pos = inner.attributes.position, col = [];
+  for (let i = 0; i < pos.count; i++) {
+    const k = (pos.getY(i) + h / 2) / h; // 0 = dasar, 1 = bibir
+    const v = 0.015 + 0.6 * Math.pow(k, 2.6);
+    col.push(v, v * 0.9, v * 0.78);
+  }
+  inner.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.add(solid(inner, new THREE.MeshLambertMaterial({ map: stone.map, vertexColors: true, side: THREE.BackSide }), 0, h / 2, 0));
+  const rim = new THREE.RingGeometry(rIn, rOut + 0.05, 24, 1); rim.rotateX(-Math.PI / 2);
+  g.add(solid(worldUV(rim, 1.2), stone, 0, h, 0));
+  const water = new THREE.CircleGeometry(rIn, 24); water.rotateX(-Math.PI / 2);
+  g.add(solid(water, new THREE.MeshBasicMaterial({ color: 0x020406 }), 0, 0.12, 0)); // tidak terkena cahaya: dasar sumur gelap
+  // Kilau kecil di permukaan air yang jauh di bawah
+  const glint = new THREE.CircleGeometry(rIn * 0.35, 16); glint.rotateX(-Math.PI / 2);
+  g.add(solid(glint, new THREE.MeshBasicMaterial({ color: 0x1A3442, transparent: true, opacity: 0.35 }), rIn * 0.2, 0.13, -rIn * 0.15));
+  // Kerekan: dua tiang, gulungan tali, engkol, tali turun, dan ember tergantung di atas lubang
+  const wood = surf('kayu'), px = rOut - 0.15;
+  [-px, px].forEach((x) => g.add(solid(boxGeo(0.22, h + 1.5, 0.22, 1), wood, x, (h + 1.5) / 2, 0)));
+  const rollY = h + 1.15;
+  const roller = new THREE.CylinderGeometry(0.1, 0.1, px * 2 + 0.3, 10); roller.rotateZ(Math.PI / 2);
+  g.add(solid(roller, wood, 0, rollY, 0));
+  const coil = new THREE.CylinderGeometry(0.16, 0.16, 0.6, 10); coil.rotateZ(Math.PI / 2);
+  g.add(solid(coil, mat(0xB59A6A), 0, rollY, 0));
+  g.add(solid(boxGeo(0.08, 0.45, 0.08, 1), wood, px + 0.2, rollY - 0.2, 0));
+  g.add(solid(boxGeo(0.08, 0.08, 0.3, 1), wood, px + 0.2, rollY - 0.42, 0.11));
+  const ropeLen = 0.75;
+  g.add(solid(new THREE.CylinderGeometry(0.025, 0.025, ropeLen, 5), mat(0xB59A6A), 0, rollY - 0.16 - ropeLen / 2, 0.14));
+  const bucketY = rollY - 0.16 - ropeLen - 0.17;
+  g.add(solid(new THREE.CylinderGeometry(0.22, 0.17, 0.34, 12, 1, true), mat(0x7A5534, { side: THREE.DoubleSide }), 0, bucketY, 0.14));
+  g.add(solid(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 12), mat(0x3A2614), 0, bucketY - 0.16, 0.14));
+  return g;
+}
+
 // ---------- Pasar kota ----------
 const STALLS = [[-8, -6, 0.9], [8, -6, -0.9], [-9, 6, 2.3], [9, 6, -2.3]].map(([x, z, r]) => [PLAZA.x + x, PLAZA.z + z, r]);
 if (YER) {
@@ -481,12 +523,7 @@ const PY = groundHeight(PLAZA.x, PLAZA.z);
 const plaza = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(PLAZA.r, PLAZA.r, 1, 48), 3), surf('jalan', 0xF2E6D0));
 plaza.position.set(PLAZA.x, PY - 0.4, PLAZA.z); plaza.receiveShadow = true; scene.add(plaza);
 // Sumur batu di tengah pasar
-const well = new THREE.Group();
-well.add(solid(worldUV(new THREE.CylinderGeometry(1.8, 2, 1.1, 20), 1.2), surf('tembok'), 0, 0.55, 0));
-well.add(solid(new THREE.CylinderGeometry(1.45, 1.45, 0.05, 20), mat(C.water), 0, 1.0, 0));
-[-1.5, 1.5].forEach((x) => well.add(solid(boxGeo(0.25, 2.3, 0.25, 1), surf('kayu'), x, 1.6, 0)));
-well.add(solid(boxGeo(3.4, 0.22, 0.3, 1), surf('kayu'), 0, 2.7, 0));
-well.add(solid(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), mat(C.trunk), 0.4, 2.05, 0));
+const well = buildWell(2, 1.1);
 well.position.set(PLAZA.x, PY, PLAZA.z);
 scene.add(well); solids.push(well);
 colliders.push({ x: PLAZA.x, z: PLAZA.z, r: 2.4 });
@@ -1485,17 +1522,13 @@ if (DESA) {
   const py = groundHeight(CENTER.x, CENTER.z);
   const square = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(CENTER.r, CENTER.r, 1, 40), 3), surf('jalan', 0xF2E6D0));
   square.position.set(CENTER.x, py - 0.4, CENTER.z); square.receiveShadow = true; scene.add(square);
-  const w = new THREE.Group();
-  w.add(solid(worldUV(new THREE.CylinderGeometry(1.4, 1.6, 1.0, 18), 1.2), surf('tembok'), 0, 0.5, 0));
-  w.add(solid(new THREE.CylinderGeometry(1.1, 1.1, 0.05, 18), mat(C.water), 0, 0.92, 0));
-  [-1.2, 1.2].forEach((x) => w.add(solid(boxGeo(0.22, 2.1, 0.22, 1), surf('kayu'), x, 1.45, 0)));
-  w.add(solid(boxGeo(2.8, 0.2, 0.28, 1), surf('kayu'), 0, 2.5, 0));
+  const w = buildWell(1.6, 1.0);
   w.position.set(CENTER.x, py, CENTER.z); scene.add(w); solids.push(w);
   colliders.push({ x: CENTER.x, z: CENTER.z, r: 2 });
   const welcome = label(['SELAMAT DATANG DI', DESA.name], { width: 600 });
   welcome.position.set(CENTER.x, py + 5, CENTER.z); scene.add(welcome);
   // Tempat kisah (bentuknya di kota-desa-bangun.js) dengan titik "Baca" di depannya
-  const kctx = { THREE, scene, solids, colliders, addBox, addLine, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, houseShell, stoneLook, wallLook, rockGeo, holeMat, C, lightMode, pool };
+  const kctx = { THREE, scene, solids, colliders, addBox, addLine, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, houseShell, stoneLook, wallLook, rockGeo, holeMat, C, lightMode, pool, well: buildWell };
   DESA.kisah.forEach((k) => {
     const [x, z, yaw] = buildKisah(k, CENTER, kctx);
     doors.push({ x, z, yaw, place: { kind: 'KISAH', title: k.title, kisah: k }, region: DESA.name });

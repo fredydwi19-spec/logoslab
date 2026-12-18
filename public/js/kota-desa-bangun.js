@@ -127,10 +127,7 @@ const BUILDERS = {
   // Sumur batu dengan kerekan kayu (2 Samuel 23:15)
   sumurDaud: (k, ctx) => {
     const g = placed(ctx, k);
-    g.add(ctx.solid(ctx.worldUV(new ctx.THREE.CylinderGeometry(1.6, 1.8, 1.0, 20), 1.2), ctx.surf('tembok'), 0, 0.5, 0));
-    g.add(ctx.solid(new ctx.THREE.CylinderGeometry(1.25, 1.25, 0.05, 20), ctx.holeMat, 0, 0.98, 0));
-    [-1.4, 1.4].forEach((x) => g.add(ctx.solid(ctx.boxGeo(0.22, 2.2, 0.22, 1), ctx.surf('kayu'), x, 1.5, 0)));
-    g.add(ctx.solid(ctx.boxGeo(3.1, 0.2, 0.28, 1), ctx.surf('kayu'), 0, 2.55, 0));
+    g.add(ctx.well(1.8, 1.0)); // sumur berlubang dengan kerekan (kota-logos.js, buildWell)
     ctx.colliders.push({ x: k.x, z: k.z, r: 2.1 });
     return { doorDist: 3.4, signY: 5 };
   },
