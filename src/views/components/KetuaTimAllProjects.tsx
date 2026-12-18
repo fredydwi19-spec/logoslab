@@ -49,6 +49,67 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           filterStart: '',
           filterEnd: '',
           appliedFilter: { key: '', value: '', start: '', end: '' },
+          petaTerbuka: localStorage.getItem('ketua-peta-isi') !== 'tutup', // Peta Isi Kota terbuka/tertutup (diingat browser)
+
+          // ---------- Peta Isi Kota: status isi setiap gedung di Yerusalem dan kota sekitar ----------
+          togglePeta() { this.petaTerbuka = !this.petaTerbuka; localStorage.setItem('ketua-peta-isi', this.petaTerbuka ? 'buka' : 'tutup'); },
+          hitungIsi(cocok) {
+            let terbit = 0, proses = 0;
+            this.allProjects.forEach((p) => {
+              if (!cocok(p)) return;
+              if (p.status === 'PUBLISHED') terbit++;
+              else if (p.status !== 'UNPUBLISHED') proses++;
+            });
+            return { terbit, proses };
+          },
+          petaIsi() {
+            const T = window.TEMPAT_PAKET;
+            const bentuk = { QUIZ: 'Quiz', CROSSWORD: 'TTS', FILL_THE_BLANK: 'Fill the Blank', WORD_SEARCH: 'Word Search' };
+            return T.pilihan.map((t) => {
+              const kota = t.value || null;
+              const gedung = kota ? T.gedungKota : T.gedungYerusalem;
+              const rows = Object.keys(gedung).map((gt) => ({
+                key: gt, gameType: gt, gedung: gedung[gt], bentuk: bentuk[gt] || gt,
+                ...this.hitungIsi((p) => p.type === 'GAME' && p.gameType === gt && (p.kota || null) === kota),
+              }));
+              // Rumah Ibadat (materi) hanya ada di Yerusalem
+              if (!kota) rows.push({ key: 'MATERI', gameType: null, gedung: 'Rumah Ibadat', bentuk: 'Materi', ...this.hitungIsi((p) => p.type === 'MATERI') });
+              return { kota, nama: kota ? T.nama[kota] : 'Yerusalem', rows };
+            });
+          },
+          // Yerusalem tetap memakai soal Bank walau belum ada paket tema; gedung kota sekitar benar-benar kosong tanpa paket
+          statusIsi(tempat, row) {
+            if (row.terbit > 0) return 'terbit';
+            if (row.proses > 0) return 'proses';
+            return tempat.kota ? 'kosong' : 'bank';
+          },
+          jumlahKosong() {
+            return this.petaIsi().reduce((n, t) => n + t.rows.filter((r) => this.statusIsi(t, r) === 'kosong').length, 0);
+          },
+          labelIsi(tempat, row) {
+            const st = this.statusIsi(tempat, row);
+            if (st === 'terbit') return row.terbit + ' terbit' + (row.proses ? ' · ' + row.proses + ' proses' : '');
+            if (st === 'proses') return row.proses + ' dalam proses';
+            if (st === 'kosong') return 'Kosong';
+            return row.gameType ? 'Soal Bank saja' : 'Belum ada';
+          },
+          buatDiSini(tempat, row) {
+            if (!row.gameType) { this.openCreateModal('MATERI'); return; }
+            this.openCreateModal('GAME');
+            this.formGameType = row.gameType;
+            this.formKota = tempat.kota || '';
+            this.$nextTick(() => {
+              const sel = document.querySelector('#createGameForm [name="gameType"]');
+              if (sel) sel.value = row.gameType;
+            });
+          },
+          lihatDaftar(tempat) {
+            this.filterKey = 'tempat';
+            this.filterValue = tempat.kota || 'yerusalem';
+            this.filterStart = ''; this.filterEnd = '';
+            this.applyFilter();
+            this.$nextTick(() => document.getElementById('daftar-proyek-ketua')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          },
 
           applyFilter() {
             this.appliedFilter = {
@@ -453,8 +514,92 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
         </div>
       </div>
 
+      <!-- Peta Isi Kota: isi setiap gedung permainan per tempat -->
+      <section x-show="!activeProject" class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+        <button type="button" @click="togglePeta()" class="w-full flex items-center justify-between gap-3 px-4 md:px-6 py-4 text-left hover:bg-primary-soft/40 transition-all">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="h-10 w-10 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-lg"><i class="bi bi-map-fill"></i></span>
+            <div class="min-w-0">
+              <h2 class="text-base md:text-lg font-semibold text-primary uppercase tracking-wider">Peta Isi Kota</h2>
+              <p class="text-xs md:text-sm text-slate-500 font-medium">
+                <template x-if="jumlahKosong() > 0"><span><span class="font-black text-red-700" x-text="jumlahKosong() + ' gedung kota sekitar'"></span> belum punya paket soal.</span></template>
+                <template x-if="jumlahKosong() === 0"><span>Semua gedung kota sekitar sudah punya paket soal.</span></template>
+              </p>
+            </div>
+          </div>
+          <i class="bi text-primary text-xl" :class="petaTerbuka ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+        </button>
+        <div x-show="petaTerbuka" class="border-t border-slate-100 p-4 md:p-6 bg-slate-50/60">
+          <!-- Yerusalem: semua gedung permainan dan Rumah Ibadat -->
+          <template x-for="t in petaIsi().filter(t => !t.kota)" :key="'yerusalem'">
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+                <div class="flex items-center gap-2"><i class="bi bi-geo-alt-fill text-primary"></i><span class="font-bold text-primary">Yerusalem</span><span class="hidden sm:inline text-[10px] font-black uppercase tracking-widest text-slate-400">Kota utama</span></div>
+                <button type="button" @click="lihatDaftar(t)" class="shrink-0 text-xs font-bold text-primary hover:underline whitespace-nowrap">Lihat paket <i class="bi bi-arrow-right"></i></button>
+              </div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 divide-y sm:divide-y-0 divide-slate-100">
+                <template x-for="r in t.rows" :key="r.key">
+                  <div class="px-4 py-3 flex flex-col gap-2 sm:border-t sm:border-slate-100">
+                    <div>
+                      <div class="text-sm font-bold text-slate-800 leading-snug" x-text="r.gedung"></div>
+                      <div class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="r.bentuk"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 mt-auto">
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                    :class="{
+                      'bg-green-100 text-green-800 border-green-200': statusIsi(t, r) === 'terbit',
+                      'bg-highlight/30 text-primary border-highlight': statusIsi(t, r) === 'proses',
+                      'bg-red-100 text-red-800 border-red-200': statusIsi(t, r) === 'kosong',
+                      'bg-slate-100 text-slate-600 border-slate-200': statusIsi(t, r) === 'bank',
+                    }">
+                    <i class="bi" :class="{ 'bi-check-circle-fill': statusIsi(t, r) === 'terbit', 'bi-hourglass-split': statusIsi(t, r) === 'proses', 'bi-exclamation-circle-fill': statusIsi(t, r) === 'kosong', 'bi-collection': statusIsi(t, r) === 'bank' }"></i>
+                    <span x-text="labelIsi(t, r)"></span>
+                  </span>
+                  <button type="button" @click="buatDiSini(t, r)" :title="'Tugaskan ' + (r.gameType ? 'paket ' + r.bentuk + ' untuk ' + r.gedung + ' di ' + t.nama : 'materi untuk Rumah Ibadat')" class="shrink-0 bg-primary-soft text-primary hover:bg-primary/15 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"><i class="bi bi-plus-lg"></i> Buat di sini</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <!-- Kota sekitar: satu baris per kota, kolom Rumah Belajar (Quiz) dan Diskusi Warga (TTS) -->
+          <div class="mt-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="hidden md:grid grid-cols-[10rem_1fr_1fr_7rem] gap-3 px-4 py-2 bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <span>Kota sekitar</span><span>Rumah Belajar · Quiz</span><span>Diskusi Warga · TTS</span><span></span>
+            </div>
+            <template x-for="t in petaIsi().filter(t => t.kota)" :key="t.kota">
+              <div class="grid md:grid-cols-[10rem_1fr_1fr_7rem] gap-x-3 gap-y-2 items-center px-4 py-3 border-t border-slate-100">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2"><i class="bi bi-geo-alt-fill text-highlight"></i><span class="font-bold text-primary" x-text="t.nama"></span></span>
+                  <button type="button" @click="lihatDaftar(t)" class="md:hidden text-xs font-bold text-primary hover:underline whitespace-nowrap">Lihat paket <i class="bi bi-arrow-right"></i></button>
+                </div>
+                <template x-for="r in t.rows" :key="r.key">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="md:hidden w-full text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="r.gedung + ' · ' + r.bentuk"></span>
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold border"
+                    :class="{
+                      'bg-green-100 text-green-800 border-green-200': statusIsi(t, r) === 'terbit',
+                      'bg-highlight/30 text-primary border-highlight': statusIsi(t, r) === 'proses',
+                      'bg-red-100 text-red-800 border-red-200': statusIsi(t, r) === 'kosong',
+                      'bg-slate-100 text-slate-600 border-slate-200': statusIsi(t, r) === 'bank',
+                    }">
+                    <i class="bi" :class="{ 'bi-check-circle-fill': statusIsi(t, r) === 'terbit', 'bi-hourglass-split': statusIsi(t, r) === 'proses', 'bi-exclamation-circle-fill': statusIsi(t, r) === 'kosong', 'bi-collection': statusIsi(t, r) === 'bank' }"></i>
+                    <span x-text="labelIsi(t, r)"></span>
+                  </span>
+                  <button type="button" @click="buatDiSini(t, r)" :title="'Tugaskan ' + (r.gameType ? 'paket ' + r.bentuk + ' untuk ' + r.gedung + ' di ' + t.nama : 'materi untuk Rumah Ibadat')" class="shrink-0 bg-primary-soft text-primary hover:bg-primary/15 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"><i class="bi bi-plus-lg"></i> Buat di sini</button>
+                  </div>
+                </template>
+                <button type="button" @click="lihatDaftar(t)" class="hidden md:inline text-right text-xs font-bold text-primary hover:underline whitespace-nowrap">Lihat paket <i class="bi bi-arrow-right"></i></button>
+              </div>
+            </template>
+          </div>
+          <p class="mt-4 text-[11px] text-slate-500 leading-snug"><b>Terbit</b> = sudah dimainkan pemain. <b>Proses</b> = sedang dibuat atau diperiksa. <b>Kosong</b> = gedung kota itu belum bisa dimainkan. <b>Soal Bank saja</b> = gedung Yerusalem tetap memakai soal Bank Soal, tetapi belum ada paket tema untuk dipilih pemain.</p>
+        </div>
+      </section>
+
       <!-- List View -->
-      <div x-show="!activeProject">
+      <div x-show="!activeProject" id="daftar-proyek-ketua" class="scroll-mt-4">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-4">
           <div>
             <h2 class="text-base md:text-lg font-semibold text-primary uppercase tracking-wider flex items-center gap-2">
