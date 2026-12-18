@@ -20,7 +20,9 @@ import { createScholarCircle } from './kota-alim.js?v=7';
 import { createRumahBelajar } from './kota-desa-kuis.js?v=3'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
 import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
-import { createCuaca, WAKTU, CUACA } from './kota-cuaca.js?v=2'; // waktu (subuh-malam) dan cuaca
+import { createCuaca, WAKTU, CUACA } from './kota-cuaca.js?v=3'; // waktu (subuh-malam) dan cuaca
+import { createLampu } from './kota-lampu.js?v=1'; // obor dan pelita yang menyala saat gelap
+import { createSuara } from './kota-suara.js?v=1'; // suara suasana (hujan, angin, guntur, burung, jangkrik)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 
 const data = JSON.parse(document.getElementById('kota-data').textContent);
@@ -588,6 +590,9 @@ const STONE_SHAPES = ['halaman', 'halaman', 'loteng', 'blok'];
 const upperCity = (x, z) => z > -58 && z < 100 && x < 2 + (z + 70) * 0.123 - 14; // barat Lembah Tiropeon
 const lighter = (tone) => tone.map((c) => c * 1.02);
 const holeMat = mat(0x24190F);
+// Sebagian jendela (2 dari 5) berpendar hangat saat gelap, seolah ada pelita di dalam rumah (diatur di update)
+const winMat = mat(0x24190F, { emissive: 0xFFA04A, emissiveIntensity: 0 });
+let winCount = 0;
 function stoneLook(pick) {
   // Batu kapur berplester (dua warna) atau batu potong (rumah orang kaya)
   if (pick < 0.4) return { wall: surf('plester', LIME), trim: surf('plester2', [1.1, 1.08, 1.04]), stone: true };
@@ -628,7 +633,7 @@ function mudWindow(g, look, x, y, z, size = 0.6, tri = true, rotY = 0) {
     mudWindow(s, look, 0, y, 0, size, tri); return;
   }
   g.add(solid(boxGeo(size * 1.9, size * 1.55, 0.1, 1.5), look.trim, x, y, z + 0.02));
-  g.add(solid(new THREE.BoxGeometry(size, size * 0.85, 0.06), holeMat, x, y, z + 0.06));
+  g.add(solid(new THREE.BoxGeometry(size, size * 0.85, 0.06), winCount++ % 5 < 2 ? winMat : holeMat, x, y, z + 0.06));
   if (!lightMode) [-size / 4, size / 4].forEach((bx) => g.add(solid(boxGeo(0.05, size * 0.85, 0.05, 1), surf('kayu'), x + bx, y, z + 0.09)));
   if (tri) {
     const m = solid(new THREE.CylinderGeometry(size * 0.36, size * 0.36, 0.08, 3), look.trim, x, y + size * 1.25, z + 0.03);
@@ -713,6 +718,7 @@ function houseShell(g, w, h, d, opts = {}) {
   }
 }
 const doors = []; // { x, z, yaw, place, region }
+const torchSpots = []; // obor dinding di gerbang kota: [x, y, z] (lampu dipasang setelah semua bangunan jadi)
 function building(place, x, z, faceX, faceZ, index) {
   const kind = KIND[place.kind] || KIND.SOON;
   const g = new THREE.Group();
@@ -1496,6 +1502,8 @@ if (YER) (function walls() {
       leaf.position.set(gate.x + ux * side * (GATE_HALF - 0.3) + nx * 1.6, gy + 2.9, gate.z + uz * side * (GATE_HALF - 0.3) + nz * 1.6);
       leaf.rotation.y = rot + Math.PI / 2 - side * 0.2; scene.add(leaf);
     });
+    // Obor dinding di kedua sisi celah gerbang, di sisi dalam dan luar tembok
+    [-1, 1].forEach((side) => [-1, 1].forEach((io) => torchSpots.push([gate.x + ux * side * (GATE_HALF + 0.9) + nx * io * 1.9, gy, gate.z + uz * side * (GATE_HALF + 0.9) + nz * io * 1.9])));
     const sign = label([gate.sub.toUpperCase(), gate.name], { bg: 'rgba(255,87,34,0.9)', sub: '#FFF7ED' });
     sign.position.set(gate.x, gy + 11.5, gate.z); sign.scale.multiplyScalar(0.8); scene.add(sign);
   });
@@ -2575,6 +2583,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
 // ---------- Langit: waktu dan cuaca (kota-cuaca.js) ----------
 const cuaca = createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids });
+const lampu = createLampu({ THREE, scene, colliders, lightMode, reduceMotion, mergeGeometries, woodMat: surf('kayu') });
+const suara = createSuara();
+cuaca.onStrike((jarak) => suara.guntur(jarak));
 const langitUi = { btn: $('kota-langit'), icon: $('kota-langit-icon'), text: $('kota-langit-text'), panel: $('kota-langit-panel'), waktu: $('kota-langit-waktu'), cuaca: $('kota-langit-cuaca'), now: $('kota-langit-now') };
 function pilihanLangit(box, list, kind) {
   box.textContent = '';
@@ -2600,11 +2611,21 @@ function renderLangit() {
   langitUi.now.textContent = 'Sekarang: ' + now.label;
   pilihanLangit(langitUi.waktu, WAKTU, 'waktu');
   pilihanLangit(langitUi.cuaca, CUACA, 'cuaca');
+  const sOn = suara.isOn(), sb = $('kota-suara-toggle');
+  if (sb) {
+    sb.className = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ' + (sOn ? 'bg-accent text-white' : 'bg-white/10 hover:bg-white/20 text-white');
+    sb.setAttribute('aria-pressed', sOn ? 'true' : 'false');
+    const i = document.createElement('i'); i.className = 'bi ' + (sOn ? 'bi-volume-up-fill' : 'bi-volume-mute-fill text-highlight');
+    sb.replaceChildren(i, document.createTextNode(sOn ? 'Suara nyala' : 'Suara mati'));
+  }
 }
 cuaca.onChange(renderLangit);
 if (langitUi.btn) {
   langitUi.btn.addEventListener('click', () => { langitUi.panel.classList.toggle('hidden'); renderLangit(); });
   $('kota-langit-close').addEventListener('click', () => langitUi.panel.classList.add('hidden'));
+  const sb = $('kota-suara-toggle');
+  if (sb) sb.addEventListener('click', () => suara.set(!suara.isOn()));
+  suara.onChange(renderLangit);
   setInterval(renderLangit, 30000); // waktu dan cuaca otomatis berganti sendiri
 }
 function update(dt, t) {
@@ -2701,6 +2722,10 @@ function update(dt, t) {
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.8); // kamera tidak masuk ke dalam bukit
   camera.lookAt(aim);
   cuaca.update(dt, t, { x: state.x, y: groundY, z: state.z }); // langit, cahaya, awan, hujan (kota-cuaca.js)
+  const suasana = cuaca.suasana();
+  winMat.emissiveIntensity = suasana.gelap * 1.1;
+  lampu.update(suasana.gelap, t, dt, state);
+  suara.update(dt, suasana);
 
   // Wilayah sekarang
   const here = placeName(state.x, state.z);
@@ -3424,7 +3449,39 @@ setTimeout(() => { buildBaseMap(); drawMini(); }, 60);
 if (sessionStorage.getItem('kota-keledai') === '1') setRiding(true, true);
 connectLive();
 
-window.__kota = { peta: MAP_KEY, state, cuaca: () => cuaca.debug(), setCuaca: (p) => cuaca.set(p), lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+window.__kota = { peta: MAP_KEY, state, cuaca: () => cuaca.debug(), lampu: () => lampu.count(), suara: () => suara.debug(), setCuaca: (p) => cuaca.set(p), lantai: () => lantai.debug(), tembok: () => tembok.debug(), gerbang: () => gerbang.debug(), duel: () => duel.debug(), alim: () => alim.debug(), belajar: () => belajar.debug(), map: () => ({ base: !!cityMap.base, open: cityMap.open, goal: missionGoal() }), ground: () => +heightAt(state.x, state.z).toFixed(2), inside: () => insideWall(state.x, state.z), missions: () => missions.state, explore: () => exploreUi.list ? exploreUi.list.textContent : null, doors: () => doors.map((d) => ({ x: d.x, z: d.z, yaw: d.yaw, kind: d.place.kind, title: d.place.title, done: isDone(d.place), text: d.place.kind === 'TANGGA' ? '' : progressText(d.place) })), stars: () => stars.length, others: () => [...others.values()].map((o) => ({ x: +o.avatar.group.position.x.toFixed(1), z: +o.avatar.group.position.z.toFixed(1) })), live, npcs: () => npcs.length, models: () => Object.keys(models).filter((k) => models[k]), place: () => placeName(state.x, state.z).name, chat: () => ({ muted: chat.muted, log: chat.log.map((c) => ({ name: c.name, text: c.text, mine: c.mine, m: c.m, u: c.u })), unread: chat.unread, bubbles: bubbles.size, hidden: hiddenList().length, rows: chatUi.log.querySelectorAll('[data-chat]').length }), talkers: () => npcs.filter((n) => n.talk).map((n) => ({ name: n.talk.name, x: +n.person.group.position.x.toFixed(1), z: +n.person.group.position.z.toFixed(1) })), talk: () => ({ open: talk.open, name: talk.npc ? talk.npc.talk.name : null, page: talk.page, text: talkUi.text.textContent, suggest: talk.door ? talk.door.place.title : null, prompt: ui.enter.classList.contains('hidden') ? null : ui.enterLabel.textContent + ': ' + ui.enterTitle.textContent }) };
+
+// ---------- Lampu malam: gerbang, alun-alun, dan depan gedung/tempat kisah ----------
+(function pasangLampu() {
+  const lit = [];
+  const luang = (x, z, r = 0.7) => {
+    if (colliders.some((c) => c.lv === undefined && Math.hypot(x - c.x, z - c.z) < c.r + r)) return false;
+    if (boxes.some((b) => { if (b.lv !== undefined) return false; const wx = x - b.x, wz = z - b.z; return Math.abs(wx * b.c - wz * b.s) < b.hw + r && Math.abs(wx * b.s + wz * b.c) < b.hd + r; })) return false;
+    if (lines.some((l) => { const dx = l.x2 - l.x1, dz = l.z2 - l.z1, len2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((x - l.x1) * dx + (z - l.z1) * dz) / len2)); return Math.hypot(x - l.x1 - dx * t, z - l.z1 - dz * t) < l.r + r; })) return false;
+    return !lit.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 4);
+  };
+  const pasang = (x, z, opts) => { lampu.add(x, heightAt(x, z), z, opts); lit.push([x, z]); };
+  torchSpots.forEach(([x, gy, z]) => { lampu.add(x, gy, z, { wall: true, h: 3.6 }); lit.push([x, z]); });
+  // Empat obor di tepi alun-alun
+  const pusat = YER ? PLAZA : CENTER, rr = YER ? 10.5 : CENTER.r - 1.5;
+  let diAlun = 0;
+  for (let i = 0; i < 16 && diAlun < 4; i++) {
+    const a = (i % 2 ? 0.25 : 0) + Math.floor(i / 2) * 0.5; // coba arah utama dulu, lalu diagonal
+    const x = pusat.x + Math.cos(a * Math.PI) * rr, z = pusat.z + Math.sin(a * Math.PI) * rr;
+    if (luang(x, z) && !lit.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 7)) { pasang(x, z); diAlun++; }
+  }
+  // Satu obor di samping pintu gedung, tempat kisah, dan jalan keluar kota
+  const SKIP = ['TANDAI', 'KELEDAI', 'RAK', 'MEJA'];
+  doors.forEach((d) => {
+    if (d.inner || d.level || SKIP.includes(d.place.kind)) return;
+    const px = Math.cos(d.yaw), pz = -Math.sin(d.yaw);
+    for (const side of [1, -1]) {
+      const x = d.x + px * side * 1.9, z = d.z + pz * side * 1.9;
+      if (luang(x, z)) { pasang(x, z); break; }
+    }
+  });
+  lampu.finish();
+})();
 
 applyQuality();
 renderLangit();

@@ -211,13 +211,17 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
     pts.push(new THREE.Vector3(x, 0, z));
     bolt.geometry.dispose(); bolt.geometry = new THREE.BufferGeometry().setFromPoints(pts);
     storm.flash = 1; storm.boltT = 0.22;
+    strikeListeners.forEach((fn) => fn(d)); // suara guntur menyusul sesuai jarak
   }
+  const strikeListeners = [];
 
   // ---------- Keadaan ----------
   const cur = { ...PRESET.cerah };
   let target = PRESET.cerah, weatherKey = 'cerah', first = true, fast = 0;
   const out = { top: C(0), bottom: C(0), fog: C(0), sun: C(0), hemiSky: C(0), hemiGround: C(0) };
   const shelter = { t: 0, under: false };
+  // Untuk lampu dan suara: gelap (0 = siang terang, 1 = malam), siang, dan keadaan cuaca saat ini
+  const now = { gelap: 0, siang: 1, malam: 0 };
   const ray = new THREE.Raycaster(); const UP = new THREE.Vector3(0, 1, 0);
 
   function jamSekarang() {
@@ -259,6 +263,8 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
     moonDir.set(-Math.cos(ang), -Math.sin(ang) * 0.85 + 0.15, -0.3).normalize();
     const day = Math.min(1, Math.max(0, sunDir.y * 6 + 0.3));
     const nightK = 1 - Math.min(1, Math.max(0, (sunDir.y + 0.12) * 5));
+    now.siang = day; now.malam = nightK;
+    now.gelap = Math.min(1, Math.max(nightK, (cur.overcast - 0.7) * 1.6, (1 - Math.min(1, Math.max(0, sunDir.y * 4 + 0.2))) * 0.8));
 
     // Langit
     const u = skyMat.uniforms;
@@ -317,7 +323,7 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
 
     // Hujan (disembunyikan saat kamera di bawah atap)
     shelter.t -= dt;
-    if (shelter.t <= 0 && cur.rain > 0.02) {
+    if (shelter.t <= 0 && (cur.rain > 0.02 || cur.wind > 2)) {
       shelter.t = 0.35;
       ray.set(camera.position, UP); ray.far = 40;
       shelter.under = ray.intersectObjects(solids, true).length > 0;
@@ -349,5 +355,9 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
   }
   function onChange(fn) { listeners.push(fn); }
 
-  return { update, info, set, onChange, debug: () => ({ jam: +jamSekarang().toFixed(2), cuaca: weatherKey, awan: clouds.filter((c) => c.visible).length, hujan: rain.visible, kabut: [Math.round(scene.fog.near), Math.round(scene.fog.far)], pilihan: { ...pilihan } }) };
+  /** Keadaan untuk lampu dan suara suasana. */
+  function suasana() {
+    return { gelap: now.gelap, siang: now.siang, malam: now.malam, hujan: cur.rain, angin: cur.wind, badai: cur.storm, terik: cur.hot, teduh: shelter.under };
+  }
+  return { update, info, set, onChange, suasana, onStrike: (fn) => strikeListeners.push(fn), debug: () => ({ jam: +jamSekarang().toFixed(2), cuaca: weatherKey, awan: clouds.filter((c) => c.visible).length, hujan: rain.visible, kabut: [Math.round(scene.fog.near), Math.round(scene.fog.far)], pilihan: { ...pilihan } }) };
 }

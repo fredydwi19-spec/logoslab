@@ -113,7 +113,9 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <div id="kota-langit-waktu" class="flex flex-wrap gap-1.5"></div>
     <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Cuaca</p>
     <div id="kota-langit-cuaca" class="flex flex-wrap gap-1.5"></div>
-    <p class="mt-3 text-[11px] leading-snug text-white/60">Otomatis: waktu mengikuti jam perangkatmu, dan cuaca berganti setiap 20 menit, sama untuk semua pemain. Pilihanmu hanya berlaku di layarmu.</p>
+    <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Suara suasana</p>
+    <button type="button" id="kota-suara-toggle" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold bg-white/10 text-white">Suara</button>
+    <p class="mt-3 text-[11px] leading-snug text-white/60">Otomatis: waktu mengikuti jam perangkatmu, dan cuaca berganti setiap 20 menit, sama untuk semua pemain. Pilihanmu hanya berlaku di layarmu. Suara: hujan, angin, guntur, burung, dan jangkrik.</p>
   </section>
 
   <!-- Obrolan kota: semua pengunjung membaca, hanya pemain yang login bisa menulis -->
@@ -578,7 +580,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=75"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=77"></script>
 </body>
 </html>`;
 }
