@@ -456,7 +456,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               const res = await fetch('/api/projects/' + this.activeProject.id + '/review', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ statusGiven: 'SUBMIT', feedback: 'Sent for review' })
+                body: JSON.stringify({ statusGiven: 'SUBMIT', feedback: 'Dikirim untuk ditinjau.' })
               });
               if (res.ok) window.location.reload();
               else {
@@ -728,7 +728,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   </tr>
                 </template>
                 <template x-if="filteredActiveProjects().length === 0">
-                  <tr><td colspan="6" class="text-center py-16 text-slate-400 italic font-bold">
+                  <tr><td colspan="6" class="text-left sm:text-center pl-6 sm:pl-0 py-16 text-slate-400 italic font-bold">
                     <div class="text-4xl mb-3 opacity-30">📭</div>
                     <div class="text-xs uppercase tracking-widest">Tidak ada paket dalam kategori ini.</div>
                   </td></tr>
@@ -803,7 +803,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   </tr>
                 </template>
                 <template x-if="filteredPublishedProjects().length === 0">
-                  <tr><td colspan="5" class="text-center py-16 text-slate-400 italic font-bold">
+                  <tr><td colspan="5" class="text-left sm:text-center pl-6 sm:pl-0 py-16 text-slate-400 italic font-bold">
                     <div class="text-4xl mb-3 opacity-30">🏆</div>
                     <div class="text-xs uppercase tracking-widest">Belum ada paket yang terbit.</div>
                   </td></tr>

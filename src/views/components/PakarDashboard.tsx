@@ -434,9 +434,6 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
         <div class="flex items-center gap-4">
           <h2 class="text-lg md:text-xl font-bold text-white uppercase tracking-widest leading-tight" x-text="activeProject ? 'Review Proyek' : (menuTab === 'dashboard' ? 'DASHBOARD ANALITIK' : 'PEMERIKSAAN & PENYELARASAN MATERI')"></h2>
         </div>
-        <div class="flex items-center gap-4">
-           <span x-show="activeProject" id="saveStatus" class="text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-tighter shadow-inner transition-all duration-500">CLOUD SYNC ACTIVE</span>
-        </div>
       </div>
 
       <div class="p-5">
@@ -742,7 +739,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                   </tr>
                 </template>
                 <template x-if="filteredProjects().length === 0">
-                  <tr><td colspan="6" class="text-center py-16 text-slate-400 italic font-bold">
+                  <tr><td colspan="6" class="text-left sm:text-center pl-6 sm:pl-0 py-16 text-slate-400 italic font-bold">
                     <div class="text-lg mb-3 opacity-30">📭</div>
                     <div class="text-xs uppercase tracking-widest">Tidak ada proyek dalam antrean ini.</div>
                   </td></tr>
@@ -877,7 +874,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                   <tr class="hover:bg-green-50/40 transition-all group">
                     <td class="px-6 py-2.5">
                       <div class="font-black text-slate-800 group-hover:text-green-700 transition-colors" x-text="p.title"></div>
-                      <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
+                      <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="(p.type === 'MATERI' ? '#M' : '#G') + p.id"></div>
                     </td>
                     <td class="px-6 py-2.5">
                       <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black uppercase border border-green-200" x-text="p.gameType || '-'"></span>
@@ -900,7 +897,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                 </template>
                 <template x-if="filteredPublishedProjects().length === 0">
                   <tr>
-                    <td colspan="5" class="text-center py-16 text-slate-400 italic font-bold">
+                    <td colspan="5" class="text-left sm:text-center pl-6 sm:pl-0 py-16 text-slate-400 italic font-bold">
                       <div class="text-lg mb-3 opacity-30">📭</div>
                       <div class="text-xs uppercase tracking-widest">Belum ada proyek yang dipublikasikan.</div>
                     </td>
@@ -946,11 +943,11 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
       <!-- Preview Modal -->
       <div x-show="showPreview" style="display:none;" class="fixed inset-0 bg-black/80 flex items-center justify-center z-[9999] backdrop-blur-sm">
         <div class="bg-white rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden relative shadow-2xl border-4 border-primary">
-          <button @click="showPreview = false" class="absolute top-6 right-6 text-slate-400 hover:text-red-500 z-10 text-base font-black">&times;</button>
-          <div class="bg-primary p-6 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight">
+          <button @click="showPreview = false" aria-label="Tutup" class="absolute top-4 right-4 sm:top-5 sm:right-6 bg-transparent border-0 cursor-pointer text-white/70 hover:text-highlight z-10 text-3xl leading-none font-black">&times;</button>
+          <div class="bg-primary py-5 px-12 sm:p-6 sm:px-16 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight text-sm sm:text-base">
             <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'SIMULASI GAME: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
           </div>
-          <div class="p-5 flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center">
+          <div class="p-5 flex-1 overflow-y-auto bg-slate-50 flex [align-items:safe_center] justify-center">
             
             <!-- MATERI PREVIEW -->
             <template x-if="activeProject?.type === 'MATERI'">

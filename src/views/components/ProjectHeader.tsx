@@ -34,6 +34,15 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
           <p class="text-blue-100/70 text-xs md:text-sm font-medium italic leading-relaxed max-w-3xl" x-text="${projectVar}?.description"></p>
         </div>
 
+        <!-- Catatan revisi terbaru: tampil saat proyek dikembalikan untuk diperbaiki -->
+        <div x-show="['REVISI_PAKAR', 'REVISI_KETUA'].includes(${projectVar}?.status) && ${projectVar}?.history?.[0]?.statusGiven === 'REVISI'" class="mb-6 bg-white rounded-xl p-4 border-l-4 border-accent shadow-md">
+          <div class="flex items-center gap-2 mb-1">
+            <i class="bi bi-pencil-square text-accent"></i>
+            <span class="text-[10px] font-black text-accent uppercase tracking-widest" x-text="'Catatan revisi dari ' + (${projectVar}?.history?.[0]?.reviewerName || 'peninjau')"></span>
+          </div>
+          <p class="text-slate-700 text-sm font-medium leading-relaxed whitespace-pre-line" x-text="${projectVar}?.history?.[0]?.feedback"></p>
+        </div>
+
         <!-- Bottom Row: Info Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-white/10 items-center">
           <!-- Instructions -->
@@ -42,7 +51,7 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
               <span class="text-highlight"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></span>
               <span class="text-[10px] font-bold text-highlight uppercase tracking-widest">Instruksi Pengerjaan</span>
             </div>
-            <p class="text-white text-xs md:text-sm font-medium leading-relaxed" x-text="${projectVar}?.instructions"></p>
+            <p class="text-white text-xs md:text-sm font-medium leading-relaxed" x-text="${projectVar}?.instructions || 'Tidak ada instruksi khusus.'" :class="${projectVar}?.instructions ? '' : 'text-white/50 italic'"></p>
           </div>
 
           <!-- PIC Info -->
@@ -67,8 +76,8 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
           <div class="flex flex-col justify-between gap-2 self-stretch">
               <div class="flex items-center justify-between bg-highlight/10 p-3 rounded-xl border border-highlight/20">
                 <div>
-                   <div class="text-[8px] font-black text-highlight uppercase tracking-widest mb-0.5" x-text="${projectVar}?.type === 'MATERI' ? 'KONTEN MATERI' : 'TOTAL SOAL'"></div>
-                   <div class="text-base font-black text-white leading-none" x-text="${projectVar}?.type === 'MATERI' ? ($data.materiContents?.length || 0) : ($data.questions?.length || 0)"></div>
+                   <div class="text-[8px] font-black text-highlight uppercase tracking-widest mb-0.5" x-text="${projectVar}?.type === 'MATERI' ? (${projectVar}?.materiType === 'MANUAL' ? 'SUB-BAB' : 'KONTEN MATERI') : 'TOTAL SOAL'"></div>
+                   <div class="text-base font-black text-white leading-none" x-text="${projectVar}?.type === 'MATERI' ? (${projectVar}?.materiType === 'MANUAL' ? ($data.sections?.length ?? ${projectVar}?.materialSections?.length ?? 0) : ($data.materiContents?.length || 0)) : ($data.questions?.length || 0)"></div>
                 </div>
                 <div class="h-8 w-px bg-highlight opacity-30"></div>
                 <div class="text-right">

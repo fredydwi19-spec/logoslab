@@ -216,6 +216,13 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - **Keadaan kosong:** Materi Belajar tanpa materi terbit menampilkan "Belum ada materi terbit" dan tombol Masuk Kota Logos (dulu "Coba ubah kriteria pencarian"); Jurnal Saya mengarahkan ke Rumah Ibadat.
   - Alamat lama `/dashboard/profil` (halaman tanpa tampilan) dialihkan ke `/profile`; tamu yang membuka alamat dashboard dibawa ke jendela Masuk lalu kembali ke halaman itu (dulu hanya ke beranda).
   - Dicatat untuk pemilik: **belum ada materi terbit**, sehingga Rumah Ibadat, Materi Belajar, dan jurnal masih kosong saat uji coba bila belum ada materi yang diterbitkan.
+- [x] 21. Cek menyeluruh alur tim sebelum uji coba (keputusan pemilik 18 Des 2026): semua halaman Ketua Tim, Pembuat Soal, Pembuat Materi, dan Pakar dibuka di desktop dan HP, lalu satu materi manual dan satu paket Quiz dijalankan dari awal sampai terbit (Ketua menugaskan → Pembuat menyusun dan mengirim → Pakar meminta revisi → Pembuat mengirim ulang → Pakar menyetujui → Ketua menerbitkan), termasuk pengecekan bahwa Pembuat lain dan Pakar tidak bisa mengubah proyek yang bukan bagiannya. Data uji dihapus sesudahnya. Perbaikan:
+  - **Catatan revisi terlihat langsung:** saat proyek berstatus Revisi Pakar/Revisi Ketua, kepala proyek menampilkan kotak "Catatan revisi dari …" berisi catatan terbaru (dulu hanya ada di dalam Log Audit Revisi, mudah terlewat).
+  - Jumlah di kepala materi manual kini menghitung **sub-bab** (dulu selalu 0 karena yang dihitung berkas unggahan). Kotak Instruksi Pengerjaan yang kosong menulis "Tidak ada instruksi khusus."
+  - Kode materi di daftar Ketua dan daftar terbit Pakar kini **#M…** (dulu #G… seperti paket soal).
+  - Jendela Preview/Coba Main di HP: judul tidak lagi tertimpa tombol tutup, tombol tutup lebih besar, dan isi yang panjang tidak terpotong di bagian atas.
+  - Tulisan tabel kosong ("Tidak ada proyek …") di HP dirapatkan ke kiri agar tidak terpotong di tabel yang digeser ke samping.
+  - Label "CLOUD SYNC ACTIVE" yang tidak berfungsi di layar tinjauan Pakar dihapus; catatan kiriman Pembuat Soal di log kini "Dikirim untuk ditinjau." (dulu "Sent for review").
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

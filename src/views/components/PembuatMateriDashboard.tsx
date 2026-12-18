@@ -536,7 +536,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
                 </tr>
               </template>
               <template x-if="filteredActiveProjects().length === 0">
-                <tr><td colspan="4" class="text-center py-12 text-slate-400 font-bold">Tidak ada proyek di tab ini.</td></tr>
+                <tr><td colspan="4" class="text-left sm:text-center pl-6 sm:pl-0 py-12 text-slate-400 font-bold">Tidak ada proyek di tab ini.</td></tr>
               </template>
             </tbody>
           </table>
