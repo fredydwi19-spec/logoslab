@@ -1,6 +1,7 @@
 import { WordSearchGame, WordSearchGameScript } from "./WordSearchGame";
 import { CrosswordGame, CrosswordGameScript } from "./CrosswordGame";
 import { ProjectHeader } from "./ProjectHeader";
+import { PreviewSoalPeninjau } from "./PreviewSoalPeninjau";
 
 export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analytics }: {
  myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any }) => {
@@ -34,10 +35,6 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
           gameLevelCount: 1,
           showAuditLog: false,
           currentQuestionIndex: 0,
-          selectedAnswer: null,
-          showExplanation: false,
-          isCorrect: false,
-          userFTBAnswers: [],
           speakingIdx: null,
           unlockedIdx: 0,
           isReading: false,
@@ -302,10 +299,6 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
           async selectPreviewLevel(level) {
             this.previewLevel = level;
             this.currentQuestionIndex = 0;
-            this.selectedAnswer = null;
-            this.showExplanation = false;
-            this.isCorrect = false;
-            this.userFTBAnswers = [];
             const t = this.activeProject?.gameType;
             if (t === 'WORD_SEARCH' || t === 'CROSSWORD') {
               const base = t === 'WORD_SEARCH' ? '/api/word-search/' : '/api/crossword/';
@@ -340,72 +333,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               return;
             }
             this.currentQuestionIndex = 0;
-            this.selectedAnswer = null;
-            this.showExplanation = false;
-            this.isCorrect = false;
-            this.userFTBAnswers = [];
             this.showPreview = true;
-          },
-
-          checkAnswerQuiz(opt) {
-            if (this.showExplanation) return;
-            this.selectedAnswer = opt;
-            this.isCorrect = opt === this.previewQuestions[this.currentQuestionIndex].correctAnswer;
-            this.showExplanation = true;
-          },
-
-          renderFTB(q) {
-            if (!q || !q.fullText) return '';
-            // Teks soal di-escape dulu (cegah XSS), lalu kata jawaban diganti kotak isian (pencocokan teks biasa, bukan regex)
-            const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-            let text = esc(q.fullText);
-            const answers = q.answers || [];
-            const sortedAnswers = [...answers].sort((a, b) => b.word.length - a.word.length);
-            sortedAnswers.forEach((ans, i) => {
-              const word = esc(ans.word);
-              if (!word) return;
-              const inputHtml = '<input type="text" class="ftb-input border-b-2 border-blue-800 outline-none text-center px-2 text-orange-600 bg-slate-50 rounded-t w-24 mx-1" placeholder="..." onchange="window.updatePakarFTB(' + i + ', this.value)">';
-              let out = '', rest = text, idx;
-              while ((idx = rest.toLowerCase().indexOf(word.toLowerCase())) !== -1) {
-                out += rest.slice(0, idx) + inputHtml;
-                rest = rest.slice(idx + word.length);
-              }
-              text = out + rest;
-            });
-            window.updatePakarFTB = (idx, val) => { this.userFTBAnswers[idx] = val; };
-            return text;
-          },
-
-          checkAnswerFTB() {
-            const q = this.previewQuestions[this.currentQuestionIndex];
-            const answers = q.answers || [];
-            let allCorrect = true;
-            answers.forEach((ans, i) => {
-              const userVal = (this.userFTBAnswers[i] || '').trim().toLowerCase();
-              if (userVal !== ans.word.trim().toLowerCase()) allCorrect = false;
-            });
-            this.isCorrect = allCorrect;
-            this.showExplanation = true;
-          },
-
-          nextQuestion() {
-            if (this.currentQuestionIndex < this.previewQuestions.length - 1) {
-              this.currentQuestionIndex++;
-              this.selectedAnswer = null;
-              this.showExplanation = false;
-              this.userFTBAnswers = [];
-            } else {
-              this.showPreview = false;
-            }
-          },
-
-          prevQuestion() {
-            if (this.currentQuestionIndex > 0) {
-              this.currentQuestionIndex--;
-              this.selectedAnswer = null;
-              this.showExplanation = false;
-              this.userFTBAnswers = [];
-            }
           },
 
           async submitReview(statusGiven) {
@@ -1050,59 +978,8 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
               </div>
             </template>
 
-            <!-- GAME PREVIEW -->
-            <div x-show="activeProject?.type === 'GAME'" class="text-center w-full max-w-2xl space-y-6">
-              <template x-if="activeProject?.gameType === 'WORD_SEARCH' && gameData">
-                <div class="w-full">
-                  ${WordSearchGame({ projectVar: 'activeProject', gameDataVar: 'gameData' })}
-                </div>
-              </template>
-              <template x-if="activeProject?.gameType === 'CROSSWORD' && gameData">
-                <div class="w-full">
-                  ${CrosswordGame({ projectVar: 'activeProject', gameDataVar: 'gameData', isReadOnly: 'true' })}
-                </div>
-              </template>
-              <template x-if="activeProject?.gameType !== 'WORD_SEARCH' && activeProject?.gameType !== 'CROSSWORD'">
-                <div>
-                  <div class="inline-block bg-primary text-highlight px-4 py-1 rounded-full text-[10px] font-black mb-4 uppercase tracking-widest" x-text="'PERTANYAAN ' + (currentQuestionIndex + 1) + ' / ' + previewQuestions.length"></div>
-                  <template x-if="activeProject?.gameType === 'QUIZ'">
-                    <div>
-                      <h3 class="text-base md:text-lg font-bold text-primary mb-6 leading-relaxed" x-text="previewQuestions[currentQuestionIndex]?.question"></h3>
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <template x-for="opt in ['A','B','C','D']">
-                          <button @click="checkAnswerQuiz(opt)"
-                            :class="{
-                              'border-yellow-400 bg-yellow-50': selectedAnswer === opt && !showExplanation,
-                              'border-green-500 bg-green-50': showExplanation && opt === previewQuestions[currentQuestionIndex]?.correctAnswer,
-                              'border-red-500 bg-red-50': showExplanation && selectedAnswer === opt && opt !== previewQuestions[currentQuestionIndex]?.correctAnswer,
-                              'border-slate-100 bg-white hover:border-yellow-300': !showExplanation && selectedAnswer !== opt
-                            }"
-                            class="border-4 p-4 rounded-xl text-primary font-bold transition-all text-left flex items-center gap-3 text-sm"
-                            :disabled="showExplanation">
-                            <span class="h-8 w-8 rounded-lg flex items-center justify-center font-bold bg-slate-100 shrink-0" x-text="opt"></span>
-                            <span x-text="previewQuestions[currentQuestionIndex]?.['option' + opt]"></span>
-                          </button>
-                        </template>
-                      </div>
-                    </div>
-                  </template>
-                  <template x-if="activeProject?.gameType === 'FILL_THE_BLANK'">
-                    <div>
-                      <div class="text-base font-bold text-primary mb-8 leading-relaxed bg-white p-6 rounded-2xl shadow-inner border-2 border-slate-100" x-html="renderFTB(previewQuestions[currentQuestionIndex])"></div>
-                      <button @click="checkAnswerFTB()" x-show="!showExplanation" class="bg-accent text-white p-2 text-sm text-sm rounded-lg rounded-xl font-black uppercase tracking-widest">PERIKSA JAWABAN</button>
-                    </div>
-                  </template>
-                  <div x-show="showExplanation" class="mt-6 p-5 rounded-2xl border-2 border-dashed text-left" :class="isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'">
-                    <p class="font-black text-sm uppercase" :class="isCorrect ? 'text-green-700' : 'text-red-700'" x-text="isCorrect ? 'Benar!' : 'Belum Tepat!'"></p>
-                    <p class="text-sm text-slate-600 mt-1 italic" x-text="previewQuestions[currentQuestionIndex]?.explanation"></p>
-                  </div>
-                  <div class="flex gap-4 mt-6 justify-center">
-                    <button @click="prevQuestion()" x-show="currentQuestionIndex > 0" class="bg-slate-100 text-slate-700 px-6 py-2 rounded-xl font-black">← Prev</button>
-                    <button @click="nextQuestion()" x-show="showExplanation" class="bg-primary text-white px-6 py-2 rounded-xl font-black" x-text="currentQuestionIndex < previewQuestions.length - 1 ? 'Berikutnya →' : 'Selesai Review'"></button>
-                  </div>
-                </div>
-              </template>
-            </div>
+            <!-- GAME PREVIEW: kunci langsung terlihat (komponen bersama) -->
+            ${PreviewSoalPeninjau()}
           </div>
         </div>
       </div>

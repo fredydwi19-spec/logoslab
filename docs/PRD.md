@@ -224,6 +224,7 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Tulisan tabel kosong ("Tidak ada proyek …") di HP dirapatkan ke kiri agar tidak terpotong di tabel yang digeser ke samping.
   - Label "CLOUD SYNC ACTIVE" yang tidak berfungsi di layar tinjauan Pakar dihapus; catatan kiriman Pembuat Soal di log kini "Dikirim untuk ditinjau." (dulu "Sent for review").
   - **Label "Coba Main" menjadi "Preview Soal"** (permintaan pemilik 18 Des 2026), karena permainan sebenarnya ada di gedung Kota Logos; tombol ini hanya untuk melihat soal sebelum terbit. Berlaku di kepala paket, editor Pembuat Soal dan TTS, serta judul jendela untuk Pakar, Ketua, dan Pembuat (dulu "Simulasi Game", "Coba Main Paket", "Simulasi").
+  - **Preview Soal tanpa harus menjawab (Pakar & Ketua, permintaan pemilik 18 Des 2026):** Quiz langsung menandai kunci jawaban (hijau, "Kunci") dan menampilkan penjelasan; Fill the Blank menampilkan kalimat dengan kata rumpang disorot beserta penjelasan tiap kata; tombol Sebelumnya/Berikutnya selalu aktif, ada deretan nomor "Lompat ke soal", dan tombol panah kiri/kanan di keyboard. TTS dan Word Search dibuka dalam **Daftar Kunci** (petunjuk, jawaban, penjelasan); grid tetap bisa dicoba lewat tombol "Coba di Grid". Penjelasan yang kosong ditandai merah "Belum ada penjelasan." Preview Pembuat Soal tidak berubah (tetap bisa mencoba menjawab dan sudah bisa pindah soal dengan panah).
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
