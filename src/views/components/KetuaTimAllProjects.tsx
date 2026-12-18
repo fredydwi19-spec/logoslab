@@ -589,7 +589,16 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
         ${ProjectHeader()}
 
-        <div class="bg-white p-8 border-2 border-slate-100 rounded-2xl shadow-xl">
+        <!-- Kotak persetujuan hanya muncul setelah Pakar menyetujui (sama dengan aturan di server: POST /api/projects/:id/review) -->
+        <div x-show="!['ACCEPTED_PAKAR', 'REVIEW_KETUA', 'REVISI_KETUA'].includes(workflowStatus(activeProject))" class="bg-white p-6 border-2 border-slate-100 rounded-2xl shadow-sm flex items-start gap-3">
+          <i class="bi text-2xl shrink-0" :class="workflowStatus(activeProject) === 'PUBLISHED' ? 'bi-check-circle-fill text-success' : 'bi-hourglass-split text-highlight'"></i>
+          <div>
+            <p class="font-black text-primary" x-text="workflowStatus(activeProject) === 'PUBLISHED' ? 'Sudah terbit' : (['REVIEW_PAKAR'].includes(workflowStatus(activeProject)) ? 'Menunggu tinjauan Pakar' : 'Sedang dikerjakan Pembuat')"></p>
+            <p class="text-sm text-muted mt-1" x-text="workflowStatus(activeProject) === 'PUBLISHED' ? 'Konten ini sudah tampil untuk pemain.' : 'Tombol Setujui & Publish muncul di sini setelah Pakar yang ditugaskan (' + (activeProject?.pakarName || '-') + ') menyetujui. Ketua tidak bisa menerbitkan sebelum ditinjau Pakar.'"></p>
+          </div>
+        </div>
+
+        <div x-show="['ACCEPTED_PAKAR', 'REVIEW_KETUA', 'REVISI_KETUA'].includes(workflowStatus(activeProject))" class="bg-white p-8 border-2 border-slate-100 rounded-2xl shadow-xl">
           <h4 class="font-black text-primary uppercase tracking-widest text-sm mb-6 flex items-center gap-2">
             <span class="h-3 w-3 bg-accent rounded-full animate-pulse"></span>
             Persetujuan Produksi
