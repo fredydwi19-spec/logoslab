@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   MAKS_PER_EMAIL, MAKS_PER_IP, bentukTokenBenar, bolehMinta, buatToken, emailWajar, hashToken,
-  kosongkanBatasPermintaan, periksaPasswordBaru, rapikanEmail,
+  kosongkanBatasPermintaan, periksaGantiPassword, periksaPasswordBaru, rapikanEmail,
 } from "../utils/lupaPassword";
 import { DATA_PEMAIN } from "../utils/privasi";
 
@@ -71,4 +71,16 @@ describe("lupa password: email dan batas permintaan", () => {
 test("token lupa password ikut terhapus saat akun dihapus, tetapi tidak ikut diunduh", () => {
   const baris = DATA_PEMAIN.find((d) => d.tabel === "password_reset_tokens");
   expect(baris?.unduh).toBe(false);
+});
+
+describe("ganti password dari profil", () => {
+  test("password lama wajib, password baru minimal 8 karakter, sama dengan konfirmasi, dan berbeda dari yang lama", () => {
+    expect(periksaGantiPassword({ passwordBaru: "rahasiaBaru1", konfirmasi: "rahasiaBaru1" }).ok).toBe(false);
+    expect(periksaGantiPassword({ passwordLama: "lama1234", passwordBaru: "pendek", konfirmasi: "pendek" }).ok).toBe(false);
+    expect(periksaGantiPassword({ passwordLama: "lama1234", passwordBaru: "rahasiaBaru1", konfirmasi: "rahasiaBaru2" }).ok).toBe(false);
+    expect(periksaGantiPassword({ passwordLama: "sama12345", passwordBaru: "sama12345", konfirmasi: "sama12345" }).ok).toBe(false);
+    expect(periksaGantiPassword(null).ok).toBe(false);
+    const ok = periksaGantiPassword({ passwordLama: "lama1234", passwordBaru: "rahasiaBaru1", konfirmasi: "rahasiaBaru1" });
+    expect(ok).toEqual({ ok: true, lama: "lama1234", baru: "rahasiaBaru1" });
+  });
 });

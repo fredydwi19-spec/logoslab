@@ -110,6 +110,36 @@ export const ProfilePage = ({ user }: { user: any }) => {
               </form>
             </div>
 
+            <!-- Ganti password (tahap 17) -->
+            <div id="ganti-password" class="bg-white p-6 rounded-[32px] shadow-sm border border-slate-100 scroll-mt-24">
+              <h2 class="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2"><i class="bi bi-key text-primary"></i> Password</h2>
+              ${punyaPassword ? `
+              <div x-data="gantiPassword()">
+                <p class="text-sm text-slate-600 mb-4">Ganti password secara berkala, minimal 8 karakter. Setelah diganti, akunmu keluar dari perangkat lain; perangkat ini tetap masuk.</p>
+                <div x-show="berhasil" x-cloak style="display:none" class="flex items-start gap-2 rounded-2xl bg-success/10 text-success text-sm font-semibold px-4 py-3 mb-4"><i class="bi bi-check-circle mt-0.5"></i><span>Password baru tersimpan. Perangkat lain sudah dikeluarkan dari akunmu.</span></div>
+                <button type="button" x-show="!buka" @click="buka = true; berhasil = false" class="inline-flex items-center gap-2 bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors"><i class="bi bi-pencil"></i> Ganti password</button>
+                <form x-show="buka" x-cloak style="display:none" @submit.prevent="kirim()" class="space-y-3 rounded-2xl border border-primary-soft bg-primary-soft/40 p-4">
+                  <label class="block text-sm font-bold text-slate-700">Password lama
+                    <input :type="lihat ? 'text' : 'password'" x-model="lama" required autocomplete="current-password" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-primary font-medium">
+                  </label>
+                  <label class="block text-sm font-bold text-slate-700">Password baru <span class="font-medium text-slate-500">(minimal 8 karakter)</span>
+                    <input :type="lihat ? 'text' : 'password'" x-model="baru" required minlength="8" autocomplete="new-password" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-primary font-medium">
+                  </label>
+                  <label class="block text-sm font-bold text-slate-700">Ulangi password baru
+                    <input :type="lihat ? 'text' : 'password'" x-model="konfirmasi" required autocomplete="new-password" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white outline-none focus:border-primary font-medium">
+                  </label>
+                  <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer"><input type="checkbox" x-model="lihat" class="accent-primary"> Tampilkan password</label>
+                  <p x-show="error" x-text="error" class="text-sm font-semibold text-error"></p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="submit" :disabled="sibuk" class="bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-60" x-text="sibuk ? 'Menyimpan...' : 'Simpan password'">Simpan password</button>
+                    <button type="button" @click="tutup()" class="bg-white text-primary border border-primary-soft hover:bg-primary-soft px-5 py-2.5 rounded-xl text-sm font-bold">Batal</button>
+                  </div>
+                  <p class="text-xs text-slate-500 m-0">Lupa password lama? Keluar dulu, lalu pakai <a href="/lupa-password" class="font-bold text-primary underline">Lupa password</a> di jendela Masuk.</p>
+                </form>
+              </div>` : `
+              <p class="text-sm text-slate-600"><i class="bi bi-google text-primary"></i> Akunmu masuk lewat Google, jadi tidak punya password Logos LAB. Keamanan akun diatur di akun Google-mu.</p>`}
+            </div>
+
             <!-- Data & Privasi (tahap 13, UU No. 27/2022): unduh data dan hapus akun -->
             <div id="data-privasi" class="bg-white p-6 rounded-[32px] shadow-sm border border-slate-100 scroll-mt-24" x-data="hapusAkun()">
               <h2 class="text-lg font-bold text-slate-800 mb-2">Data &amp; Privasi</h2>
@@ -118,7 +148,7 @@ export const ProfilePage = ({ user }: { user: any }) => {
               <p class="text-xs text-slate-500 mt-2">Satu file (.json) berisi akun, skor, XP, jurnal, duel, dan masukanmu. Password tidak ikut.</p>
               <div class="mt-6 pt-6 border-t border-slate-100" x-data="keluarSemua()">
                 <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="bi bi-phone text-primary"></i> Keluar dari semua perangkat</h3>
-                <p class="text-sm text-slate-600 mt-1">Pernah masuk di komputer lab atau HP orang lain? Tombol ini mengeluarkan akunmu dari semua perangkat, termasuk perangkat ini. Setelah itu masuk lagi seperti biasa. Mengganti password lewat Lupa password juga otomatis mengeluarkan semua perangkat.</p>
+                <p class="text-sm text-slate-600 mt-1">Pernah masuk di komputer lab atau HP orang lain? Tombol ini mengeluarkan akunmu dari semua perangkat, termasuk perangkat ini. Setelah itu masuk lagi seperti biasa. Mengganti password (di kartu Password atau lewat Lupa password) juga otomatis mengeluarkan perangkat lain.</p>
                 <button type="button" x-show="!yakin" @click="yakin = true" class="mt-3 inline-flex items-center gap-2 bg-primary-soft text-primary hover:bg-primary/15 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors"><i class="bi bi-box-arrow-right"></i> Keluar dari semua perangkat</button>
                 <div x-show="yakin" x-cloak style="display:none" class="mt-3 rounded-2xl border border-primary-soft bg-primary-soft/40 p-4">
                   <p class="text-sm font-bold text-slate-700 m-0">Yakin keluar dari semua perangkat sekarang?</p>
@@ -156,6 +186,34 @@ export const ProfilePage = ({ user }: { user: any }) => {
       </main>
 
       <script>
+        // Ganti password (Alpine): cek di browser dulu, lalu server memeriksa password lama
+        function gantiPassword() {
+          return {
+            buka: false, lama: '', baru: '', konfirmasi: '', lihat: false, sibuk: false, error: '', berhasil: false,
+            tutup() { this.buka = false; this.error = ''; this.lama = ''; this.baru = ''; this.konfirmasi = ''; },
+            async kirim() {
+              this.error = '';
+              if (this.baru.length < 8) { this.error = 'Password baru minimal 8 karakter.'; return; }
+              if (this.baru !== this.konfirmasi) { this.error = 'Konfirmasi password tidak cocok.'; return; }
+              this.sibuk = true;
+              try {
+                const res = await fetch('/api/akun/ganti-password', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ passwordLama: this.lama, passwordBaru: this.baru, konfirmasi: this.konfirmasi }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { this.error = data.error || 'Gagal menyimpan password.'; return; }
+                this.tutup();
+                this.berhasil = true;
+              } catch (e) {
+                this.error = 'Terjadi kesalahan koneksi. Coba lagi.';
+              } finally {
+                this.sibuk = false;
+              }
+            },
+          };
+        }
         // Keluar dari semua perangkat (Alpine): setelah berhasil, buka jendela Masuk di beranda
         function keluarSemua() {
           return {

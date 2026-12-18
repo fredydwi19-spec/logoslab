@@ -195,6 +195,11 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - **Pengaturan Profil → Data & Privasi** punya tombol **Keluar dari semua perangkat** (semua peran) dengan konfirmasi "Ya, keluarkan semua". Akun keluar dari semua browser dan HP, termasuk perangkat yang sedang dipakai, lalu pengguna dibawa ke jendela Masuk.
   - Mengganti password lewat **Lupa password** juga otomatis mengeluarkan semua perangkat.
   - Perangkat yang sudah dikeluarkan: halaman dimuat ulang sebagai tamu, permainan atau aksi yang sedang berjalan mendapat pesan "Sesi login sudah berakhir. Silakan masuk lagi." Login yang sudah ada sebelum fitur ini tetap berlaku.
+- [x] 17. Ganti password dari profil (keputusan pemilik 18 Des 2026):
+  - **Pengaturan Profil** punya kartu baru **Password** (di atas Data & Privasi): tombol **Ganti password** membuka formulir password lama, password baru (minimal 8 karakter, harus berbeda dari yang lama), ulangi password baru, dan centang **Tampilkan password**.
+  - Setelah tersimpan muncul "Password baru tersimpan. Perangkat lain sudah dikeluarkan dari akunmu."; perangkat yang sedang dipakai tetap masuk.
+  - Password lama yang salah 5 kali dalam 15 menit membuat formulir dikunci 15 menit (sama seperti login). Lupa password lama: keluar dulu lalu pakai Lupa password.
+  - Akun yang masuk lewat Google melihat keterangan bahwa akunnya tidak punya password Logos LAB. Berlaku untuk semua peran.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

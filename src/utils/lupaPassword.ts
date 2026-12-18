@@ -63,3 +63,14 @@ export function bolehMinta(email: string, ip: string, now = Date.now()): boolean
 export function kosongkanBatasPermintaan(): void {
   catatan.clear();
 }
+
+// Ganti password dari Pengaturan Profil (tahap 17): password lama wajib diisi, password baru mengikuti aturan
+// yang sama dengan Lupa password dan harus berbeda dari password lama.
+export function periksaGantiPassword(body: unknown): { ok: true; lama: string; baru: string } | { ok: false; error: string } {
+  const { passwordLama, passwordBaru, konfirmasi } = (body ?? {}) as Record<string, unknown>;
+  if (typeof passwordLama !== "string" || passwordLama === "") return { ok: false, error: "Masukkan password lamamu." };
+  const cek = periksaPasswordBaru(passwordBaru, konfirmasi);
+  if (!cek.ok) return cek;
+  if (passwordBaru === passwordLama) return { ok: false, error: "Password baru harus berbeda dari password lama." };
+  return { ok: true, lama: passwordLama, baru: passwordBaru as string };
+}
