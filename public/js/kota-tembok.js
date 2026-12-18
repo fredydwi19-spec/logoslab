@@ -5,7 +5,7 @@
 // Ronde bisa per tingkat (soal acak dari Bank) atau per tema (satu Paket Soal terbit, semua tingkat).
 // Semua teks dari server dipasang dengan textContent.
 import { BREACHES, insideWall } from './kota-tempat.js?v=10';
-import { paketPicker, sumberLine } from './kota-paket.js?v=1';
+import { paketPicker, sumberLine } from './kota-paket.js?v=2';
 
 const COURSES = 20;            // lapis batu per bagian
 const PER_COURSE = 30;         // blok per lapis (20 x 30 = 600 blok)
@@ -331,7 +331,7 @@ export function createNehemiahWall({ THREE, scene, groundHeight, label, toast, l
       });
       ui.body.appendChild(grid);
       paketPicker(ui.body, {
-        bentuk: 'ftb', title: practice ? 'Latihan per tema' : 'Atau bangun per tema',
+        bentuk: 'ftb', gedung: 'tembok-nehemia', title: practice ? 'Latihan per tema' : 'Atau bangun per tema',
         note: 'Soal dari satu paket tema susunan tim (semua tingkat, paling banyak 10). Jatah harian sama; batu sesuai tingkat setiap soal.',
         onPick: (paket) => start(null, paket),
       });

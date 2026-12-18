@@ -32,7 +32,9 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           editMode: false,
           editProjectData: null,
           formGameType: 'QUIZ',      // bentuk soal di formulir (menentukan apakah kota sekitar boleh dipilih)
-          formKota: '',              // pilihan "Dipakai di" di formulir ('' = Yerusalem)
+          formKota: '',              // pilihan Kota di formulir ('' = Yerusalem)
+          formGedung: '',            // pilihan Gedung di formulir ('' = semua gedung bentuk soal itu di kota itu)
+          tempatGedung: '',
           tempatProject: null,       // paket yang sedang diubah tempatnya
           tempatValue: '',
           tempatBusy: false,
@@ -64,16 +66,16 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           },
           petaIsi() {
             const T = window.TEMPAT_PAKET;
-            const bentuk = { QUIZ: 'Quiz', CROSSWORD: 'TTS', FILL_THE_BLANK: 'Fill the Blank', WORD_SEARCH: 'Word Search' };
             return T.pilihan.map((t) => {
               const kota = t.value || null;
-              const gedung = kota ? T.gedungKota : T.gedungYerusalem;
-              const rows = Object.keys(gedung).map((gt) => ({
-                key: gt, gameType: gt, gedung: gedung[gt], bentuk: bentuk[gt] || gt,
-                ...this.hitungIsi((p) => p.type === 'GAME' && p.gameType === gt && (p.kota || null) === kota),
-              }));
-              // Rumah Ibadat (materi) hanya ada di Yerusalem
-              if (!kota) rows.push({ key: 'MATERI', gameType: null, gedung: 'Rumah Ibadat', bentuk: 'Materi', ...this.hitungIsi((p) => p.type === 'MATERI') });
+              const di = kota ? 'sekitar' : 'yerusalem';
+              const rows = T.gedung.filter((g) => g.di === di).map((g) => {
+                const satu = gedungUntuk(kota, g.bentuk).length <= 1;
+                const isi = g.bentuk === 'MATERI'
+                  ? this.hitungIsi((p) => p.type === 'MATERI') // semua materi tampil di Rumah Ibadat
+                  : this.hitungIsi((p) => p.type === 'GAME' && p.gameType === g.bentuk && (p.kota || null) === kota && (!p.gedung || p.gedung === g.key));
+                return { key: g.key, gameType: g.bentuk === 'MATERI' ? null : g.bentuk, gedungKey: satu ? '' : g.key, gedung: g.nama, bentuk: T.namaBentuk[g.bentuk] || g.bentuk, ...isi };
+              });
               return { kota, nama: kota ? T.nama[kota] : 'Yerusalem', rows };
             });
           },
@@ -98,6 +100,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             this.openCreateModal('GAME');
             this.formGameType = row.gameType;
             this.formKota = tempat.kota || '';
+            this.formGedung = row.gedungKey;
             this.$nextTick(() => {
               const sel = document.querySelector('#createGameForm [name="gameType"]');
               if (sel) sel.value = row.gameType;
@@ -233,6 +236,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             const form = document.getElementById('createGameForm');
             if (form) form.reset();
             this.formKota = '';
+            this.formGedung = '';
             document.getElementById('createGameModal').classList.remove('hidden');
           },
 
@@ -242,6 +246,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             this.modalType = p.type;
             this.formGameType = p.gameType || 'QUIZ';
             this.formKota = p.kota || '';
+            this.formGedung = p.gedung || '';
             document.getElementById('createGameModal').classList.remove('hidden');
           },
 
@@ -256,17 +261,18 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           },
 
           // Tempat paket dipakai (Yerusalem atau kota sekitar): bisa diubah kapan saja, juga setelah terbit
-          openTempat(p) { this.tempatProject = p; this.tempatValue = p.kota || ''; },
+          openTempat(p) { this.tempatProject = p; this.tempatValue = p.kota || ''; this.tempatGedung = p.gedung || ''; },
           async simpanTempat() {
             const p = this.tempatProject;
             if (!p || this.tempatBusy) return;
             this.tempatBusy = true;
             try {
-              const res = await fetch('/api/projects/' + p.id + '/tempat', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kota: this.tempatValue }) });
+              const res = await fetch('/api/projects/' + p.id + '/tempat', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kota: this.tempatValue, gedung: this.tempatGedung }) });
               const json = await res.json().catch(() => ({}));
               if (!res.ok) { alert('Gagal mengubah tempat: ' + (json.error || 'Terjadi kesalahan')); return; }
               p.kota = json.kota || null;
-              if (this.activeProject && this.activeProject.id === p.id) this.activeProject.kota = p.kota;
+              p.gedung = json.gedung || null;
+              if (this.activeProject && this.activeProject.id === p.id) { this.activeProject.kota = p.kota; this.activeProject.gedung = p.gedung; }
               this.tempatProject = null;
             } catch (e) {
               alert('Gagal terhubung ke server.');
@@ -537,7 +543,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                 <div class="flex items-center gap-2"><i class="bi bi-geo-alt-fill text-primary"></i><span class="font-bold text-primary">Yerusalem</span><span class="hidden sm:inline text-[10px] font-black uppercase tracking-widest text-slate-400">Kota utama</span></div>
                 <button type="button" @click="lihatDaftar(t)" class="shrink-0 text-xs font-bold text-primary hover:underline whitespace-nowrap">Lihat paket <i class="bi bi-arrow-right"></i></button>
               </div>
-              <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 divide-y sm:divide-y-0 divide-slate-100">
+              <div class="grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-slate-100">
                 <template x-for="r in t.rows" :key="r.key">
                   <div class="px-4 py-3 flex flex-col gap-2 sm:border-t sm:border-slate-100">
                     <div>
@@ -921,12 +927,18 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
           <div class="p-6 space-y-4">
             <p class="font-bold text-slate-800" x-text="tempatProject?.title"></p>
             <div>
-              <label for="tempatSelect" class="block text-xs font-medium text-slate-400 uppercase tracking-widest mb-2">Dipakai di</label>
-              <select id="tempatSelect" x-model="tempatValue" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+              <label for="tempatSelect" class="block text-xs font-medium text-slate-400 uppercase tracking-widest mb-2">Kota</label>
+              <select id="tempatSelect" x-model="tempatValue" @change="tempatGedung = ''" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                 ${PILIHAN_TEMPAT.map(t => `<option value="${t.value}" :disabled="${t.value ? 'true' : 'false'} && !bisaKeKota(tempatProject?.gameType)">${escapeHtml(t.label)}</option>`).join('')}
               </select>
-              <p class="mt-2 text-xs text-slate-600 leading-snug"><i class="bi bi-info-circle text-primary"></i> <span x-text="'Dimainkan di ' + gedungPaketTim({ type: 'GAME', gameType: tempatProject?.gameType, kota: tempatValue }) + '.'"></span></p>
-              <p x-show="tempatProject && !bisaKeKota(tempatProject.gameType)" class="mt-1 text-[11px] text-slate-500">Kota sekitar hanya punya gedung Quiz dan TTS, jadi paket ini selalu di Yerusalem.</p>
+              <label class="block text-xs font-medium text-slate-400 uppercase tracking-widest mb-2 mt-4">Gedung</label>
+              <select @change="tempatGedung = $event.target.value" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                  <template x-for="g in pilihanGedung(tempatValue, tempatProject?.gameType)" :key="g.value + g.label">
+                    <option :value="g.value" :selected="g.value === tempatGedung" x-text="g.label"></option>
+                  </template>
+                </select>
+              <p class="mt-2 text-xs text-slate-600 leading-snug"><i class="bi bi-info-circle text-primary"></i> <span x-text="'Dimainkan di ' + gedungPaketTim({ type: 'GAME', gameType: tempatProject?.gameType, kota: tempatValue, gedung: tempatGedung }) + '.'"></span></p>
+              <p x-show="tempatProject && !bisaKeKota(tempatProject.gameType)" class="mt-1 text-[11px] text-slate-500">Kota sekitar hanya punya gedung Quiz dan TTS, jadi paket ini selalu di Kota Yerusalem.</p>
               <p x-show="tempatProject?.status === 'PUBLISHED'" class="mt-1 text-[11px] text-slate-500">Paket ini sudah terbit: perubahan langsung berlaku di gedung (paling lama sekitar 1 menit). Pembuat dan Pakar mendapat pemberitahuan.</p>
             </div>
             <div class="flex gap-3">
@@ -963,7 +975,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
               <div class="grid grid-cols-2 gap-4">
                 <div x-show="modalType === 'GAME'">
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Bentuk Soal</label>
-                  <select name="gameType" :value="editProjectData?.gameType" @change="formGameType = $event.target.value; if (!bisaKeKota(formGameType)) formKota = ''" :required="modalType === 'GAME'" :disabled="editMode && editProjectData && editProjectData.status !== 'DRAFT'" class="disabled:bg-slate-50 disabled:text-slate-400 w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                  <select name="gameType" :value="editProjectData?.gameType" @change="formGameType = $event.target.value; formGedung = ''; if (!bisaKeKota(formGameType)) formKota = ''" :required="modalType === 'GAME'" :disabled="editMode && editProjectData && editProjectData.status !== 'DRAFT'" class="disabled:bg-slate-50 disabled:text-slate-400 w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
                     <option value="QUIZ">Quiz</option>
                     <option value="FILL_THE_BLANK">Fill The Blank</option>
                     <option value="WORD_SEARCH">Word Search</option>
@@ -985,11 +997,26 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                 </div>
               </div>
               <div x-show="modalType === 'GAME'">
-                <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Dipakai di</label>
-                <select name="kota" x-model="formKota" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
-                  ${tempatOptions}
+                <div class="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Kota</label>
+                    <select name="kota" x-model="formKota" @change="formGedung = ''" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                      ${tempatOptions}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Gedung</label>
+                    <select name="gedung" @change="formGedung = $event.target.value" class="w-full border-2 border-slate-100 rounded-xl p-4 focus:border-primary outline-none font-bold bg-white">
+                  <template x-for="g in pilihanGedung(formKota, formGameType)" :key="g.value + g.label">
+                    <option :value="g.value" :selected="g.value === formGedung" x-text="g.label"></option>
+                  </template>
                 </select>
-                <p class="mt-1 text-[11px] text-slate-500 leading-snug" x-text="'Setelah terbit, dimainkan di ' + gedungPaketTim({ type: 'GAME', gameType: formGameType, kota: formKota }) + '.' + (bisaKeKota(formGameType) ? ' Paket untuk kota sekitar hanya muncul di gedung kota itu.' : ' Kota sekitar hanya punya gedung Quiz dan TTS.')"></p>
+                  </div>
+                </div>
+                <p class="mt-1 text-[11px] text-slate-500 leading-snug" x-text="'Setelah terbit, dimainkan di ' + gedungPaketTim({ type: 'GAME', gameType: formGameType, kota: formKota, gedung: formGedung }) + '.' + (bisaKeKota(formGameType) ? ' Gedung yang tampil hanya gedung yang memainkan bentuk soal ini.' : ' Kota sekitar hanya punya gedung Quiz dan TTS.')"></p>
+              </div>
+              <div x-show="modalType === 'MATERI'" class="rounded-xl bg-primary-soft px-4 py-3 text-xs text-primary leading-snug">
+                <i class="bi bi-geo-alt-fill"></i> Setelah terbit, materi ditampilkan di <b>Rumah Ibadat</b>, Kota Yerusalem.
               </div>
               <div class="grid grid-cols-2 gap-4">
                 <div>

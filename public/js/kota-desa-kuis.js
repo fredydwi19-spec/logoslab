@@ -3,7 +3,7 @@
 // langsung melihat jawaban yang benar dan penjelasannya (dengan ayat). Soal dari Paket Soal Quiz terbit yang
 // ditandai untuk kota ini (projects.kota); aturan, kunci jawaban, dan XP ada di server (/api/kota/desa/belajar/*,
 // src/utils/rumahBelajar.ts). Semua teks dari server dipasang dengan textContent.
-import { sumberLine } from './kota-paket.js?v=1';
+import { sumberLine } from './kota-paket.js?v=2';
 
 const API = '/api/kota/desa/belajar/';
 const LETTERS = ['A', 'B', 'C', 'D'];

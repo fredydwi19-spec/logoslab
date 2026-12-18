@@ -3,7 +3,7 @@
 // lalu membagikan tautan /duel/<id> (dialihkan ke /kota?duel=<id>). Lawan menjawab soal yang sama di jendela ini.
 // Pemenang: benar terbanyak, lalu waktu tersingkat; pemenang +100 XP. Kunci jawaban dan waktu dicek di server
 // (src/routes/quizDuels.ts). Semua teks dari server dipasang dengan textContent.
-import { paketPicker, sumberLine } from './kota-paket.js?v=1';
+import { paketPicker, sumberLine } from './kota-paket.js?v=2';
 
 const API = '/api/duels/';
 const $ = (id) => document.getElementById(id);
@@ -83,7 +83,7 @@ export function createDuelArena({ THREE, scene, makePerson, addStander, collider
     });
     ui.body.appendChild(rules);
     ui.body.appendChild(el('p', 'mt-2 text-[11px] text-white/60', 'Pemenang: jawaban benar terbanyak. Kalau sama, yang menjawab lebih cepat menang.'));
-    paketPicker(ui.body, { bentuk: 'quiz', title: 'Tantang dengan tema', note: 'Soal dari satu paket tema susunan tim (paling banyak 10).', onPick: (p) => start({ paketId: p.paketId }) });
+    paketPicker(ui.body, { bentuk: 'quiz', gedung: 'arena-duel', title: 'Tantang dengan tema', note: 'Soal dari satu paket tema susunan tim (paling banyak 10).', onPick: (p) => start({ paketId: p.paketId }) });
     const head = el('p', 'mt-4 mb-1 text-[10px] font-black uppercase tracking-[0.2em] text-highlight');
     head.append(icon('bi-shuffle mr-1'), document.createTextNode('Atau soal acak dari Bank'));
     ui.body.appendChild(head);

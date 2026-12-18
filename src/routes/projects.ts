@@ -8,7 +8,7 @@ import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
 import { soalSimpanError, SKOR_TINGKAT } from "../utils/simpanSoal";
 import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
 import { clearPaketKota } from "../utils/paketKota";
-import { bacaTempat, namaTempat } from "../utils/tempatPaket";
+import { bacaTempat, gedungPaket } from "../utils/tempatPaket";
 import { saveMateriFile, allowedFileTypes, isValidMateriFileUrl, removeUnusedMateriFiles, removeMateriFolder } from "../utils/materiUpload";
 
 // Nilai minimal lulus level: angka bulat 1–100. Kosong = pakai nilai bawaan. Tidak valid = null.
@@ -158,8 +158,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     if (passPercentage === null) {
       return new Response(JSON.stringify({ error: "Nilai minimal lulus harus berupa angka bulat 1–100" }), { status: 400 });
     }
-    // Tempat paket dipakai: Yerusalem (null) atau satu kota sekitar (Quiz/TTS saja)
-    const tempat = projectType === "GAME" ? bacaTempat((body as any).kota, gameType) : { kota: null };
+    // Tempat paket dipakai: kota (Yerusalem = null, atau satu kota sekitar untuk Quiz/TTS) dan gedung (null = semua gedung bentuk soal itu)
+    const tempat = projectType === "GAME" ? bacaTempat((body as any).kota, gameType, (body as any).gedung) : { kota: null, gedung: null };
     if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
 
     const [result] = await db.insert(projects).values({
@@ -174,6 +174,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       idPakar: Number(idPakar),
       passPercentage,
       kota: tempat.kota,
+      gedung: tempat.gedung,
       status: "DRAFT"
     });
 
@@ -218,6 +219,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       publishedLevelCount: projects.publishedLevelCount,
       levelReviewStatus: projects.levelReviewStatus,
       kota: projects.kota,
+      gedung: projects.gedung,
       pembuatName: users.name,
     })
     .from(projects)
@@ -637,7 +639,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
 
     return { success: true, message: "Proyek ditarik dari publikasi dan kembali menjadi Draf." };
   })
-  // Ubah tempat paket dipakai (Ketua Tim), kapan saja termasuk setelah terbit: Yerusalem atau satu kota sekitar.
+  // Ubah tempat paket dipakai (Ketua Tim), kapan saja termasuk setelah terbit: kota (Yerusalem atau satu kota sekitar) dan gedung.
   // Soal di Bank Soal tidak berubah; gedung langsung membaca tempat yang baru (daftar paket di-cache ulang).
   .patch("/:id/tempat", async ({ params: { id }, body, user }) => {
     if (user.role !== "KETUA_TIM") return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
@@ -645,16 +647,16 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project) return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
     if (project.type !== "GAME") return new Response(JSON.stringify({ error: "Tempat hanya untuk Paket Soal." }), { status: 400 });
-    const tempat = bacaTempat((body as any)?.kota, project.gameType);
+    const tempat = bacaTempat((body as any)?.kota, project.gameType, (body as any)?.gedung);
     if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
-    if (tempat.kota === project.kota) return { success: true, kota: tempat.kota };
-    await db.update(projects).set({ kota: tempat.kota }).where(eq(projects.id, projectId));
+    if (tempat.kota === project.kota && tempat.gedung === project.gedung) return { success: true, kota: tempat.kota, gedung: tempat.gedung };
+    await db.update(projects).set({ kota: tempat.kota, gedung: tempat.gedung }).where(eq(projects.id, projectId));
     clearPaketKota();
-    const message = `Tempat Paket Soal "${project.title}" diubah Ketua Tim: sekarang dipakai di ${namaTempat(tempat.kota)} (sebelumnya ${namaTempat(project.kota)}).`;
+    const message = `Tempat Paket Soal "${project.title}" diubah Ketua Tim: sekarang dipakai di ${gedungPaket(project.gameType, tempat.kota, tempat.gedung)} (sebelumnya ${gedungPaket(project.gameType, project.kota, project.gedung)}).`;
     // Pembuat dan Pakar diberi tahu (kecuali Ketua sendiri, mis. penyusun paket awal)
     const penerima = [project.idPembuat, project.idPakar].filter((u): u is number => !!u && u !== Number(user.id));
     if (penerima.length) await db.insert(notifications).values([...new Set(penerima)].map((userId) => ({ userId, message, projectId })));
-    return { success: true, kota: tempat.kota };
+    return { success: true, kota: tempat.kota, gedung: tempat.gedung };
   })
   // Update Project Info (Ketua Tim - specifically for Edit button in DRAFT)
   .patch("/:id", async ({ params: { id }, body, user }) => {
@@ -695,8 +697,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
     // Tempat paket: tidak dikirim = tetap; dikirim = dibaca ulang (bentuk soal bisa berubah saat Draf)
     const finalGameType = projectType === "GAME" ? (gameType || project.gameType) : null;
-    const tempat = projectType !== "GAME" ? { kota: null }
-      : (body as any).kota === undefined ? bacaTempat(project.kota, finalGameType) : bacaTempat((body as any).kota, finalGameType);
+    const tempat = projectType !== "GAME" ? { kota: null, gedung: null }
+      : (body as any).kota === undefined ? bacaTempat(project.kota, finalGameType, project.gedung) : bacaTempat((body as any).kota, finalGameType, (body as any).gedung);
     if ("error" in tempat) return new Response(JSON.stringify({ error: tempat.error }), { status: 400 });
 
     await db.update(projects).set({
@@ -710,7 +712,8 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
       idPembuat: newPembuat,
       idPakar: newPakar,
       passPercentage,
-      kota: tempat.kota
+      kota: tempat.kota,
+      gedung: tempat.gedung
     }).where(eq(projects.id, projectId));
 
     // PIC yang baru ditunjuk mendapat notifikasi penugasan

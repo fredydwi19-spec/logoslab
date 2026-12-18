@@ -6,7 +6,7 @@
 // (/api/kota/gulungan/*, src/utils/gulungan.ts). Diskusi bisa per tingkat (soal acak dari Bank) atau per tema
 // (semua soal satu Paket Soal terbit). Semua teks dari server dipasang dengan textContent.
 import { SCHOLARS } from './kota-tempat.js?v=10';
-import { paketPicker, sumberLine } from './kota-paket.js?v=1';
+import { paketPicker, sumberLine } from './kota-paket.js?v=2';
 
 const API = '/api/kota/gulungan/';
 const LEVELS = [
@@ -265,7 +265,7 @@ export function createScholarCircle({ THREE, scene, heightAt, makePerson, addSta
     });
     ui.body.appendChild(grid);
     paketPicker(ui.body, {
-      bentuk: 'tts', title: 'Atau diskusi per tema', unit: 'pertanyaan',
+      bentuk: 'tts', gedung: 'ahli-taurat', title: 'Atau diskusi per tema', unit: 'pertanyaan',
       note: 'Semua pertanyaan dari satu paket tema susunan tim. Topik diskusi (kata rahasia) tetap dipegang Gamaliel.',
       onPick: (paket) => start(null, paket),
     });

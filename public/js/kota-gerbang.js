@@ -4,7 +4,7 @@
 // "Latihan per tema": soal dari satu Paket Soal Quiz terbit (tanpa cap, tanpa XP, tidak memakai kesempatan harian).
 // Semua teks dari server dipasang dengan textContent.
 import { GATES, GATE_HALF, WALL, insideWall } from './kota-tempat.js?v=10';
-import { paketPicker, sumberLine } from './kota-paket.js?v=1';
+import { paketPicker, sumberLine } from './kota-paket.js?v=2';
 
 const API = '/api/kota/gerbang/';
 const $ = (id) => document.getElementById(id);
@@ -193,7 +193,7 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
       if (g.stamped) ui.body.appendChild(el('p', 'mt-1.5 text-[11px] text-center text-white/60', 'Gerbang ini sudah memberi cap. Ujian ulang hanya memberi XP jawaban benar.'));
     }
     paketPicker(ui.body, {
-      bentuk: 'quiz', title: 'Latihan per tema',
+      bentuk: 'quiz', gedung: 'penjaga-gerbang', title: 'Latihan per tema',
       note: 'Soal dari satu paket tema susunan tim (paling banyak 10). Latihan tidak memberi cap dan XP, dan tidak memakai kesempatan harian.',
       onPick: (paket) => start(paket),
     });

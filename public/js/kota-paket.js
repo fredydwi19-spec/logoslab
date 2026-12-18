@@ -11,13 +11,15 @@ function el(tag, cls, text) {
 const icon = (name) => el('i', 'bi ' + name);
 const LEVEL_NAME = { MUDAH: 'Mudah', SEDANG: 'Sedang', SULIT: 'Sulit', BONUS: 'Bonus' };
 
-let cache = null; // { at, data }
-async function loadPaket() {
-  if (cache && Date.now() - cache.at < 60_000) return cache.data;
-  const res = await fetch('/api/kota/paket');
+// Disimpan sebentar per gedung: setiap gedung hanya menampilkan paket yang dipilih Ketua Tim untuknya
+const cache = new Map(); // gedung -> { at, data }
+async function loadPaket(gedung) {
+  const hit = cache.get(gedung);
+  if (hit && Date.now() - hit.at < 60_000) return hit.data;
+  const res = await fetch('/api/kota/paket?gedung=' + encodeURIComponent(gedung || ''));
   if (!res.ok) throw new Error('Daftar tema tidak bisa dimuat.');
   const data = await res.json();
-  cache = { at: Date.now(), data };
+  cache.set(gedung, { at: Date.now(), data });
   return data;
 }
 
@@ -35,9 +37,10 @@ export function sumberLine(sumber, cls = 'mt-2') {
 
 /**
  * Bagian "Main per tema" di layar awal gedung.
- * bentuk: 'quiz' | 'ftb' | 'tts'; note: keterangan aturan; onPick(paket) dipanggil saat tema dipilih.
+ * bentuk: 'quiz' | 'ftb' | 'tts'; gedung: kunci gedung (src/utils/tempatPaket.ts, mis. 'penjaga-gerbang');
+ * note: keterangan aturan; onPick(paket) dipanggil saat tema dipilih.
  */
-export function paketPicker(parent, { bentuk, title = 'Main per tema', note = '', unit = 'soal', onPick }) {
+export function paketPicker(parent, { bentuk, gedung, title = 'Main per tema', note = '', unit = 'soal', onPick }) {
   const box = el('div', 'mt-4');
   const head = el('p', 'mb-1 text-[10px] font-black uppercase tracking-[0.2em] text-highlight');
   head.append(icon('bi-collection mr-1'), document.createTextNode(title));
@@ -48,7 +51,7 @@ export function paketPicker(parent, { bentuk, title = 'Main per tema', note = ''
   box.append(list);
   parent.appendChild(box);
 
-  loadPaket().then((data) => {
+  loadPaket(gedung).then((data) => {
     list.textContent = '';
     const items = (data.paket && data.paket[bentuk]) || [];
     if (!items.length) { list.append(el('p', 'text-xs text-white/60', 'Belum ada tema yang terbit untuk gedung ini. Tema baru muncul setelah paket soal tim diterbitkan.')); return; }

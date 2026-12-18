@@ -61,6 +61,7 @@ export const projects = mysqlTable("projects", {
   idPembuat: bigint("id_pembuat", { mode: 'number', unsigned: true }).references(() => users.id).notNull(),
   idPakar: bigint("id_pakar", { mode: 'number', unsigned: true }).references(() => users.id),
   kota: varchar("kota", { length: 20 }), // Paket Soal untuk gedung kota sekitar Yerusalem (betania, betlehem, …); null = paket umum
+  gedung: varchar("gedung", { length: 30 }), // gedung pilihan Ketua Tim (src/utils/tempatPaket.ts, GEDUNG_LIST); null = semua gedung bentuk soal itu di tempat itu
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });

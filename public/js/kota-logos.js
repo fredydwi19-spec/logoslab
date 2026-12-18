@@ -13,12 +13,12 @@ import { WORLD as Y_WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOA
 import { DESA_LIST, MAP_NAMES, YERUSALEM_EXITS, YERUSALEM_KELEDAI, desaPlaceName, desaSpawn, yerusalemSpawn, routeOf, travelTime } from './kota-desa.js?v=3'; // lima kota di sekitar Yerusalem
 import { buildKisah } from './kota-desa-bangun.js?v=2';
 import { buildDesaLife, inReserved } from './kota-desa-hias.js?v=1'; // suasana kampung dan bangunan khas kota sekitar
-import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=11';
-import { createNehemiahWall } from './kota-tembok.js?v=11';
-import { createGatekeepers } from './kota-gerbang.js?v=7';
-import { createScholarCircle } from './kota-alim.js?v=6';
-import { createRumahBelajar } from './kota-desa-kuis.js?v=2'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
-import { createDuelArena } from './kota-duel.js?v=1';
+import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=12';
+import { createNehemiahWall } from './kota-tembok.js?v=12';
+import { createGatekeepers } from './kota-gerbang.js?v=8';
+import { createScholarCircle } from './kota-alim.js?v=7';
+import { createRumahBelajar } from './kota-desa-kuis.js?v=3'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
+import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
 

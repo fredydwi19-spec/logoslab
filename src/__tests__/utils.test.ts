@@ -663,20 +663,37 @@ describe("gedung permainan kota sekitar Yerusalem", () => {
   });
 });
 
-import { bacaTempat, gedungPaket, namaTempat } from "../utils/tempatPaket";
-describe("tempat Paket Soal (Yerusalem atau kota sekitar)", () => {
-  it("membaca pilihan tempat", () => {
-    expect(bacaTempat("", "QUIZ")).toEqual({ kota: null });
-    expect(bacaTempat(null, "FILL_THE_BLANK")).toEqual({ kota: null });
-    expect(bacaTempat("Betania", "QUIZ")).toEqual({ kota: "betania" });
-    expect(bacaTempat("emaus", "CROSSWORD")).toEqual({ kota: "emaus" });
+import { bacaTempat, gedungPaket, namaTempat, gedungUntuk, paketDiGedung, GEDUNG_LIST } from "../utils/tempatPaket";
+describe("tempat Paket Soal (kota dan gedung)", () => {
+  it("membaca pilihan kota dan gedung", () => {
+    expect(bacaTempat("", "QUIZ")).toEqual({ kota: null, gedung: null });
+    expect(bacaTempat(null, "FILL_THE_BLANK")).toEqual({ kota: null, gedung: null });
+    expect(bacaTempat("Betania", "QUIZ")).toEqual({ kota: "betania", gedung: null });
+    expect(bacaTempat("emaus", "CROSSWORD", "diskusi-warga")).toEqual({ kota: "emaus", gedung: "diskusi-warga" });
+    expect(bacaTempat("", "QUIZ", "menara-pantau")).toEqual({ kota: null, gedung: "menara-pantau" });
     expect("error" in bacaTempat("betania", "WORD_SEARCH")).toBe(true);
     expect("error" in bacaTempat("betania", "FILL_THE_BLANK")).toBe(true);
     expect("error" in bacaTempat("roma", "QUIZ")).toBe(true);
+    // gedung harus cocok dengan kota dan bentuk soal
+    expect("error" in bacaTempat("", "QUIZ", "tembok-nehemia")).toBe(true);
+    expect("error" in bacaTempat("betania", "QUIZ", "penjaga-gerbang")).toBe(true);
+    expect("error" in bacaTempat("", "QUIZ", "rumah-belajar")).toBe(true);
+    expect("error" in bacaTempat("", "QUIZ", "gedung-lain")).toBe(true);
+  });
+  it("daftar gedung mengikuti kota dan bentuk soal", () => {
+    expect(gedungUntuk(null, "QUIZ").map((g) => g.key)).toEqual(["penjaga-gerbang", "menara-pantau", "arena-duel"]);
+    expect(gedungUntuk("betlehem", "QUIZ").map((g) => g.key)).toEqual(["rumah-belajar"]);
+    expect(gedungUntuk("betlehem", "WORD_SEARCH")).toEqual([]);
+    expect(new Set(GEDUNG_LIST.map((g) => g.key)).size).toBe(GEDUNG_LIST.length);
+    // paket tanpa gedung = semua gedung bentuk itu di kotanya
+    expect(paketDiGedung({ kota: null, gedung: null }, null, "arena-duel")).toBe(true);
+    expect(paketDiGedung({ kota: null, gedung: "menara-pantau" }, null, "arena-duel")).toBe(false);
+    expect(paketDiGedung({ kota: "emaus", gedung: null }, null, "arena-duel")).toBe(false);
   });
   it("menyebut gedung tempat paket dimainkan", () => {
-    expect(gedungPaket("QUIZ", null)).toBe("Penjaga Gerbang, Menara Pantau, dan Arena Duel di Yerusalem");
-    expect(gedungPaket("CROSSWORD", "yerikho")).toBe("Diskusi Warga di Yerikho");
+    expect(gedungPaket("QUIZ", null)).toBe("Penjaga Gerbang, Menara Pantau, dan Arena Duel di Kota Yerusalem");
+    expect(gedungPaket("QUIZ", null, "arena-duel")).toBe("Arena Duel di Kota Yerusalem");
+    expect(gedungPaket("CROSSWORD", "yerikho")).toBe("Diskusi Warga di Kota Yerikho");
     expect(namaTempat("betlehem")).toBe("Betlehem");
     expect(namaTempat(null)).toBe("Yerusalem");
   });

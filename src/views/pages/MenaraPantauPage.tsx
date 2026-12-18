@@ -405,7 +405,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           if (CONFIG.roomCode) {
             this.phase = 'room'; this.loading = false;
             this.connectRoom({ t: 'join', code: CONFIG.roomCode });
-          } else fetch('/api/kota/paket').then(function (r) { return r.json(); }).then(function (json) {
+          } else fetch('/api/kota/paket?gedung=menara-pantau').then(function (r) { return r.json(); }).then(function (json) {
             if (!json.success) throw new Error(json.error);
             self.pakets = (json.paket && json.paket.quiz) || [];
             self.minSoal = json.minSoal || 3;
