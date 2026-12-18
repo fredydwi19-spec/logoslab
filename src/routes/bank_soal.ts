@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { db } from "../db/db";
-import { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, projects, users } from "../db/schema";
-import { inArray } from "drizzle-orm";
+import { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, projects, users, reviewsHistory } from "../db/schema";
+import { and, eq, inArray, min } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 
 // Bank Soal = katalog soal yang sudah terbit, hanya bisa dibaca. Soal masuk saat Paket Soal diterbitkan Ketua
@@ -61,6 +61,15 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
     const paketRows = paketIds.length
       ? await db.select({ id: projects.id, title: projects.title, description: projects.description }).from(projects).where(inArray(projects.id, paketIds))
       : [];
+    // Tanggal terbit = persetujuan pertama Ketua Tim (status ACCEPT) pada paket itu.
+    // created_at baris Bank tidak dipakai: soal lama yang dikelompokkan jadi paket awal sudah ada di Bank sebelum paketnya terbit.
+    const terbitRows = paketIds.length
+      ? await db.select({ projectId: reviewsHistory.projectId, terbit: min(reviewsHistory.createdAt) })
+          .from(reviewsHistory).innerJoin(users, eq(users.id, reviewsHistory.reviewerId))
+          .where(and(inArray(reviewsHistory.projectId, paketIds), eq(reviewsHistory.statusGiven, "ACCEPT"), eq(users.role, "KETUA_TIM")))
+          .groupBy(reviewsHistory.projectId)
+      : [];
+    const tanggalTerbit = new Map(terbitRows.map(r => [r.projectId, r.terbit]));
     const userIds = [...new Set(rows.flatMap(r => (r.paketId ? [r.createdBy, r.reviewedBy] : [])).filter((id): id is number => !!id))];
     const names = new Map((userIds.length
       ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds))
@@ -73,7 +82,7 @@ export const bankSoalRoutes = new Elysia({ prefix: "/api/bank-soal" })
       return {
         id: p.id, title: p.title, description: p.description ?? "",
         penyusun: names.get(first?.createdBy) ?? "-", peninjau: names.get(first?.reviewedBy) ?? "-",
-        terbit: first?.createdAt ?? null, total: items.length, counts: countByLevel(items), items,
+        terbit: tanggalTerbit.get(p.id) ?? first?.createdAt ?? null, total: items.length, counts: countByLevel(items), items,
       };
     }).sort((a, b) => new Date(b.terbit ?? 0).getTime() - new Date(a.terbit ?? 0).getTime());
 
