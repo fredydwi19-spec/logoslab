@@ -856,7 +856,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                    <input type="file" accept=".csv" @change="importCSV" class="hidden">
                  </label>
                  <button @click="previewGame()" class="text-[10px] font-black uppercase bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-all flex items-center gap-2 shadow-md">
-                   Coba Main
+                   Preview Soal
                  </button>
               </div>
             </div>
@@ -1033,7 +1033,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <button @click="showPreview = false" class="absolute top-6 right-6 text-slate-400 hover:text-accent z-10 text-3xl transition-colors font-black">&times;</button>
             <div class="bg-primary p-6 text-white font-black text-center uppercase tracking-[0.2em] border-b-8 border-highlight flex justify-between px-10">
               <div class="flex gap-2">
-                <span class="text-white/40">SIMULASI:</span>
+                <span class="text-white/40">PREVIEW SOAL:</span>
                 <span x-text="activeProject?.title" class="text-highlight"></span>
               </div>
               <div class="flex gap-4 text-[10px]">

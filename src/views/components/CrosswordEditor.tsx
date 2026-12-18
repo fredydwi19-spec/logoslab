@@ -169,7 +169,7 @@ export const CrosswordEditorScript = () => `
           },
 
           previewGame() {
-            if (!this.layoutClues.length) { this.saveError = 'Isi soal dulu sebelum mencoba main.'; return; }
+            if (!this.layoutClues.length) { this.saveError = 'Isi soal dulu sebelum melihat preview.'; return; }
             this.$dispatch('open-preview', {
               gameType: 'CROSSWORD',
               gridSize: this.gridSize,
@@ -217,7 +217,7 @@ export const CrosswordEditor = ({ projectVar = 'activeProject' }: { projectVar?:
                <span x-text="isSaving ? 'MENGUNGGAH...' : 'SIMPAN KE CLOUD'"></span>
             </button>
             <button type="button" @click="previewGame()" class="flex-1 xl:flex-none bg-primary text-highlight p-2 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-primary-dark transition-all shadow-xl flex items-center justify-center gap-2 border-b-4 border-indigo-950 active:border-b-0 active:translate-y-1">
-               <i class="bi bi-play-circle"></i> COBA MAIN
+               <i class="bi bi-eye"></i> PREVIEW SOAL
             </button>
           </div>
         </div>

@@ -945,7 +945,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
         <div class="bg-white rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden relative shadow-2xl border-4 border-primary">
           <button @click="showPreview = false" aria-label="Tutup" class="absolute top-4 right-4 sm:top-5 sm:right-6 bg-transparent border-0 cursor-pointer text-white/70 hover:text-highlight z-10 text-3xl leading-none font-black">&times;</button>
           <div class="bg-primary py-5 px-12 sm:p-6 sm:px-16 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight text-sm sm:text-base">
-            <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'SIMULASI GAME: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
+            <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'PREVIEW SOAL: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
           </div>
           <div class="p-5 flex-1 overflow-y-auto bg-slate-50 flex [align-items:safe_center] justify-center">
             

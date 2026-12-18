@@ -223,6 +223,7 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Jendela Preview/Coba Main di HP: judul tidak lagi tertimpa tombol tutup, tombol tutup lebih besar, dan isi yang panjang tidak terpotong di bagian atas.
   - Tulisan tabel kosong ("Tidak ada proyek …") di HP dirapatkan ke kiri agar tidak terpotong di tabel yang digeser ke samping.
   - Label "CLOUD SYNC ACTIVE" yang tidak berfungsi di layar tinjauan Pakar dihapus; catatan kiriman Pembuat Soal di log kini "Dikirim untuk ditinjau." (dulu "Sent for review").
+  - **Label "Coba Main" menjadi "Preview Soal"** (permintaan pemilik 18 Des 2026), karena permainan sebenarnya ada di gedung Kota Logos; tombol ini hanya untuk melihat soal sebelum terbit. Berlaku di kepala paket, editor Pembuat Soal dan TTS, serta judul jendela untuk Pakar, Ketua, dan Pembuat (dulu "Simulasi Game", "Coba Main Paket", "Simulasi").
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
