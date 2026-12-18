@@ -441,8 +441,9 @@ export const UserDashboard = ({ username }: { username: string }) => {
                 <div class="rounded-xl bg-slate-50 border border-slate-100 p-4">
                   <p class="text-xs font-black text-primary mb-2 flex items-center gap-1.5"><i class="bi bi-lightbulb-fill text-highlight"></i> Cara menambah XP</p>
                   <ul class="space-y-1.5 text-xs text-slate-600">
-                    <li class="flex gap-2"><i class="bi bi-controller text-primary"></i><span><b>Game:</b> sebesar kenaikan skor terbaikmu di sebuah level.</span></li>
-                    <li class="flex gap-2"><i class="bi bi-journal-text text-success"></i><span><b>Jurnal refleksi:</b> +20 XP, sekali untuk setiap game/materi (minimal 50 huruf).</span></li>
+                    <li class="flex gap-2"><i class="bi bi-shield-check text-primary"></i><span><b>Penjaga Gerbang &amp; Tembok Nehemia:</b> +2 XP per jawaban benar; +25 XP cap pertama di setiap gerbang, +10 XP ronde tembok sempurna.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-puzzle text-primary"></i><span><b>Lingkaran Ahli Taurat &amp; Gulungan Rusak:</b> +5 XP per kata baru di Kamus Kata, +10 XP bila tuntas.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-journal-text text-success"></i><span><b>Jurnal refleksi:</b> +20 XP, sekali untuk setiap materi (minimal 50 huruf).</span></li>
                     <li class="flex gap-2"><i class="bi bi-trophy-fill text-accent"></i><span><b>Menang Quiz Duel:</b> +100 XP.</span></li>
                     <li class="flex gap-2"><i class="bi bi-bullseye text-primary"></i><span><b>Misi harian Kota Logos:</b> +30 XP per misi, bonus +60 XP bila ketiganya selesai.</span></li>
                   </ul>

@@ -97,8 +97,9 @@ export const UserMaterialsPage = ({ materials }: { materials: any[] }) => {
         <template x-if="filteredItems.length === 0">
           <div class="col-span-full text-center py-20 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
              <div class="text-5xl mb-4 opacity-30">📚</div>
-             <h3 class="text-xl font-bold text-slate-500">Tidak ada materi yang ditemukan</h3>
-             <p class="text-slate-400 mt-2 font-medium">Coba ubah kriteria pencarian Anda.</p>
+             <h3 class="text-xl font-bold text-slate-500" x-text="items.length === 0 ? 'Belum ada materi terbit' : 'Tidak ada materi yang ditemukan'"></h3>
+             <p class="text-slate-400 mt-2 font-medium" x-text="items.length === 0 ? 'Materi baru sedang disusun tim dan ditinjau Pakar. Sementara itu, ayo bermain di gedung-gedung Kota Logos.' : 'Coba ubah kriteria pencarian Anda.'"></p>
+             <a x-show="items.length === 0" href="/kota" class="mt-5 inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-5 py-2.5 rounded-xl text-sm font-black"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
           </div>
         </template>
       </div>

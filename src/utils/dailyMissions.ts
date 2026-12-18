@@ -43,17 +43,18 @@ function seed(text: string): number {
 const ACTIVITIES: Record<ActivityKind, { title: string; hint: string }> = {
   LEVEL: { title: "Selesaikan 1 permainan di gedung Kota", hint: "Main sampai selesai di Penjaga Gerbang, Tembok Nehemia, Lingkaran Ahli Taurat, Gulungan Rusak, atau Arena Duel." },
   MATERI: { title: "Baca 1 materi", hint: "Masuk ke bangunan materi lalu baca sampai hampir habis (paling sedikit 80%)." },
-  JURNAL: { title: "Tulis 1 jurnal refleksi", hint: "Tulis refleksi di jurnal (minimal 50 huruf) setelah bermain atau membaca materi." },
+  JURNAL: { title: "Tulis 1 jurnal refleksi", hint: "Baca materi di Rumah Ibadat, lalu tulis refleksimu (minimal 50 huruf) di bagian akhir materi." },
 };
 
-// Tiga misi untuk satu hari. hasMateri = false bila belum ada materi terbit (misi baca diganti main level).
+// Tiga misi untuk satu hari. hasMateri = false bila belum ada materi terbit: misi baca dan misi jurnal
+// (jurnal hanya bisa ditulis dari materi) diganti "selesaikan 1 permainan" supaya misi tetap bisa diselesaikan.
 export function missionsForDay(day: string, hasMateri = true): Mission[] {
   const s = seed(`misi-${day}`);
   const talkTarget = 2 + (s % 2); // 2 atau 3 warga
   const place = VISIT_PLACES[(s >>> 3) % VISIT_PLACES.length]!;
   const kinds: ActivityKind[] = ["LEVEL", "MATERI", "JURNAL"];
   let activity = kinds[(s >>> 7) % kinds.length]!;
-  if (activity === "MATERI" && !hasMateri) activity = "LEVEL";
+  if ((activity === "MATERI" || activity === "JURNAL") && !hasMateri) activity = "LEVEL";
   return [
     { key: "BICARA", title: `Bicara dengan ${talkTarget} warga`, hint: "Dekati warga kota lalu tekan E atau tombol Bicara. Setiap warga dihitung sekali.", target: talkTarget },
     { key: "KUNJUNGI", title: `Kunjungi ${place.name}`, hint: `${place.name} ada ${place.hint}.`, target: 1, place: place.name },

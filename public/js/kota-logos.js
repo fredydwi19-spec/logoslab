@@ -97,7 +97,15 @@ function applyQuality() {
   renderer.setPixelRatio(lightMode ? 1 : Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = !lightMode;
   sun.castShadow = !lightMode;
-  ui.quality.textContent = lightMode ? 'Grafik: Ringan' : 'Grafik: Bagus';
+  // Di HP kata "Grafik:" disembunyikan supaya label lokasi di tengah atas tidak terjepit (tahap 20)
+  const mode = lightMode ? 'Ringan' : 'Bagus';
+  const kata = document.createElement('span');
+  kata.className = 'hidden sm:inline';
+  kata.textContent = 'Grafik: ';
+  const ikon = document.createElement('i');
+  ikon.className = 'bi bi-sliders sm:hidden mr-1';
+  ui.quality.replaceChildren(ikon, kata, document.createTextNode(mode));
+  ui.quality.setAttribute('aria-label', 'Kualitas grafik: ' + mode + ' (klik untuk mengganti)');
   scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   resize();
 }

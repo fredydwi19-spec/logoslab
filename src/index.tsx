@@ -258,14 +258,17 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(lupaPasswordRoutes)
   .group("/dashboard", (app) =>
     app
-      .onBeforeHandle(async ({ jwt, cookie, set }) => {
+      .onBeforeHandle(async ({ jwt, cookie, set, request }) => {
+        // Belum masuk: buka jendela Masuk, lalu kembali ke halaman dashboard yang tadi dibuka (tahap 20)
+        const url = new URL(request.url);
+        const keMasuk = () => Response.redirect("/?auth=masuk&kembali=" + encodeURIComponent(url.pathname + url.search), 302);
         const auth = cookie.auth;
         if (!auth?.value) {
-          return Response.redirect("/", 302);
+          return keMasuk();
         }
         const payload = await jwt.verify(auth.value as string);
         if (!payload) {
-          return Response.redirect("/", 302);
+          return keMasuk();
         }
 
         // Security: Prevent browser back to dashboard after logout
@@ -278,18 +281,11 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         const payload = auth?.value ? await jwt.verify(auth.value as string) : null;
         return { user: payload ? { ...payload } : null };
       })
-      .get("/profil", async ({ user }) => {
-        if (!user) return Response.redirect("/", 302);
-        
-        // Ambil data lengkap pengguna (nama, foto, email) dari database
-        const [fullUser] = await db.select().from(users).where(eq(users.id, Number((user as any).id)));
-        
-        return new Response(ProfilePage({ user: fullUser }), {
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate"
-          }
-        });
+      // Alamat lama: halaman Pengaturan Profil kini di /profile (lengkap dengan kerangka dashboard)
+      .get("/profil", ({ set }) => {
+        set.status = 302;
+        set.headers["Location"] = "/profile";
+        return "";
       })
       .get("/duels", async ({ user }) => {
         if (!user) return Response.redirect("/", 302);

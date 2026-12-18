@@ -373,10 +373,10 @@ describe("misi harian Kota Logos", () => {
     expect(places.size).toBeGreaterThan(2);
     places.forEach((p) => expect(VISIT_PLACES.map((v) => v.name)).toContain(p!));
   });
-  it("tanpa materi terbit, misi baca diganti main level", () => {
+  it("tanpa materi terbit, misi baca dan misi jurnal diganti main di gedung Kota", () => {
     for (let i = 1; i <= 31; i++) {
       const day = `2026-12-${String(i).padStart(2, "0")}`;
-      expect(missionsForDay(day, false)[2]!.activity).not.toBe("MATERI");
+      expect(missionsForDay(day, false)[2]!.activity).toBe("LEVEL");
     }
   });
   it("tanggal misi memakai zona aplikasi (WITA)", () => {

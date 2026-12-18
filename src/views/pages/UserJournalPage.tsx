@@ -102,7 +102,7 @@ export const UserJournalPage = () => {
           <div class="col-span-full text-center py-20 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
              <div class="text-6xl mb-4 opacity-30">✍️</div>
              <h3 class="text-xl font-bold text-slate-500">Belum ada catatan jurnal</h3>
-             <p class="text-slate-400 mt-2 font-medium">Selesaikan kuis atau baca materi untuk mulai menulis renungan Anda.</p>
+             <p class="text-slate-400 mt-2 font-medium">Baca materi di Rumah Ibadat (Kota Logos), lalu tulis refleksimu di bagian akhir materi.</p>
           </div>
         </template>
       </div>

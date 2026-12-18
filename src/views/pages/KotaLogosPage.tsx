@@ -62,18 +62,18 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <button type="button" data-masukan-open aria-label="Kirim masukan atau lapor bug" class="pointer-events-auto inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-dark/80 backdrop-blur text-sm font-bold hover:bg-primary-dark">
       <i class="bi bi-megaphone-fill"></i>
     </button>
-    <div class="flex-1 flex flex-col items-center">
-      <div class="rounded-xl bg-primary-dark/80 backdrop-blur px-4 py-2 text-center">
-        <div class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Kota Logos</div>
-        <div id="kota-region" class="font-heading font-extrabold text-sm sm:text-base leading-tight">Alun-alun Kota</div>
+    <div class="flex-1 min-w-0 flex flex-col items-center">
+      <div class="max-w-full rounded-xl bg-primary-dark/80 backdrop-blur px-3 sm:px-4 py-2 text-center">
+        <div class="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-highlight whitespace-nowrap">Kota Logos</div>
+        <div id="kota-region" class="font-heading font-extrabold text-sm sm:text-base leading-tight whitespace-nowrap truncate">Alun-alun Kota</div>
       </div>
       ${loggedIn ? `
       <div id="kota-progress" class="hidden mt-1.5 mx-auto w-40 sm:w-48 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5" aria-live="polite">
         <div class="flex items-center justify-between text-[11px] font-bold"><span><i class="bi bi-star-fill text-highlight"></i> Gedung selesai</span><span id="kota-progress-text"></span></div>
         <div class="mt-1 h-1.5 rounded-full bg-white/15 overflow-hidden"><div id="kota-progress-bar" class="h-full bg-highlight rounded-full" style="width:0%"></div></div>
       </div>` : `
-      <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> Masuk agar kemajuanmu tercatat dan terlihat pemain lain</a>`}
-      <div id="kota-online" class="hidden mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-success/90 px-3 py-1 text-[11px] font-bold" aria-live="polite">
+      <a id="kota-progress" href="/?auth=masuk&kembali=%2Fkota" class="pointer-events-auto mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary-dark/80 backdrop-blur px-3 py-1.5 text-[11px] font-bold hover:bg-primary-dark"><i class="bi bi-person-circle text-highlight"></i> <span class="sm:hidden whitespace-nowrap">Masuk agar tercatat</span><span class="hidden sm:inline">Masuk agar kemajuanmu tercatat dan terlihat pemain lain</span></a>`}
+      <div id="kota-online" class="hidden mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-success/90 px-3 py-1 text-[11px] font-bold whitespace-nowrap" aria-live="polite">
         <span class="w-2 h-2 rounded-full bg-white animate-pulse motion-reduce:animate-none"></span><span id="kota-online-text"></span>
       </div>
     </div>
@@ -482,7 +482,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=58"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=59"></script>
 </body>
 </html>`;
 }

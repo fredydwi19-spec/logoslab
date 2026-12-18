@@ -209,6 +209,13 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Tautan verifikasi yang sudah lewat 24 jam, sudah dipakai, atau rusak kini menampilkan halaman **"Tautan verifikasi tidak berlaku"** dengan formulir minta email baru (dulu teks "Invalid token"/"Token has expired"). Verifikasi berhasil membuka jendela Masuk dengan pesan "Email terverifikasi, akunmu sudah aktif. Silakan masuk." (dulu tanpa pesan).
   - Balasan selalu sama, baik akun ada, tidak ada, maupun sudah aktif. Paling banyak 3 permintaan per email dan 10 per alamat IP dalam 1 jam (terpisah dari hitungan Lupa password). Email baru membatalkan tautan lama.
   - Pesan daftar kini berbahasa Indonesia: "Pendaftaran berhasil! Cek email kamu…" dan "Email ini sudah terdaftar. Silakan masuk, atau pakai Lupa password."
+- [x] 20. Cek menyeluruh alur pemain sebelum uji coba (keputusan pemilik 18 Des 2026): semua halaman tamu dan pemain dibuka di desktop (1280px) dan HP (390px, layar sentuh), setiap gedung dibuka lewat Daftar Gedung, dan satu ujian Penjaga Gerbang serta satu ronde Tembok Nehemia dimainkan. Tidak ada error di browser atau halaman yang melebar. Perbaikan:
+  - **Misi harian "Tulis 1 jurnal refleksi"** kini diganti "Selesaikan 1 permainan di gedung Kota" selama belum ada materi terbit (jurnal hanya bisa ditulis dari materi, sehingga misi itu dan bonus ketiga misi mustahil diselesaikan). Petunjuk misi jurnal: "Baca materi di Rumah Ibadat, lalu tulis refleksimu di bagian akhir materi."
+  - **Kota Logos di HP:** label lokasi di tengah atas tidak lagi terjepit (tombol Grafik di HP cukup ikon + Ringan/Bagus, label tidak terpotong ke baris baru), catatan tamu dipendekkan menjadi "Masuk agar tercatat", dan "N pemain di kota" tetap satu baris.
+  - **Keterangan "Cara menambah XP"** di dashboard disesuaikan dengan aturan sekarang (per gedung Kota; jurnal sekali per materi), menggantikan aturan lama "kenaikan skor terbaik di sebuah level".
+  - **Keadaan kosong:** Materi Belajar tanpa materi terbit menampilkan "Belum ada materi terbit" dan tombol Masuk Kota Logos (dulu "Coba ubah kriteria pencarian"); Jurnal Saya mengarahkan ke Rumah Ibadat.
+  - Alamat lama `/dashboard/profil` (halaman tanpa tampilan) dialihkan ke `/profile`; tamu yang membuka alamat dashboard dibawa ke jendela Masuk lalu kembali ke halaman itu (dulu hanya ke beranda).
+  - Dicatat untuk pemilik: **belum ada materi terbit**, sehingga Rumah Ibadat, Materi Belajar, dan jurnal masih kosong saat uji coba bila belum ada materi yang diterbitkan.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 
