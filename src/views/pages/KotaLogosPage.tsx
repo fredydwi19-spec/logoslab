@@ -4,6 +4,9 @@ import { FAVICON_TAGS, escapeHtml } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 import type { PaketDesa } from "../../utils/paketKota";
 
+// Langit Kota Logos memakai jam server dalam zona WIB (UTC+7, tanpa musim panas), apa pun zona waktu mesin servernya
+const ZONA_WIB_MENIT = 7 * 60;
+
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
 export type KotaProgress = { done: number; total: number; percent: number };
@@ -14,7 +17,9 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 // kota = kunci kota sekitar (betania, betfage, betlehem, emaus, yerikho) atau kosong untuk Yerusalem; kotaName = nama tampilannya
 export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false, kota = null, kotaName = "Yerusalem", desaPaket = null }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean; kota?: string | null; kotaName?: string; desaPaket?: PaketDesa | null }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, desaPaket, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
+  // waktuServer: jam server saat halaman dibuat dan zona WIB (UTC+7), supaya waktu dan cuaca langit sama untuk semua pemain
+  const waktuServer = { ms: Date.now(), offsetMenit: ZONA_WIB_MENIT };
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, desaPaket, waktuServer, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -100,7 +105,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     </div>
   </div>
 
-  <!-- Pilihan langit: waktu (subuh-malam) dan cuaca; Otomatis = jam perangkat dan cuaca bersama (kota-cuaca.js) -->
+  <!-- Keterangan langit (waktu dan cuaca otomatis dari jam server, kota-cuaca.js) dan tombol suara suasana -->
   <section id="kota-langit-panel" class="hidden fixed z-10 left-3 right-3 top-56 sm:left-auto sm:right-3 sm:top-16 sm:w-80 rounded-2xl bg-primary-dark/90 backdrop-blur border border-white/10 shadow-2xl p-4 text-white" aria-labelledby="kota-langit-title">
     <div class="flex items-start justify-between gap-3">
       <div>
@@ -109,13 +114,9 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       </div>
       <button type="button" id="kota-langit-close" class="h-8 w-8 shrink-0 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup pilihan langit"><i class="bi bi-x-lg"></i></button>
     </div>
-    <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Waktu</p>
-    <div id="kota-langit-waktu" class="flex flex-wrap gap-1.5"></div>
-    <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Cuaca</p>
-    <div id="kota-langit-cuaca" class="flex flex-wrap gap-1.5"></div>
     <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Suara suasana</p>
     <button type="button" id="kota-suara-toggle" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold bg-white/10 text-white">Suara</button>
-    <p class="mt-3 text-[11px] leading-snug text-white/60">Otomatis: waktu mengikuti jam perangkatmu, dan cuaca berganti setiap 20 menit, sama untuk semua pemain. Pilihanmu hanya berlaku di layarmu. Suara: hujan, angin, guntur, burung, dan jangkrik.</p>
+    <p class="mt-3 text-[11px] leading-snug text-white/60">Waktu mengikuti jam server (WIB), dan cuaca berganti sendiri setiap 20 menit, sama untuk semua pemain. Suara: hujan, angin, guntur, burung, dan jangkrik.</p>
   </section>
 
   <!-- Obrolan kota: semua pengunjung membaca, hanya pemain yang login bisa menulis -->
@@ -580,7 +581,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=77"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=78"></script>
 </body>
 </html>`;
 }

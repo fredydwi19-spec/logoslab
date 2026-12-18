@@ -699,8 +699,8 @@ describe("tempat Paket Soal (kota dan gedung)", () => {
   });
 });
 
-import { bagianHari, cuacaOtomatis, CUACA, WAKTU } from "../../public/js/kota-cuaca.js";
-describe("langit Kota Logos (waktu dan cuaca)", () => {
+import { bagianHari, cuacaPada, cuacaBerikut, CUACA, WAKTU } from "../../public/js/kota-cuaca.js";
+describe("langit Kota Logos (waktu dan cuaca otomatis)", () => {
   it("bagian hari mengikuti jam", () => {
     expect(bagianHari(4.5)).toBe("subuh");
     expect(bagianHari(7)).toBe("pagi");
@@ -708,16 +708,42 @@ describe("langit Kota Logos (waktu dan cuaca)", () => {
     expect(bagianHari(17)).toBe("sore");
     expect(bagianHari(21)).toBe("malam");
     expect(bagianHari(2)).toBe("malam");
-    // jam pilihan setiap waktu jatuh di bagian hari yang sama
     WAKTU.forEach((w) => expect(bagianHari(w.hour)).toBe(w.key));
   });
-  it("cuaca otomatis sama untuk semua pemain dalam 20 menit, dan semua cuaca bisa muncul", () => {
-    const t = Date.UTC(2026, 11, 18, 10, 0, 0);
-    expect(cuacaOtomatis(t)).toBe(cuacaOtomatis(t + 19 * 60000));
-    expect(CUACA.reduce((n, c) => n + c.chance, 0)).toBe(100);
+  it("cuaca mengikuti aturan: terik hanya siang, berubah bertahap, sama untuk semua pemain", () => {
+    const BLOK = 20 * 60000, HARI = 86400000;
+    const bolehLanjut: Record<string, string[]> = {
+      cerah: ["cerah", "berawan", "terik"], terik: ["terik", "cerah"], berawan: ["berawan", "cerah", "hujan"],
+      hujan: ["hujan", "berawan", "badai"], badai: ["badai", "hujan"],
+    };
     const seen = new Map<string, number>();
-    for (let i = 0; i < 3000; i++) { const k = cuacaOtomatis(t + i * 20 * 60000); seen.set(k, (seen.get(k) ?? 0) + 1); }
+    const awal = Date.UTC(2026, 0, 1); // Januari (musim hujan)
+    let sebelum: string | null = null; // bersambung antarhari (juga melewati tengah malam)
+    for (let hari = 0; hari < 60; hari++) {
+      for (let b = 0; b < 72; b++) {
+        const ms = awal + hari * HARI + b * BLOK + 5 * 60000;
+        const c = cuacaPada(ms);
+        seen.set(c, (seen.get(c) ?? 0) + 1);
+        const jam = (b * BLOK) / 3600000;
+        if (c === "terik") expect(bagianHari(jam)).toBe("siang");
+        if (sebelum) expect(bolehLanjut[sebelum]).toContain(c);
+        sebelum = c;
+      }
+      // dalam satu blok 20 menit cuacanya sama
+      expect(cuacaPada(awal + hari * HARI + 30 * 60000)).toBe(cuacaPada(awal + hari * HARI + 39 * 60000));
+    }
     CUACA.forEach((c) => expect(seen.get(c.key) ?? 0).toBeGreaterThan(0));
-    expect((seen.get("badai") ?? 0) / 3000).toBeLessThan(0.15); // badai jarang
+    expect((seen.get("badai") ?? 0) / (60 * 72)).toBeLessThan(0.1); // badai jarang
+    // musim kemarau (Juli): hampir tidak pernah hujan
+    let hujanKemarau = 0;
+    const juli = Date.UTC(2026, 6, 1);
+    for (let i = 0; i < 30 * 72; i++) if (["hujan", "badai"].includes(cuacaPada(juli + i * BLOK))) hujanKemarau++;
+    expect(hujanKemarau / (30 * 72)).toBeLessThan(0.03);
+    // terik tidak mungkin di luar siang, cerah tidak langsung menjadi hujan
+    for (let r = 0; r < 1; r += 0.05) {
+      expect(cuacaBerikut("cerah", r, 21, 1)).not.toBe("terik");
+      expect(["hujan", "badai"]).not.toContain(cuacaBerikut("cerah", r, 12, 1));
+      expect(cuacaBerikut("terik", r, 16, 1)).toBe("cerah");
+    }
   });
 });

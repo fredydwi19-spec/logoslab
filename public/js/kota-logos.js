@@ -20,7 +20,7 @@ import { createScholarCircle } from './kota-alim.js?v=7';
 import { createRumahBelajar } from './kota-desa-kuis.js?v=3'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
 import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
-import { createCuaca, WAKTU, CUACA } from './kota-cuaca.js?v=3'; // waktu (subuh-malam) dan cuaca
+import { createCuaca } from './kota-cuaca.js?v=4'; // waktu (subuh-malam) dan cuaca
 import { createLampu } from './kota-lampu.js?v=1'; // obor dan pelita yang menyala saat gelap
 import { createSuara } from './kota-suara.js?v=1'; // suara suasana (hujan, angin, guntur, burung, jangkrik)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
@@ -2581,36 +2581,19 @@ function toast(text, ms = 2600) {
 const ray = new THREE.Raycaster();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---------- Langit: waktu dan cuaca (kota-cuaca.js) ----------
-const cuaca = createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids });
+// ---------- Langit: waktu dan cuaca otomatis (kota-cuaca.js) ----------
+const cuaca = createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids, waktuServer: data.waktuServer });
 const lampu = createLampu({ THREE, scene, colliders, lightMode, reduceMotion, mergeGeometries, woodMat: surf('kayu') });
 const suara = createSuara();
 cuaca.onStrike((jarak) => suara.guntur(jarak));
-const langitUi = { btn: $('kota-langit'), icon: $('kota-langit-icon'), text: $('kota-langit-text'), panel: $('kota-langit-panel'), waktu: $('kota-langit-waktu'), cuaca: $('kota-langit-cuaca'), now: $('kota-langit-now') };
-function pilihanLangit(box, list, kind) {
-  box.textContent = '';
-  const now = cuaca.info();
-  [{ key: 'otomatis', name: 'Otomatis', icon: 'bi-magic' }, ...list].forEach((o) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    const on = now.pilihan[kind] === o.key;
-    b.className = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ' + (on ? 'bg-accent text-white' : 'bg-white/10 hover:bg-white/20 text-white');
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const i = document.createElement('i'); i.className = 'bi ' + o.icon + (on ? '' : ' text-highlight');
-    b.append(i, document.createTextNode(o.name));
-    b.addEventListener('click', () => cuaca.set({ [kind]: o.key }));
-    box.appendChild(b);
-  });
-}
+const langitUi = { btn: $('kota-langit'), icon: $('kota-langit-icon'), text: $('kota-langit-text'), panel: $('kota-langit-panel'), now: $('kota-langit-now') };
 function renderLangit() {
   if (!langitUi.btn) return;
   const now = cuaca.info();
   langitUi.icon.className = 'bi ' + now.icon + ' text-highlight';
   langitUi.text.textContent = now.label;
-  langitUi.btn.setAttribute('aria-label', 'Langit: ' + now.label + ' (klik untuk memilih waktu dan cuaca)');
+  langitUi.btn.setAttribute('aria-label', 'Langit: ' + now.label + ' (klik untuk keterangan dan suara)');
   langitUi.now.textContent = 'Sekarang: ' + now.label;
-  pilihanLangit(langitUi.waktu, WAKTU, 'waktu');
-  pilihanLangit(langitUi.cuaca, CUACA, 'cuaca');
   const sOn = suara.isOn(), sb = $('kota-suara-toggle');
   if (sb) {
     sb.className = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ' + (sOn ? 'bg-accent text-white' : 'bg-white/10 hover:bg-white/20 text-white');
@@ -2626,7 +2609,7 @@ if (langitUi.btn) {
   const sb = $('kota-suara-toggle');
   if (sb) sb.addEventListener('click', () => suara.set(!suara.isOn()));
   suara.onChange(renderLangit);
-  setInterval(renderLangit, 30000); // waktu dan cuaca otomatis berganti sendiri
+  setInterval(renderLangit, 30000); // waktu dan cuaca berganti sendiri mengikuti jam server
 }
 function update(dt, t) {
   // Saat Daftar Gedung / Menara / percakapan terbuka, pemain diam supaya tidak berjalan tanpa sengaja

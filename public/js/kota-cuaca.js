@@ -1,6 +1,8 @@
 // Langit Kota Logos: waktu (subuh, pagi, siang, sore, malam) dan cuaca (cerah, terik, berawan, hujan, badai).
-// - Waktu otomatis mengikuti jam perangkat pemain; cuaca otomatis berganti setiap 20 menit dan sama untuk semua
-//   pemain (dihitung dari jam, tanpa server). Pemain bisa memilih sendiri lewat tombol langit (disimpan di localStorage).
+// - Semua otomatis dan sama untuk semua pemain: waktu mengikuti jam server (WIB, dikirim halaman), dan cuaca
+//   berganti setiap 20 menit menurut aturan cuaca (cuacaPada): terik hanya siang hari, cuaca berubah bertahap
+//   (cerah/terik -> berawan -> hujan -> badai, lalu reda lewat jalan yang sama), dan musim hujan Yerusalem
+//   (November-Maret) lebih sering hujan daripada musim kemarau (Juni-September). Pemain tidak memilih sendiri.
 // - Isi: kubah langit (gradasi, matahari, bulan, bintang), awan lembut (sprite), cahaya matahari/bulan dan langit,
 //   kabut, hujan (garis jatuh yang dihitung di kartu grafis), dan kilat saat badai.
 // - Mode grafik Ringan: awan dan butir hujan lebih sedikit. "Kurangi gerakan": awan diam dan tanpa kilat.
@@ -13,13 +15,16 @@ export const WAKTU = [
   { key: 'malam', name: 'Malam', hour: 22, icon: 'bi-moon-stars' },
 ];
 export const CUACA = [
-  { key: 'cerah', name: 'Cerah', icon: 'bi-sun', chance: 38 },
-  { key: 'terik', name: 'Terik', icon: 'bi-thermometer-sun', chance: 22 },
-  { key: 'berawan', name: 'Berawan', icon: 'bi-clouds', chance: 22 },
-  { key: 'hujan', name: 'Hujan', icon: 'bi-cloud-rain-heavy', chance: 12 },
-  { key: 'badai', name: 'Badai', icon: 'bi-cloud-lightning-rain', chance: 6 },
+  { key: 'cerah', name: 'Cerah', icon: 'bi-sun' },
+  { key: 'terik', name: 'Terik', icon: 'bi-thermometer-sun' },
+  { key: 'berawan', name: 'Berawan', icon: 'bi-clouds' },
+  { key: 'hujan', name: 'Hujan', icon: 'bi-cloud-rain-heavy' },
+  { key: 'badai', name: 'Badai', icon: 'bi-cloud-lightning-rain' },
 ];
-const CUACA_MENIT = 20;
+const BLOK_MS = 20 * 60000; // cuaca berganti setiap 20 menit
+const HARI_MS = 86400000;
+// Peluang hujan menurut bulan (iklim Yerusalem: hujan November-Maret, kemarau Juni-September)
+const MUSIM_HUJAN = [1, 1, 0.9, 0.5, 0.15, 0.03, 0.02, 0.02, 0.05, 0.35, 0.8, 1];
 
 /** Nama bagian hari untuk jam 0-24. */
 export function bagianHari(h) {
@@ -30,13 +35,50 @@ export function bagianHari(h) {
   return 'malam';
 }
 
-/** Cuaca otomatis untuk satu waktu (ms): sama untuk semua pemain dalam blok 20 menit yang sama. */
-export function cuacaOtomatis(ms) {
-  let n = Math.floor(ms / (CUACA_MENIT * 60000)) >>> 0;
+function acak(n) {
+  n = n >>> 0;
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = (n ^ (n >>> 16)) >>> 0;
-  let roll = n % 100;
-  for (const c of CUACA) { if (roll < c.chance) return c.key; roll -= c.chance; }
-  return 'cerah';
+  return n / 4294967296; // 0..1
+}
+function pilih(r, bobot) {
+  const total = Object.values(bobot).reduce((a, b) => a + b, 0);
+  let x = r * total;
+  for (const [k, w] of Object.entries(bobot)) { if (x < w) return k; x -= w; }
+  return Object.keys(bobot)[0];
+}
+
+/**
+ * Cuaca berikutnya dari cuaca sekarang (aturan cuaca). jam = jam blok berikutnya; hujan = peluang musim (0..1).
+ * Terik hanya pada siang hari; hujan hanya datang dari berawan; badai hanya dari hujan dan reda menjadi hujan.
+ */
+export function cuacaBerikut(now, r, jam, hujan) {
+  const siang = bagianHari(jam) === 'siang';
+  switch (now) {
+    case 'cerah': return pilih(r, { cerah: 0.64, berawan: 0.2, terik: siang ? 0.16 : 0 });
+    case 'terik': return siang ? pilih(r, { terik: 0.7, cerah: 0.3 }) : 'cerah';
+    case 'berawan': return pilih(r, { berawan: 0.48 + 0.2 * (1 - hujan), cerah: 0.32, hujan: 0.2 * hujan });
+    case 'hujan': return pilih(r, { hujan: 0.5, berawan: 0.35, badai: 0.15 * hujan });
+    case 'badai': return pilih(r, { badai: 0.35, hujan: 0.65 });
+    default: return 'cerah';
+  }
+}
+
+/**
+ * Cuaca pada satu saat. msLokal = waktu server dalam zona WIB (ms, sudah ditambah selisih zona). Rantai cuaca
+ * dihitung blok demi blok (20 menit) mulai 3 hari sebelumnya dengan angka acak tetap per blok, sehingga hasilnya sama
+ * untuk semua pemain dan bersambung juga melewati tengah malam (rantai dari titik mulai berbeda sudah menyatu).
+ */
+export function cuacaPada(msLokal) {
+  const blok = Math.floor(msLokal / BLOK_MS);
+  const perHari = HARI_MS / BLOK_MS;
+  const mulai = (Math.floor(msLokal / HARI_MS) - 3) * perHari;
+  let c = 'cerah';
+  for (let b = mulai + 1; b <= blok; b++) {
+    const ms = b * BLOK_MS;
+    const jam = (ms - Math.floor(ms / HARI_MS) * HARI_MS) / 3600000;
+    c = cuacaBerikut(c, acak(b * 104729 + 17), jam, MUSIM_HUJAN[new Date(ms).getUTCMonth()]);
+  }
+  return c;
 }
 
 // Warna langit dan cahaya sepanjang hari (jam -> nilai); di antara titik dihitung bertahap
@@ -64,16 +106,20 @@ const PRESET = {
   badai: { clouds: 1, gray: 0.88, rain: 1, sunMul: 0.16, overcast: 0.94, hot: 0, wind: 7, storm: 1 },
 };
 
-const STORE = 'kota-langit';
 
-export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids }) {
+export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduceMotion, solids, waktuServer }) {
   const C = (hex) => new THREE.Color(hex);
   const tmp = { a: new THREE.Color(), b: new THREE.Color() };
 
-  // ---------- Pilihan pemain ----------
-  let pilihan = { waktu: 'otomatis', cuaca: 'otomatis' };
-  try { pilihan = { ...pilihan, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) { /* abaikan */ }
+  // ---------- Jam server ----------
+  // Selisih jam perangkat dengan jam server (diukur saat halaman dimuat) dan zona WIB, supaya semua pemain sama
+  const selisih = waktuServer ? waktuServer.ms - Date.now() : 0;
+  const zonaMs = (waktuServer ? waktuServer.offsetMenit : 420) * 60000;
+  const msLokal = () => Date.now() + selisih + zonaMs;
+  // Hanya untuk uji otomatis (__kota.setCuaca): memaksa waktu/cuaca di layar ini; tidak disimpan dan tidak ada tombolnya
+  let paksa = { waktu: null, cuaca: null };
   const listeners = [];
+  try { localStorage.removeItem('kota-langit'); } catch (e) { /* pilihan lama pemain (sebelum semuanya otomatis) dibuang */ }
 
   // ---------- Kubah langit ----------
   const skyMat = new THREE.ShaderMaterial({
@@ -225,13 +271,16 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
   const ray = new THREE.Raycaster(); const UP = new THREE.Vector3(0, 1, 0);
 
   function jamSekarang() {
-    if (pilihan.waktu !== 'otomatis') { const w = WAKTU.find((x) => x.key === pilihan.waktu); if (w) return w.hour; }
-    const d = new Date();
-    return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+    if (paksa.waktu) { const w = WAKTU.find((x) => x.key === paksa.waktu); if (w) return w.hour; }
+    const ms = msLokal();
+    return (ms - Math.floor(ms / HARI_MS) * HARI_MS) / 3600000;
   }
+  let cuacaCache = { blok: -1, c: 'cerah' };
   function cuacaSekarang() {
-    if (pilihan.cuaca !== 'otomatis' && PRESET[pilihan.cuaca]) return pilihan.cuaca;
-    return cuacaOtomatis(Date.now());
+    if (paksa.cuaca && PRESET[paksa.cuaca]) return paksa.cuaca;
+    const ms = msLokal(), blok = Math.floor(ms / BLOK_MS);
+    if (blok !== cuacaCache.blok) cuacaCache = { blok, c: cuacaPada(ms) };
+    return cuacaCache.c;
   }
   function sampleKeys(h) {
     let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
@@ -338,18 +387,18 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
     sky.position.copy(camera.position);
   }
 
-  // ---------- Tombol dan panel pilihan langit ----------
+  // ---------- Keterangan untuk tombol langit ----------
   function info() {
     const h = jamSekarang();
     const w = WAKTU.find((x) => x.key === bagianHari(h));
     const c = CUACA.find((x) => x.key === weatherKey) || CUACA[0];
     const icon = c.key === 'cerah' && w.key === 'malam' ? 'bi-moon-stars' : c.icon;
-    return { waktu: w, cuaca: c, icon, label: w.name + ' · ' + c.name, pilihan: { ...pilihan } };
+    return { waktu: w, cuaca: c, icon, label: w.name + ' · ' + c.name };
   }
+  // Hanya untuk uji otomatis: { waktu, cuaca } ('otomatis' atau null = kembali ke jam server)
   function set(next) {
-    pilihan = { ...pilihan, ...next };
+    for (const k of ['waktu', 'cuaca']) if (k in next) paksa[k] = next[k] && next[k] !== 'otomatis' ? next[k] : null;
     fast = 3;
-    try { localStorage.setItem(STORE, JSON.stringify(pilihan)); } catch (e) { /* abaikan */ }
     weatherKey = cuacaSekarang();
     listeners.forEach((fn) => fn(info()));
   }
@@ -359,5 +408,5 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
   function suasana() {
     return { gelap: now.gelap, siang: now.siang, malam: now.malam, hujan: cur.rain, angin: cur.wind, badai: cur.storm, terik: cur.hot, teduh: shelter.under };
   }
-  return { update, info, set, onChange, suasana, onStrike: (fn) => strikeListeners.push(fn), debug: () => ({ jam: +jamSekarang().toFixed(2), cuaca: weatherKey, awan: clouds.filter((c) => c.visible).length, hujan: rain.visible, kabut: [Math.round(scene.fog.near), Math.round(scene.fog.far)], pilihan: { ...pilihan } }) };
+  return { update, info, set, onChange, suasana, onStrike: (fn) => strikeListeners.push(fn), debug: () => ({ jam: +jamSekarang().toFixed(2), cuaca: weatherKey, awan: clouds.filter((c) => c.visible).length, hujan: rain.visible, kabut: [Math.round(scene.fog.near), Math.round(scene.fog.far)], paksa: { ...paksa } }) };
 }
