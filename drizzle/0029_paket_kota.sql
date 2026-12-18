@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `kota` varchar(20);

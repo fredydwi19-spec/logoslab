@@ -12,6 +12,7 @@
     "db:isi-bank-soal": "bun src/db/seed/isiBankSoalPb.ts",
     "db:paket-awal": "bun src/db/seed/buatPaketAwal.ts",
     "db:materi-awal": "bun src/db/seed/buatMateriAwal.ts",
+    "db:paket-kota": "bun src/db/seed/buatPaketKota.ts",
     "test": "bun test"
   },
   "devDependencies": {

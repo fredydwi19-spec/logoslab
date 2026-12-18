@@ -10,6 +10,10 @@ export const DESA_LIST: Record<DesaKey, {
   kisah: { key: string; title: string; x: number; z: number; r: number; ref: string; text: string[]; quote: string }[];
   people: { name: string; role: string; x: number; z: number; ref: string; lines: string[] }[];
   walkers: { name: string; role: string; path: [number, number][]; ref: string; lines: string[] }[];
+  games: {
+    belajar: { x: number; z: number; teacher: { name: string; role: string; hello: string } };
+    diskusi: { x: number; z: number; title: string; sub: string; people: { name: string; role: string; a: number; head?: boolean; model?: string; hello: string; ask?: string[] }[] };
+  };
   ground(x: number, z: number): number;
   village(x: number, z: number): boolean;
 }>;

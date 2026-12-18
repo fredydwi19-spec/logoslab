@@ -593,3 +593,52 @@ describe("kota sekitar Yerusalem", () => {
     expect(travelTime(1, "keledai")).toBe("10 menit");
   });
 });
+
+import { belajarXp, belajarBintang, BELAJAR_SOAL } from "../utils/rumahBelajar";
+import { SOAL_KOTA_SEKITAR } from "../db/seed/soalKotaSekitar";
+import { checkAndBuildCrossword } from "../utils/crosswordRules";
+describe("gedung permainan kota sekitar Yerusalem", () => {
+  it("XP Rumah Belajar: 2 per benar, +10 sempurna, hanya sekali sehari", () => {
+    expect(belajarXp(10, 10, false)).toBe(30);
+    expect(belajarXp(4, 10, false)).toBe(8);
+    expect(belajarXp(0, 10, false)).toBe(0);
+    expect(belajarXp(10, 10, true)).toBe(0);
+    expect(belajarXp(12, 10, false)).toBe(30); // tidak bisa lebih dari jumlah soal
+    expect(belajarBintang(10, 10)).toBe(3);
+    expect(belajarBintang(8, 10)).toBe(2);
+    expect(belajarBintang(5, 10)).toBe(1);
+    expect(belajarBintang(4, 10)).toBe(0);
+  });
+  it("setiap kota punya Rumah Belajar dan lingkaran diskusi yang tidak menimpa tempat lain", () => {
+    for (const k of DESA_KEYS) {
+      const d = DESA_LIST[k];
+      const spots = [d.games.belajar, d.games.diskusi];
+      expect(Math.hypot(spots[0]!.x - spots[1]!.x, spots[0]!.z - spots[1]!.z)).toBeGreaterThan(20);
+      for (const g of spots) {
+        expect(Math.hypot(g.x - d.plaza.x, g.z - d.plaza.z)).toBeGreaterThan(d.plaza.r + 8);
+        for (const t of d.kisah) expect(Math.hypot(g.x - t.x, g.z - t.z)).toBeGreaterThan(t.r + 8);
+        for (const e of d.exits) expect(Math.hypot(g.x - e.x, g.z - e.z)).toBeGreaterThan(20);
+      }
+      const people = d.games.diskusi.people;
+      expect(people.length).toBe(5);
+      expect(people.filter((p) => p.head).length).toBe(1);
+      expect(people[0]!.head).toBe(true);
+      people.slice(1).forEach((p) => expect(p.ask?.length).toBeGreaterThan(0));
+    }
+  });
+  it("soal setiap kota lengkap dan TTS-nya bisa disilangkan", () => {
+    for (const k of DESA_KEYS) {
+      const isi = SOAL_KOTA_SEKITAR[k];
+      expect(isi.quiz.length).toBeGreaterThanOrEqual(BELAJAR_SOAL);
+      for (const q of isi.quiz) {
+        const opsi = [q.a, q.b, q.c, q.d];
+        expect(new Set(opsi).size).toBe(4);
+        expect(["A", "B", "C", "D"]).toContain(q.benar);
+        expect(q.penjelasan).toMatch(/\d+:\d+/); // ada rujukan ayat
+      }
+      const layout = checkAndBuildCrossword(isi.tts.map((t) => ({ clue: t.petunjuk, answer: t.jawaban, explanation: t.penjelasan })));
+      expect(layout.ok).toBe(true);
+      isi.tts.forEach((t) => expect(t.petunjuk).toMatch(/\d+:\d+/));
+    }
+  });
+});

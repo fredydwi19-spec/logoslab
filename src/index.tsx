@@ -47,6 +47,8 @@ import { isDesaKey, MAP_NAMES } from "../public/js/kota-desa.js";
 import { KamusKataView } from "./views/pages/KamusKataPage";
 import { kotaGameRoutes } from "./routes/kotaGames";
 import { menaraPantauRoutes } from "./routes/menaraPantau";
+import { kotaDesaRoutes } from "./routes/kotaDesa";
+import { paketDesa } from "./utils/paketKota";
 import { UserGamesPage } from "./views/pages/UserGamesPage";
 import { UserMaterialsPage } from "./views/pages/UserMaterialsPage";
 import { UserJournalPage } from "./views/pages/UserJournalPage";
@@ -250,6 +252,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(journalsRoutes)
   .use(kotaGameRoutes)
   .use(menaraPantauRoutes)
+  .use(kotaDesaRoutes)
   .use(kotaLiveRoutes)
   .use(tanggaLiveRoutes)
   .use(seoRoutes)
@@ -868,7 +871,9 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       const [me] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, Number((payload as any).id)));
       if (me) { userId = me.id; playerName = me.name || playerName; }
     }
-    return new Response(KotaLogosPage({ places: [], playerName, loggedIn: userId !== null, panduanSelesai: true, kota: key, kotaName: MAP_NAMES[key] }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    // Paket Soal terbit untuk gedung kota ini (Rumah Belajar = Quiz, lingkaran diskusi = TTS); null = masih ditinjau
+    const paket = await paketDesa(key).catch(() => ({ quiz: null, tts: null }));
+    return new Response(KotaLogosPage({ places: [], playerName, loggedIn: userId !== null, panduanSelesai: true, kota: key, kotaName: MAP_NAMES[key], desaPaket: paket }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Tautan tantangan duel: dibuka di Arena Duel di dalam Kota Logos (kota-duel.js membaca ?duel=)
   .get("/duel/:id", ({ params, set }) => {

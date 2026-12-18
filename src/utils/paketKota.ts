@@ -4,7 +4,7 @@
 // clearPaketKota() dipanggil saat paket terbit/ditarik/dihapus.
 import { db } from "../db/db";
 import { bankSoalQuiz, bankSoalFtb, bankSoalTts, bankSoalWordSearch, projects, users } from "../db/schema";
-import { inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 export type Sumber = { paketId: number; paket: string; penyusun: string; peninjau: string };
 export type PaketPilihan = Sumber & { total: number; counts: Record<string, number> };
@@ -59,4 +59,18 @@ export async function paketKota() { return (await get()).value; }
 export async function sumberOf(paketId: number | null | undefined): Promise<Sumber | null> {
   if (!paketId) return null;
   return (await get()).byId.get(paketId) ?? null;
+}
+
+export type PaketDesa = { quiz: PaketPilihan | null; tts: PaketPilihan | null };
+
+/**
+ * Paket Soal terbit untuk gedung satu kota sekitar Yerusalem (projects.kota): Quiz untuk Rumah Belajar dan TTS untuk
+ * lingkaran diskusi. Bila ada beberapa paket terbit untuk kota yang sama, yang terbaru dipakai. Null = belum ada yang terbit.
+ */
+export async function paketDesa(kota: string): Promise<PaketDesa> {
+  const rows = await db.select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.kota, kota), eq(projects.status, "PUBLISHED"), eq(projects.type, "GAME")));
+  const ids = new Set(rows.map((r) => r.id));
+  const list = await paketKota();
+  return { quiz: list.quiz.find((p) => ids.has(p.paketId)) ?? null, tts: list.tts.find((p) => ids.has(p.paketId)) ?? null };
 }

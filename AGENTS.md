@@ -57,6 +57,7 @@ bun run db:studio                 # Lihat isi database di browser
 bun run db:isi-bank-soal          # Isi Bank Soal Quiz, FTB, TTS & Word Search dengan soal Perjanjian Baru (--ganti = hapus soal lama dulu, --ganti-tts = TTS saja)
 bun run db:paket-awal             # Kelompokkan soal Bank lama menjadi paket awal per tema dan kirim ke Pakar (--cek = hanya lihat rencana)
 bun run db:materi-awal            # Buat 8 draf materi awal Rumah Ibadat (bantuan AI) dan kirim ke Pakar (--cek = hanya lihat rencana)
+bun run db:paket-kota             # Buat paket Quiz & TTS untuk gedung 5 kota sekitar Yerusalem (bantuan AI) dan kirim ke Pakar (--cek = hanya lihat rencana)
 bun test                          # Jalankan tes
 bunx tsc --noEmit                 # Cek error TypeScript
 ```

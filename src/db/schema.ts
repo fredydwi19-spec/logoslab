@@ -60,6 +60,7 @@ export const projects = mysqlTable("projects", {
   deadline: timestamp("deadline"),
   idPembuat: bigint("id_pembuat", { mode: 'number', unsigned: true }).references(() => users.id).notNull(),
   idPakar: bigint("id_pakar", { mode: 'number', unsigned: true }).references(() => users.id),
+  kota: varchar("kota", { length: 20 }), // Paket Soal untuk gedung kota sekitar Yerusalem (betania, betlehem, …); null = paket umum
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });

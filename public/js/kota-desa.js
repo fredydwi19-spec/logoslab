@@ -96,6 +96,19 @@ export const DESA_LIST = {
       { to: 'yerikho', x: 134, z: 20, arrive: [124, 18] },
     ],
     keledai: { x: -24, z: 10, heading: facing(-24, 10, 0, 0) },
+    // Gedung permainan kota ini (soal dari Paket Soal yang projects.kota = 'betania'): Rumah Belajar (Quiz)
+    // dan lingkaran diskusi (TTS). Tokoh di sini warga rekaan, bukan tokoh Alkitab.
+    games: {
+      belajar: { x: -20, z: 24, teacher: { name: 'Penatua Hilkia', role: 'Tua-tua kampung Betania',
+        hello: 'Mari duduk. Banyak hal besar terjadi di kampung kecil kami ini. Apa saja yang engkau ketahui tentangnya?' } },
+      diskusi: { x: 14, z: 30, title: 'Diskusi Warga Betania', sub: 'Yohanes 11-12; Lukas 10:38-42', people: [
+        { name: 'Yehuda', role: 'Tua-tua kampung', head: true, a: 0, hello: 'Selamat datang di bawah naungan kami. Mari kita kenang bersama apa yang Guru lakukan di Betania.' },
+        { name: 'Elisabet', role: 'Tetangga Marta', model: 'wanita', a: 62, hello: 'Aku ikut menangis di depan kubur Lazarus. Coba jawab pertanyaanku.', ask: ['Engkau tahu ini?', 'Coba ingat-ingat:'] },
+        { name: 'Asa', role: 'Petani zaitun', a: 128, hello: 'Kebunku di lereng bukit itu. Aku punya pertanyaan untukmu.', ask: ['Bagaimana menurutmu:', 'Tebaklah ini:'] },
+        { name: 'Yoel', role: 'Penggembala kambing', a: -62, hello: 'Aku melihat sendiri Lazarus keluar dari kubur!', ask: ['Pertanyaanku begini:', 'Kau tahu jawabannya?'] },
+        { name: 'Naomi', role: 'Penenun', model: 'wanita', a: -128, hello: 'Sambil menenun aku suka mendengar cerita tentang Guru.', ask: ['Coba jawab ini:', 'Aku penasaran:'] },
+      ] },
+    },
     kisah: [
       { key: 'rumahMarta', title: 'Rumah Marta dan Maria', x: -16, z: -13, r: 10, ref: 'Lukas 10:38-42',
         text: ['Ketika Yesus dan murid-murid-Nya dalam perjalanan, Ia tiba di sebuah kampung, dan seorang perempuan bernama Marta menerima Dia di rumahnya.',
@@ -154,6 +167,17 @@ export const DESA_LIST = {
       { to: 'betania', x: 97, z: 91, arrive: [88, 82] },
     ],
     keledai: { x: -12, z: 9, heading: facing(-12, 9, 0, 0) },
+    games: {
+      belajar: { x: -14, z: 22, teacher: { name: 'Penatua Uzi', role: 'Tua-tua kampung Betfage',
+        hello: 'Dari kampung kecil ini Guru memulai perjalanan-Nya masuk ke Yerusalem. Mari kuuji ingatanmu.' } },
+      diskusi: { x: 26, z: 4, title: 'Diskusi Warga Betfage', sub: 'Matius 21:1-11; Lukas 19:29-40', people: [
+        { name: 'Amasa', role: 'Tua-tua kampung', head: true, a: 0, hello: 'Hari itu jalan kampung kami penuh orang yang bersorak. Duduklah, mari kita bicarakan.' },
+        { name: 'Dina', role: 'Penjual buah ara', model: 'wanita', a: 62, hello: 'Pohon-pohon ara di sini sudah berdaun. Aku punya pertanyaan.', ask: ['Coba jawab:', 'Engkau ingat ini?'] },
+        { name: 'Elam', role: 'Pemilik keledai', a: 128, hello: 'Keledai muda yang ditunggangi Guru itu ditambat di dekat rumahku.', ask: ['Pertanyaanku:', 'Tebaklah:'] },
+        { name: 'Peninna', role: 'Ibu rumah tangga', model: 'wanita', a: -62, hello: 'Aku ikut menghamparkan kain di jalan.', ask: ['Bagaimana menurutmu:', 'Coba ingat:'] },
+        { name: 'Bukki', role: 'Pemetik daun palem', a: -128, hello: 'Ranting-ranting yang dipakai orang hari itu banyak yang kupotong sendiri.', ask: ['Kau tahu ini?', 'Jawablah:'] },
+      ] },
+    },
     kisah: [
       { key: 'tambatan', title: 'Tambatan Keledai', x: -16, z: -6, r: 8, ref: 'Matius 21:1-7',
         text: ['Yesus menyuruh dua orang murid ke kampung yang di depan mereka. Di sana mereka akan menemukan seekor keledai betina tertambat dan anaknya di dekatnya. "Lepaskanlah keledai itu dan bawalah keduanya kepada-Ku."',
@@ -204,6 +228,17 @@ export const DESA_LIST = {
     },
     exits: [{ to: 'yerusalem', x: -20, z: -133, arrive: [-18, -122] }],
     keledai: { x: -16, z: -50, heading: facing(-16, -50, -6, -40) },
+    games: {
+      belajar: { x: -22, z: 16, teacher: { name: 'Penatua Isai', role: 'Tua-tua kota Betlehem',
+        hello: 'Betlehem memang kecil di antara kota-kota Yehuda, tetapi dari sinilah Raja itu lahir. Mari kuuji pengetahuanmu.' } },
+      diskusi: { x: 14, z: -26, title: 'Diskusi Warga Betlehem', sub: 'Matius 2; Lukas 2:1-20', people: [
+        { name: 'Matan', role: 'Tua-tua kota', head: true, a: 0, hello: 'Malam itu para gembala datang berlari ke kota. Mari kita bicarakan apa yang terjadi.' },
+        { name: 'Ada', role: 'Pemilik penginapan', model: 'wanita', a: 62, hello: 'Penginapan kami penuh sesak waktu pendaftaran itu.', ask: ['Coba jawab:', 'Engkau tahu ini?'] },
+        { name: 'Zimri', role: 'Gembala', a: 128, hello: 'Aku ada di padang malam itu dan melihat terang malaikat.', ask: ['Pertanyaanku:', 'Tebaklah:'] },
+        { name: 'Serah', role: 'Penjual roti', model: 'wanita', a: -62, hello: 'Betlehem artinya rumah roti. Mari belajar bersama.', ask: ['Bagaimana menurutmu:', 'Coba ingat:'] },
+        { name: 'Heled', role: 'Tukang kayu', a: -128, hello: 'Palungan di gua itu aku yang membuatnya.', ask: ['Kau tahu jawabannya?', 'Jawablah:'] },
+      ] },
+    },
     kisah: [
       { key: 'guaKelahiran', title: 'Tempat Yesus Dilahirkan', x: 40, z: 18, r: 10, ref: 'Lukas 2:1-7',
         text: ['Kaisar Agustus memerintahkan pendaftaran penduduk. Yusuf pergi dari Nazaret ke Betlehem, kota Daud, bersama Maria tunangannya yang sedang mengandung.',
@@ -260,6 +295,17 @@ export const DESA_LIST = {
     },
     exits: [{ to: 'yerusalem', x: 131, z: -12, arrive: [121, -11] }],
     keledai: { x: 14, z: 9, heading: facing(14, 9, 0, 0) },
+    games: {
+      belajar: { x: 14, z: 24, teacher: { name: 'Penatua Gaal', role: 'Tua-tua kampung Emaus',
+        hello: 'Kleopas sudah menceritakan semuanya kepada kami. Mari kuuji, apakah engkau juga mengingatnya.' } },
+      diskusi: { x: 20, z: -26, title: 'Diskusi Warga Emaus', sub: 'Lukas 24:13-35', people: [
+        { name: 'Tobia', role: 'Tua-tua kampung', head: true, a: 0, hello: 'Malam itu ada Tamu yang memecahkan roti di kampung kami. Mari kita bicarakan.' },
+        { name: 'Hogla', role: 'Penjual roti', model: 'wanita', a: 62, hello: 'Roti yang dipecahkan malam itu dari tungkuku.', ask: ['Coba jawab:', 'Engkau tahu ini?'] },
+        { name: 'Ezer', role: 'Petani gandum', a: 128, hello: 'Jalan ke Yerusalem itu kira-kira tujuh mil. Aku sering melewatinya.', ask: ['Pertanyaanku:', 'Tebaklah:'] },
+        { name: 'Milka', role: 'Penimba air', model: 'wanita', a: -62, hello: 'Di mata air kami orang suka bercerita.', ask: ['Bagaimana menurutmu:', 'Coba ingat:'] },
+        { name: 'Palti', role: 'Penjaga kebun', a: -128, hello: 'Aku melihat mereka berlari kembali ke Yerusalem malam itu juga!', ask: ['Kau tahu ini?', 'Jawablah:'] },
+      ] },
+    },
     kisah: [
       { key: 'rumahEmaus', title: 'Rumah di Emaus', x: -16, z: -13, r: 9, ref: 'Lukas 24:28-35',
         text: ['Kedua murid mendesak orang asing yang berjalan bersama mereka: "Tinggallah bersama-sama dengan kami, sebab hari telah menjelang malam."',
@@ -311,6 +357,17 @@ export const DESA_LIST = {
       { to: 'yerusalem', x: -128, z: 30, path: [[-90, 4], [-128, 30]], arrive: [-118, 24] },
     ],
     keledai: { x: -20, z: 12, heading: facing(-20, 12, 0, 0) },
+    games: {
+      belajar: { x: -24, z: 28, teacher: { name: 'Penatua Akhim', role: 'Tua-tua kota Yerikho',
+        hello: 'Kota pohon kurma ini pernah dikunjungi Guru. Mari kuuji apa yang engkau ketahui.' } },
+      diskusi: { x: 20, z: 30, title: 'Diskusi Warga Yerikho', sub: 'Lukas 19:1-10; Markus 10:46-52', people: [
+        { name: 'Hizkia', role: 'Tua-tua kota', head: true, a: 0, hello: 'Banyak orang di sini berubah sejak Guru lewat. Duduklah bersama kami.' },
+        { name: 'Ruhama', role: 'Penjual kurma', model: 'wanita', a: 62, hello: 'Kurma Yerikho paling manis. Aku punya pertanyaan.', ask: ['Coba jawab:', 'Engkau tahu ini?'] },
+        { name: 'Gerson', role: 'Bekas pegawai cukai', a: 128, hello: 'Dulu aku bekerja untuk Zakheus. Sekarang ia orang yang lain sama sekali.', ask: ['Pertanyaanku:', 'Tebaklah:'] },
+        { name: 'Ester', role: 'Ibu rumah tangga', model: 'wanita', a: -62, hello: 'Aku mendengar Bartimeus berseru-seru di pinggir jalan.', ask: ['Bagaimana menurutmu:', 'Coba ingat:'] },
+        { name: 'Libni', role: 'Penjaga mata air', a: -128, hello: 'Mata air kota ini sudah lama menghidupi kami.', ask: ['Kau tahu jawabannya?', 'Jawablah:'] },
+      ] },
+    },
     kisah: [
       { key: 'pohonZakheus', title: 'Pohon Ara Zakheus', x: 26, z: -16, r: 8, ref: 'Lukas 19:1-4',
         text: ['Yesus masuk ke kota Yerikho dan berjalan terus melintasi kota itu. Di situ ada seorang kepala pemungut cukai yang kaya bernama Zakheus.',

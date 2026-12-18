@@ -2,6 +2,7 @@ import { MasukanDialog } from "../components/MasukanDialog";
 import { GradasiEmas, Menorah, GarisHias } from "../components/OrnamenAlkitab";
 import { FAVICON_TAGS, escapeHtml } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
+import type { PaketDesa } from "../../utils/paketKota";
 
 // Satu gedung di Kota Logos = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
@@ -11,9 +12,9 @@ export type KotaPlace = { id: number; title: string; kind: string; progress: Kot
 // Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
 // kota = kunci kota sekitar (betania, betfage, betlehem, emaus, yerikho) atau kosong untuk Yerusalem; kotaName = nama tampilannya
-export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false, kota = null, kotaName = "Yerusalem" }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean; kota?: string | null; kotaName?: string }) {
+export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false, kota = null, kotaName = "Yerusalem", desaPaket = null }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean; kota?: string | null; kotaName?: string; desaPaket?: PaketDesa | null }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
+  const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, desaPaket, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -238,14 +239,14 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     <div class="flex items-center gap-2">
       <i class="bi bi-people-fill text-highlight"></i>
       <div class="flex-1 min-w-0">
-        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Lingkaran Ahli Taurat</p>
+        <p id="kota-alim-hud-name" class="text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Lingkaran Ahli Taurat</p>
         <p id="kota-alim-hud-level" class="font-heading font-extrabold text-sm leading-tight truncate"></p>
       </div>
       <span id="kota-alim-hud-score" class="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-xs font-black tabular-nums"></span>
       <button type="button" id="kota-alim-hud-stop" class="shrink-0 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20" aria-label="Akhiri diskusi"><i class="bi bi-stop-fill"></i></button>
     </div>
     <p id="kota-alim-hud-count" class="mt-1.5 text-xs font-bold text-white/80" aria-live="polite"></p>
-    <p class="mt-1 text-[11px] text-white/60">Datangi tokoh bertanda <b class="text-highlight">?</b> untuk mendengar pertanyaannya, dan Gamaliel <b class="text-highlight">★</b> untuk topik diskusi.</p>
+    <p class="mt-1 text-[11px] text-white/60">Datangi tokoh bertanda <b class="text-highlight">?</b> untuk mendengar pertanyaannya, dan <span id="kota-alim-hud-head">Gamaliel</span> <b class="text-highlight">★</b> untuk topik diskusi.</p>
   </section>
   <div id="kota-alim" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-alim-title">
     <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
@@ -258,6 +259,21 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
         <button type="button" id="kota-alim-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
       <div id="kota-alim-body" class="p-4 overflow-y-auto select-text" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- Rumah Belajar di kota sekitar Yerusalem (Quiz; isi dari public/js/kota-desa-kuis.js lewat textContent) -->
+  <div id="kota-belajar" class="hidden fixed z-30 inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-belajar-title">
+    <div class="w-full sm:max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
+        <i class="bi bi-mortarboard-fill text-highlight text-xl"></i>
+        <div class="flex-1 min-w-0">
+          <h2 id="kota-belajar-title" class="font-heading font-extrabold text-lg leading-tight">Rumah Belajar</h2>
+          <p id="kota-belajar-sub" class="text-[11px] uppercase tracking-widest text-highlight"></p>
+        </div>
+        <button type="button" id="kota-belajar-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div id="kota-belajar-body" class="p-4 overflow-y-auto select-text" aria-live="polite"></div>
     </div>
   </div>
 
@@ -543,7 +559,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=64"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=66"></script>
 </body>
 </html>`;
 }
