@@ -200,6 +200,10 @@ Tahapan (satu tahap = satu commit; tahap 1–4 lebih dulu, dicoba tim, baru taha
   - Setelah tersimpan muncul "Password baru tersimpan. Perangkat lain sudah dikeluarkan dari akunmu."; perangkat yang sedang dipakai tetap masuk.
   - Password lama yang salah 5 kali dalam 15 menit membuat formulir dikunci 15 menit (sama seperti login). Lupa password lama: keluar dulu lalu pakai Lupa password.
   - Akun yang masuk lewat Google melihat keterangan bahwa akunnya tidak punya password Logos LAB. Berlaku untuk semua peran.
+- [x] 18. Aturan password saat daftar (keputusan pemilik 18 Des 2026):
+  - Formulir daftar kini mewajibkan password **minimal 8 karakter** (dulu boleh sependek apa pun), sama dengan Lupa password dan Ganti password. Kolomnya bertuliskan "Password (minimal 8 karakter)"; pesan "Password minimal 8 karakter." muncul di formulir, dan server juga menolak.
+  - Akun lama dengan password pendek tetap bisa masuk; pemiliknya dianjurkan menggantinya lewat kartu Password di Pengaturan Profil.
+  - Jendela Masuk/Daftar sedikit lebih tinggi dan isinya bisa digulir, sehingga pesan error tidak lagi memotong judul "Buat Akun" atau tombol Daftar.
 
 Urutan pengerjaan: Sistem Level lebih dulu, lalu tampilan dashboard di HP. (Adventure Studi Kasus sempat dibuat, lalu dihapus pada 16 Des 2026.)
 

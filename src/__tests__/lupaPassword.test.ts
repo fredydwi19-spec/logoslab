@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   MAKS_PER_EMAIL, MAKS_PER_IP, bentukTokenBenar, bolehMinta, buatToken, emailWajar, hashToken,
-  kosongkanBatasPermintaan, periksaGantiPassword, periksaPasswordBaru, rapikanEmail,
+  kosongkanBatasPermintaan, periksaGantiPassword, periksaPasswordDaftar, periksaPasswordBaru, rapikanEmail,
 } from "../utils/lupaPassword";
 import { DATA_PEMAIN } from "../utils/privasi";
 
@@ -82,5 +82,15 @@ describe("ganti password dari profil", () => {
     expect(periksaGantiPassword(null).ok).toBe(false);
     const ok = periksaGantiPassword({ passwordLama: "lama1234", passwordBaru: "rahasiaBaru1", konfirmasi: "rahasiaBaru1" });
     expect(ok).toEqual({ ok: true, lama: "lama1234", baru: "rahasiaBaru1" });
+  });
+});
+
+describe("password saat daftar", () => {
+  test("minimal 8 karakter dan paling banyak 72 byte", () => {
+    expect(periksaPasswordDaftar("a").ok).toBe(false);
+    expect(periksaPasswordDaftar("1234567").ok).toBe(false);
+    expect(periksaPasswordDaftar(undefined).ok).toBe(false);
+    expect(periksaPasswordDaftar("12345678").ok).toBe(true);
+    expect(periksaPasswordDaftar("a".repeat(73)).ok).toBe(false);
   });
 });

@@ -89,6 +89,12 @@ describe("Pesan error tidak membocorkan detail server", () => {
     expect(halaman.headers.get("location")).toBe("/kota");
   });
 
+  it("daftar dengan password kurang dari 8 karakter ditolak sebelum akun dibuat", async () => {
+    const res = await post("/api/auth/signup", { name: "Uji", email: "uji-pendek@example.invalid", password: "1234567", setujuPrivasi: true });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as any).error).toBe("Password minimal 8 karakter.");
+  });
+
   it("akses ditolak di progres materi tetap 401, bukan 500", async () => {
     const res = await fetch(`${BASE_URL}/api/materi/1/progress`);
     expect(res.status).toBe(401);

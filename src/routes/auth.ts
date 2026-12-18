@@ -7,6 +7,7 @@ import { eq, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { clientIp, lockedSeconds, recordFailure, recordSuccess } from "../services/loginLimiter";
 import { authCookieOptions } from "../utils/authCookie";
+import { periksaPasswordDaftar } from "../utils/lupaPassword";
 
 // Hash bcrypt acak untuk menyamakan waktu cek password saat akun tidak ditemukan
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
@@ -206,6 +207,12 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
       if (setujuPrivasi !== true) {
         set.status = 400;
         return { error: "Centang persetujuan Kebijakan Privasi untuk mendaftar." };
+      }
+      // Password minimal 8 karakter, sama dengan Lupa password dan Ganti password (tahap 18)
+      const cekPassword = periksaPasswordDaftar(password);
+      if (!cekPassword.ok) {
+        set.status = 400;
+        return { error: cekPassword.error };
       }
       
       const existingUser = await db.select().from(users).where(eq(users.email, email));

@@ -74,3 +74,15 @@ export function periksaGantiPassword(body: unknown): { ok: true; lama: string; b
   if (passwordBaru === passwordLama) return { ok: false, error: "Password baru harus berbeda dari password lama." };
   return { ok: true, lama: passwordLama, baru: passwordBaru as string };
 }
+
+// Password saat mendaftar (tahap 18): aturan panjang sama dengan Lupa password dan Ganti password.
+// Konfirmasi password dicek di browser (formulir daftar).
+export function periksaPasswordDaftar(password: unknown): { ok: true } | { ok: false; error: string } {
+  if (typeof password !== "string" || password.length < PANJANG_PASSWORD_MIN) {
+    return { ok: false, error: `Password minimal ${PANJANG_PASSWORD_MIN} karakter.` };
+  }
+  if (new TextEncoder().encode(password).length > PANJANG_PASSWORD_MAX) {
+    return { ok: false, error: `Password terlalu panjang (maksimal ${PANJANG_PASSWORD_MAX} karakter).` };
+  }
+  return { ok: true };
+}

@@ -523,7 +523,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
                 <span>atau gunakan email untuk registrasi</span>
                 <input type="text" name="name" placeholder="Nama Lengkap" required />
                 <input type="email" name="email" placeholder="Email" required />
-                <input type="password" name="password" placeholder="Password" required />
+                <input type="password" name="password" placeholder="Password (minimal 8 karakter)" required autocomplete="new-password" />
                 <input type="password" name="password_confirm" placeholder="Konfirmasi Password" required />
                 <label class="setuju-privasi"><input type="checkbox" name="setuju_privasi" value="1" required> <span>Saya menyetujui <a href="/privasi" target="_blank" rel="noopener">Kebijakan Privasi</a> Logos LAB.</span></label>
                 <div id="signup-error" class="form-error" style="display: none; color: red; font-size: 12px; margin-top: 5px;"></div>

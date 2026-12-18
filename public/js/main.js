@@ -117,6 +117,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const formData = new FormData(signupForm);
         const payload = Object.fromEntries(formData.entries());
 
+        // Aturan sama dengan server: minimal 8 karakter (src/utils/lupaPassword.ts)
+        if (String(payload.password || '').length < 8) {
+          signupError.textContent = 'Password minimal 8 karakter.';
+          signupError.style.display = 'block';
+          return;
+        }
+
         if (payload.password !== payload.password_confirm) {
           signupError.textContent = 'Konfirmasi password tidak cocok.';
           signupError.style.display = 'block';

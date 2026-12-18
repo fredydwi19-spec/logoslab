@@ -25,7 +25,7 @@
   overflow: hidden;
   width: 800px;
   max-width: 100%;
-  min-height: 560px; /* tahap 13: formulir daftar bertambah baris persetujuan privasi */
+  min-height: 640px; /* tahap 13: baris persetujuan privasi; tahap 18: ruang untuk pesan error */
 }
 
 .auth-container h2 {
@@ -95,10 +95,12 @@
   background-color: #fff;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center; /* isi lebih tinggi dari jendela: mulai dari atas, tidak terpotong */
   flex-direction: column;
-  padding: 0 50px;
+  padding: 20px 50px;
   height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto; /* tahap 18: pesan error daftar tidak lagi memotong judul dan tombol */
   text-align: center;
 }
 
@@ -300,7 +302,8 @@
 @media (max-width: 768px) {
   .auth-container {
     width: 90%;
-    min-height: 660px;
+    min-height: 700px;
+    max-height: calc(100vh - 32px);
   }
   .overlay-container {
     display: none;
