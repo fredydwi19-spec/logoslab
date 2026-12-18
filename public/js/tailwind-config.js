@@ -13,6 +13,10 @@ tailwind.config = {
         success: '#16A34A',
         error: '#DC2626',
         muted: '#64748B',
+        // Emas Alkitabiah (18 Des 2026): khusus ornamen (kaki dian, ranting zaitun, garis hias) dan gulungan materi,
+        // bukan untuk tombol atau teks biasa. perkamen = warna kertas gulungan.
+        emas: { DEFAULT: '#C9A227', muda: '#F2D77A', tua: '#8A6D12', soft: '#FBF3D5' },
+        perkamen: { DEFAULT: '#F6ECD3', tua: '#E9D7AE', tinta: '#3B2A14' },
       },
     },
   },

@@ -1,25 +1,27 @@
+import { GradasiEmas, Menorah, RantingZaitun, GarisHias } from "./OrnamenAlkitab";
+
 export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materiContents' }: { projectVar?: string; contentVar?: string } = {}) => {
   return `
     <div x-data="materiViewerData()" x-init="initViewer()" class="h-full flex flex-col">
       <!-- Viewer Header -->
-      <div class="bg-primary bg-[radial-gradient(ellipse_at_0%_0%,rgba(92,107,192,.45),transparent_55%),linear-gradient(135deg,#1A237E,#121858)] p-6 text-white flex justify-between items-center shadow-md z-10 shrink-0">
-        <div class="flex items-center gap-4">
+      <div class="bg-primary bg-[radial-gradient(ellipse_at_0%_0%,rgba(92,107,192,.45),transparent_55%),linear-gradient(135deg,#1A237E,#121858)] p-4 md:p-6 text-white flex justify-between items-center gap-3 shadow-md z-10 shrink-0">
+        <div class="flex items-center gap-4 min-w-0">
           <!-- Back Button -->
           <a href="/" onclick="if(window.history.length > 1) { window.history.back(); return false; }" class="bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors flex items-center justify-center" title="Kembali">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
           </a>
-          <div>
-            <div class="text-[10px] font-black text-highlight uppercase tracking-widest mb-1">
+          <div class="min-w-0">
+            <div class="text-[10px] font-black text-highlight uppercase tracking-widest mb-1 whitespace-nowrap">
               <span x-text="${projectVar}?.materiType === 'VIDEO' ? '🎬 MATERI VIDEO' : (${projectVar}?.materiType === 'MANUAL' ? '📋 MATERI MANUAL' : '📄 MATERI TEKS')"></span>
             </div>
-            <h2 class="text-base md:text-lg font-bold" x-text="${projectVar}?.title"></h2>
+            <h2 class="text-base md:text-lg font-bold line-clamp-1 md:line-clamp-none" x-text="${projectVar}?.title"></h2>
           </div>
         </div>
         
         <!-- Timer/Progress -->
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 md:gap-4 shrink-0">
           <!-- Text to Speech Button (TEKS / MANUAL) -->
           <div x-show="${projectVar}?.materiType === 'TEKS' || ${projectVar}?.materiType === 'MANUAL'" class="flex items-center gap-2">
             <button 
@@ -111,74 +113,89 @@ export const MateriViewer = ({ projectVar = 'activeMateri', contentVar = 'materi
             </template>
           </div>
 
-          <!-- NEW VIEWER: MANUAL TEXT BLOCKS + GLOSSARY -->
+          <!-- MATERI MANUAL: gulungan kitab perkamen (satu sub-bab = satu bagian gulungan) dengan ornamen emas -->
           <style>
-            .flip-out { transform: rotateY(90deg); opacity: 0; }
-            .flip-in { transform: rotateY(0deg); opacity: 1; }
-            .flip-start { transform: rotateY(-90deg); opacity: 0; }
+            .gulungan-rol { position: relative; height: 22px; margin: 0 -10px; border-radius: 11px; z-index: 2;
+              background: linear-gradient(#A0714A, #6B4423 45%, #3E2612); box-shadow: 0 4px 8px rgba(59,42,20,.35); }
+            .gulungan-rol::before, .gulungan-rol::after { content: ''; position: absolute; top: -6px; width: 16px; height: 34px; border-radius: 8px;
+              background: linear-gradient(90deg, #8A6D12, #F2D77A 50%, #8A6D12); box-shadow: 0 2px 4px rgba(59,42,20,.4); }
+            .gulungan-rol::before { left: -8px; }
+            .gulungan-rol::after { right: -8px; }
+            .gulungan-kertas { position: relative; margin: -4px 0; min-height: 320px; background-color: #F6ECD3;
+              background-image: radial-gradient(circle at 18% 22%, rgba(233,215,174,.75), transparent 38%),
+                radial-gradient(circle at 82% 68%, rgba(233,215,174,.65), transparent 42%),
+                radial-gradient(circle at 50% 100%, rgba(233,215,174,.6), transparent 50%);
+              box-shadow: inset 0 12px 14px -10px rgba(59,42,20,.45), inset 0 -12px 14px -10px rgba(59,42,20,.45),
+                inset 16px 0 18px -14px rgba(138,109,18,.35), inset -16px 0 18px -14px rgba(138,109,18,.35); }
+            .gulungan-bingkai { position: absolute; inset: 14px 10px; border: 1px solid rgba(201,162,39,.5); border-radius: 4px; pointer-events: none; }
+            .gulungan-kertas.tutup { animation: gulung-tutup .34s ease-in forwards; }
+            .gulungan-kertas.buka { animation: gulung-buka .52s ease-out; }
+            @keyframes gulung-tutup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+            @keyframes gulung-buka { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+            @media (prefers-reduced-motion: reduce) { .gulungan-kertas.tutup, .gulungan-kertas.buka { animation: none; } }
           </style>
-          <div x-show="${projectVar}?.materiType === 'MANUAL'" class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full" style="perspective: 1200px;">
-            <template x-for="(section, idx) in ${projectVar}?.materialSections || []" :key="idx">
-              <div x-data="{ flipped: false }" class="w-full relative min-h-[350px]">
-                
-                <!-- Front of Flashcard -->
-                <div x-show="!flipped" 
-                     x-transition:leave="transition-all duration-300 ease-in"
-                     x-transition:leave-start="flip-in"
-                     x-transition:leave-end="flip-out"
-                     @click="if(idx <= unlockedIdx) { flipped = true; if(idx === unlockedIdx) unlockedIdx++; }"
-                     class="absolute inset-0 w-full h-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col items-center justify-center p-6 md:p-16 bg-gradient-to-br from-primary to-blue-900 text-white"
-                     :class="idx > unlockedIdx ? 'opacity-60 cursor-not-allowed grayscale' : 'cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition-transform'">
-                   
-                   <!-- Locked Overlay -->
-                   <div x-show="idx > unlockedIdx" class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center z-20 transition-all">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-highlight mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                      <span class="bg-primary text-white p-2 text-sm rounded-full font-bold text-sm shadow-xl border border-highlight/30">Buka kartu sebelumnya terlebih dahulu</span>
-                   </div>
+          ${GradasiEmas()}
+          <div x-show="${projectVar}?.materiType === 'MANUAL'" class="w-full flex flex-col items-center" @keydown.window="tombolGulungan($event)">
+            <div class="flex flex-col items-center text-center gap-2 mb-6">
+              ${Menorah("w-14 h-14")}
+              <p class="text-[11px] font-black uppercase tracking-[.3em] text-emas-tua">Gulungan Kitab</p>
+              <h1 class="text-2xl md:text-3xl font-black text-primary leading-tight" x-text="${projectVar}?.title"></h1>
+              ${GarisHias("w-56 h-4")}
+            </div>
 
-                   <div class="relative z-10 text-center w-full flex flex-col items-center h-full justify-center">
-                     <span class="inline-block bg-accent text-white px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 shadow-md" x-text="'KARTU MATERI ' + (idx + 1)"></span>
-                     <h2 class="text-lg md:text-lg font-black text-center tracking-tight leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
-                     <button x-show="idx <= unlockedIdx" class="mt-8 flex items-center justify-center gap-2 text-highlight text-sm font-bold animate-bounce bg-white/10 p-2 text-sm.5 text-sm rounded-lg rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/20 transition-colors">
-                       <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
-                       Buka Kartu
-                     </button>
-                   </div>
-                </div>
-                
-                <!-- Back of Flashcard -->
-                <div x-show="flipped" style="display: none;" 
-                     x-transition:enter="transition-all duration-300 ease-out delay-300"
-                     x-transition:enter-start="flip-start"
-                     x-transition:enter-end="flip-in"
-                     class="w-full h-full flex flex-col bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
-                  <div class="bg-primary text-white p-2 text-sm.5 text-sm rounded-lg flex justify-between items-center min-h-[140px] border-b-4 border-highlight gap-4">
-                    <div class="flex items-center gap-3 flex-1">
-                      <button @click="flipped = false" class="shrink-0 bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors" title="Tutup Kartu">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+            <p x-show="!(${projectVar}?.materialSections || []).length" class="text-muted text-sm">Gulungan ini belum berisi bagian.</p>
+
+            <div x-show="(${projectVar}?.materialSections || []).length" x-ref="gulungan" class="w-full max-w-3xl px-2 scroll-mt-4">
+              <div class="gulungan-rol" aria-hidden="true"></div>
+              <div class="gulungan-kertas" :class="gulunganAnim">
+                <div class="gulungan-bingkai" aria-hidden="true"></div>
+                <template x-for="(section, idx) in ${projectVar}?.materialSections || []" :key="idx">
+                  <section x-show="idx === gulunganIdx" class="relative px-6 sm:px-12 pt-9 pb-8 sm:pt-11 sm:pb-10" :aria-label="'Bagian ' + (idx + 1)">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="text-[11px] font-black uppercase tracking-[.25em] text-emas-tua" x-text="'Bagian ' + (idx + 1) + ' dari ' + (${projectVar}?.materialSections || []).length"></p>
+                        <h2 class="mt-1 text-xl md:text-2xl font-black text-perkamen-tinta leading-snug" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
+                      </div>
+                      <button type="button" @click="speakSection(idx)" class="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-solid border-emas/60 bg-perkamen-tua/60 hover:bg-perkamen-tua px-3 py-1.5 text-xs font-black uppercase tracking-widest text-perkamen-tinta transition-colors cursor-pointer">
+                        <i class="bi" :class="speakingIdx === idx ? (isPaused ? 'bi-play-fill' : 'bi-pause-fill') : 'bi-volume-up-fill'"></i>
+                        <span x-text="speakingIdx === idx ? (isPaused ? 'Lanjut' : 'Jeda') : 'Dengar'"></span>
                       </button>
-                      <h2 class="text-base md:text-lg font-bold leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
                     </div>
-                    <!-- Speaker Button Per Section -->
-                    <button @click="speakSection(idx)" class="shrink-0 bg-white/15 hover:bg-white/25 border border-white/30 p-2 text-sm rounded-full transition-colors flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest shadow-md">
-                      <template x-if="speakingIdx === idx && !isPaused">
-                         <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> Jeda</div>
-                      </template>
-                      <template x-if="speakingIdx === idx && isPaused">
-                         <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /></svg> Lanjut</div>
-                      </template>
-                      <template x-if="speakingIdx !== idx">
-                         <div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5 19h4.586a2 2 0 001.414-.586l4.828-4.828A2 2 0 0016 12.172V7.828a2 2 0 00-.586-1.414l-4.828-4.828A2 2 0 009.172 1H5a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg> Dengar</div>
-                      </template>
-                    </button>
-                  </div>
-                  <div class="p-6 md:p-6 flex-1 text-slate-700 leading-relaxed text-sm md:text-base max-w-2xl mx-auto font-medium" style="white-space: pre-wrap;" x-html="applyTooltips(section.content)"></div>
-                </div>
+                    <div class="mt-3 mb-5 flex justify-center">${GarisHias("w-40 h-3")}</div>
+                    <div class="text-perkamen-tinta leading-loose text-[15px] md:text-base font-medium" style="white-space: pre-wrap;" x-html="applyTooltips(section.content)"></div>
+                    <div class="mt-8 flex items-center justify-center gap-1" aria-hidden="true">
+                      ${RantingZaitun("w-20 h-7")}
+                      <svg class="w-4 h-4" viewBox="0 0 20 20"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z" fill="url(#emas-gradasi)"/></svg>
+                      ${RantingZaitun("w-20 h-7", true)}
+                    </div>
+                  </section>
+                </template>
               </div>
-            </template>
-            
+              <div class="gulungan-rol" aria-hidden="true"></div>
+
+              <!-- Navigasi bagian gulungan -->
+              <div class="mt-6 flex items-center justify-between gap-3">
+                <button type="button" @click="keBagian(gulunganIdx - 1)" :disabled="gulunganIdx === 0" class="inline-flex items-center gap-1 rounded-full border border-solid border-primary-soft bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-primary-soft disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors">
+                  <i class="bi bi-chevron-left"></i><span class="hidden sm:inline">Sebelumnya</span>
+                </button>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <template x-for="(section, idx) in ${projectVar}?.materialSections || []" :key="'titik' + idx">
+                    <button type="button" @click="keBagian(idx)" :disabled="idx > gulunganTerjauh" :aria-label="'Bagian ' + (idx + 1)" :title="section.subTitle"
+                      class="w-3 h-3 rounded-full border-0 p-0 transition-all disabled:cursor-not-allowed cursor-pointer"
+                      :class="idx === gulunganIdx ? 'bg-emas scale-125 ring-2 ring-emas-muda' : (idx <= gulunganTerjauh ? 'bg-emas-muda' : 'bg-perkamen-tua')"></button>
+                  </template>
+                </div>
+                <button type="button" @click="keBagian(gulunganIdx + 1)" :disabled="gulunganIdx >= (${projectVar}?.materialSections || []).length - 1" class="inline-flex items-center gap-1 rounded-full border-0 bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors">
+                  <span class="hidden sm:inline">Berikutnya</span><i class="bi bi-chevron-right"></i>
+                </button>
+              </div>
+              <p x-show="gulunganIdx === (${projectVar}?.materialSections || []).length - 1" class="mt-4 text-center text-sm font-semibold text-emas-tua">
+                <i class="bi bi-check2-circle"></i> Semua bagian gulungan sudah dibuka. Lanjutkan ke bagian di bawah.
+              </p>
+            </div>
+
             <!-- Quiz Slot at the end of Manual Material -->
-            <div x-show="(${projectVar}?.questions || []).length > 0" class="mt-16 bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
+            <div x-show="(${projectVar}?.questions || []).length > 0" class="mt-16 w-full max-w-3xl bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
               <div class="bg-primary-dark text-highlight p-2 text-sm.5 text-sm rounded-lg flex justify-between items-center font-black uppercase tracking-widest text-sm text-center justify-center">
                  🎯 Kuis Evaluasi Materi
               </div>
@@ -271,7 +288,11 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
           // MANUAL Type variables
           primed: false,
           speakingIdx: null,
-          unlockedIdx: 0,
+          // Gulungan: bagian yang sedang dibuka, bagian terjauh yang sudah dibaca, dan kelas animasi gulung
+          gulunganIdx: 0,
+          gulunganTerjauh: 0,
+          gulunganAnim: 'buka',
+          gulunganSibuk: false,
           currentQuestionIndex: 0,
           selectedAnswer: null,
           showExplanation: false,
@@ -286,12 +307,18 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
               this.checkEligibility();
             }, 1000);
 
+            // Materi MANUAL: progres dihitung dari bagian gulungan yang sudah dibuka
+            if (this.activeMateri?.materiType === 'MANUAL') {
+              this.catatBagian(0);
+              setTimeout(() => { this.gulunganAnim = ''; }, 600);
+            }
+
             // Setup intersection observer for text content
             setTimeout(() => {
               const target = document.getElementById('materi-end-target');
               if (target) {
                 const observer = new IntersectionObserver((entries) => {
-                  if (entries[0].isIntersecting) {
+                  if (entries[0].isIntersecting && this.activeMateri?.materiType !== 'MANUAL') {
                     this.scrollPercentage = 100;
                     this.checkEligibility();
                   }
@@ -310,6 +337,7 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
           },
 
           handleScroll(e) {
+            if (this.activeMateri?.materiType === 'MANUAL') return;
             const container = e.target;
             const scrollTotal = container.scrollHeight - container.clientHeight;
             if (scrollTotal > 0) {
@@ -569,6 +597,7 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
               }
               
               this.speakingIdx = currentIndex;
+              if (this.gulunganIdx !== currentIndex) this.keBagian(currentIndex);
               const plainText = sections[currentIndex].content.replace(/<[^>]*>/g, '');
               const utterance = new SpeechSynthesisUtterance(plainText);
               utterance.lang = 'id-ID';
@@ -582,6 +611,44 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
             };
 
             speakNext();
+          },
+
+          // Pindah ke bagian gulungan lain: gulung tertutup, ganti isi, lalu buka lagi
+          keBagian(i) {
+            const n = (this.activeMateri?.materialSections || []).length;
+            if (i < 0 || i >= n || i === this.gulunganIdx || i > this.gulunganTerjauh + 1 || this.gulunganSibuk) return;
+            const ganti = () => { this.gulunganIdx = i; this.catatBagian(i); this.gulirKeGulungan(); };
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { ganti(); return; }
+            this.gulunganSibuk = true;
+            this.gulunganAnim = 'tutup';
+            setTimeout(() => {
+              ganti();
+              this.gulunganAnim = 'buka';
+              setTimeout(() => { this.gulunganAnim = ''; this.gulunganSibuk = false; }, 520);
+            }, 340);
+          },
+
+          catatBagian(i) {
+            const n = (this.activeMateri?.materialSections || []).length;
+            if (!n) return;
+            this.gulunganTerjauh = Math.max(this.gulunganTerjauh, i);
+            this.scrollPercentage = Math.max(this.scrollPercentage, Math.round((this.gulunganTerjauh + 1) / n * 100));
+            this.checkEligibility();
+          },
+
+          gulirKeGulungan() {
+            const el = this.$refs.gulungan;
+            const box = document.getElementById('materi-scroll-container');
+            if (el && box && el.getBoundingClientRect().top < box.getBoundingClientRect().top) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          },
+
+          // Panah kiri/kanan di papan ketik membuka bagian sebelumnya/berikutnya (kecuali sedang mengetik)
+          tombolGulungan(e) {
+            if (this.activeMateri?.materiType !== 'MANUAL') return;
+            const t = e.target;
+            if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
+            if (e.key === 'ArrowRight') this.keBagian(this.gulunganIdx + 1);
+            else if (e.key === 'ArrowLeft') this.keBagian(this.gulunganIdx - 1);
           },
 
           applyTooltips(text) {
@@ -628,6 +695,11 @@ export const MateriViewerScript = ({ contentVar = 'materiContents' }: { contentV
                 this.scrollPercentage = Math.max(this.scrollPercentage, json.data.scrollPercentage || 0);
                 this.videoWatchedPercentage = Math.max(this.videoWatchedPercentage, json.data.videoWatchedPercentage || 0);
                 this.isClaimed = json.data.isCompleted || false;
+                // Gulungan yang dulu sudah dibaca boleh dibuka langsung ke bagian mana pun yang pernah dicapai
+                const n = (this.activeMateri?.materialSections || []).length;
+                if (this.activeMateri?.materiType === 'MANUAL' && n) {
+                  this.gulunganTerjauh = Math.max(this.gulunganTerjauh, Math.min(n, Math.ceil(this.scrollPercentage / 100 * n)) - 1);
+                }
               }
             } catch(e) { console.error('Error loading progress:', e); }
           },

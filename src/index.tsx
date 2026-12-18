@@ -87,7 +87,7 @@ function kotaGamePage(title: string, body: string) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
   <title>${escapeHtml(title)} - Kota Logos</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="/public/js/tailwind-config.js?v=2"></script>
+  <script src="/public/js/tailwind-config.js?v=3"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
   <style>.font-poppins{font-family:Poppins,sans-serif}body{font-family:Inter,system-ui,sans-serif}</style>
@@ -748,7 +748,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
         <title>${escapeHtml(project.title)} - Logos Lab</title>
         <script src="https://cdn.tailwindcss.com"></script>
-        <script src="/public/js/tailwind-config.js?v=2"></script>
+        <script src="/public/js/tailwind-config.js?v=3"></script>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
       </head>

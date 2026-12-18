@@ -1689,7 +1689,7 @@ function openIbadat(place) {
     a.className = 'flex items-center gap-3 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-3 transition-colors';
     a.addEventListener('click', savePosition);
     const icon = document.createElement('i');
-    icon.className = 'shrink-0 text-lg bi ' + (isDone(m) ? 'bi-check-circle-fill text-success' : 'bi-book text-highlight');
+    icon.className = 'shrink-0 text-lg bi ' + (isDone(m) ? 'bi-check-circle-fill text-success' : 'bi-book text-emas-muda');
     const text = document.createElement('div'); text.className = 'flex-1 min-w-0';
     const t = document.createElement('div'); t.className = 'font-bold truncate'; t.textContent = m.title;
     const s = document.createElement('div'); s.className = 'text-[11px] uppercase tracking-widest ' + (isDone(m) ? 'text-green-300' : 'text-white/60');

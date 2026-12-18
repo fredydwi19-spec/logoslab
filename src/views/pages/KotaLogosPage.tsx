@@ -1,4 +1,5 @@
 import { MasukanDialog } from "../components/MasukanDialog";
+import { GradasiEmas, Menorah, GarisHias } from "../components/OrnamenAlkitab";
 import { FAVICON_TAGS } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 
@@ -19,7 +20,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">${FAVICON_TAGS}
   <title>Kota Logos - Logos Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="/public/js/tailwind-config.js?v=2"></script>
+  <script src="/public/js/tailwind-config.js?v=3"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@600;700;800;900&display=swap">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -373,14 +374,16 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Rak gulungan kitab di Rumah Ibadat: satu gulungan = satu materi terbit -->
   <div id="kota-ibadat" class="hidden fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kota-ibadat-title">
-    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-white/10 shadow-2xl">
-      <div class="flex items-center gap-2 p-4 border-b border-white/10">
-        <i class="bi bi-book-half text-highlight text-xl"></i>
+    ${GradasiEmas()}
+    <div class="w-full sm:max-w-md max-h-[80dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-primary-dark border border-emas/40 shadow-2xl">
+      <div class="flex items-center gap-2 p-4 border-b border-emas/30">
+        ${Menorah("w-8 h-8 shrink-0")}
         <h2 id="kota-ibadat-title" class="flex-1 font-heading font-extrabold text-lg">Rumah Ibadat</h2>
         <button type="button" id="kota-ibadat-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
       </div>
       <p class="px-4 pt-3 text-sm text-white/70">Pilih gulungan kitab untuk dibaca. Setiap gulungan adalah materi belajar dari tim Logos LAB.</p>
-      <p class="px-4 pt-1 text-xs text-highlight"><i class="bi bi-quote"></i> Yesus masuk ke rumah ibadat, lalu kepada-Nya diberikan kitab nabi Yesaya (Lukas 4:16-17)</p>
+      <p class="px-4 pt-1 text-xs text-emas-muda"><i class="bi bi-quote"></i> Yesus masuk ke rumah ibadat, lalu kepada-Nya diberikan kitab nabi Yesaya (Lukas 4:16-17)</p>
+      <div class="flex justify-center pt-2">${GarisHias("w-48 h-3")}</div>
       <div id="kota-ibadat-list" class="p-4 overflow-y-auto space-y-2"></div>
     </div>
   </div>
@@ -482,7 +485,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=59"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=60"></script>
 </body>
 </html>`;
 }

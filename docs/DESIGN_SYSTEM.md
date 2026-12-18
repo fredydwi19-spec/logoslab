@@ -28,6 +28,11 @@
 | Success | #16A34A | Status berhasil/terbit, jawaban benar |
 | Warning | #FF5722 | Status perlu revisi |
 | Error | #DC2626 | Pesan error, tombol hapus, jawaban salah |
+| Emas | #C9A227 | Khusus ornamen Alkitabiah dan gulungan materi (`text-emas`, `bg-emas`, `border-emas`), disetujui pemilik 18 Des 2026. Bukan untuk tombol atau teks biasa |
+| Emas Muda / Tua / Soft | #F2D77A / #8A6D12 / #FBF3D5 | Kilap gradasi ornamen, label kecil di atas perkamen (`text-emas-tua`), latar lembut |
+| Perkamen / Perkamen Tua | #F6ECD3 / #E9D7AE | Kertas gulungan materi dan bercak tuanya |
+| Tinta Perkamen | #3B2A14 | Teks di atas perkamen (`text-perkamen-tinta`) |
+| Kayu rol gulungan | #A0714A → #6B4423 → #3E2612 | Hanya gradasi rol kayu gulungan materi (CSS di `MateriViewer.tsx`) |
 
 ## 03 Tipografi
 - **Font judul:** Poppins (cadangan: Montserrat), dimuat dari Google Fonts
@@ -70,6 +75,8 @@ Pakai kelipatan 4/8 px: 4, 8, 12, 16, 24, 32, 48, 64 (di Tailwind: `1, 2, 3, 4, 
 - **Peta level pemain (`/play`, dihapus 17 Des 2026):** kartu per level dalam grid (1 kolom HP, 2 tablet, 3 desktop). Lulus = border hijau + ikon `bi-patch-check-fill` + tombol garis "Main Lagi"; terbuka = border Highlight + ikon `bi-unlock-fill` + tombol Accent "Mainkan"; terkunci = abu-abu transparan + ikon `bi-lock-fill` + syarat membuka; "Segera hadir" = kartu garis putus-putus dengan ikon `bi-hourglass-split`.
 - **Tab level di jendela Preview Soal (Pakar, Ketua, Pembuat):** baris tab di bawah judul jendela, hanya muncul jika game punya lebih dari 1 level. Tab aktif berlatar Primary dengan teks Highlight; level yang belum terbit diberi label kecil Accent "Baru".
 - **Isi Preview Soal untuk peninjau (Pakar & Ketua, `PreviewSoalPeninjau`):** kunci jawaban ditandai `border-green-500 bg-green-50` + label "Kunci" (`bi-check-circle-fill`); kata rumpang/jawaban TTS/kata Word Search berupa pil hijau muda; kotak Penjelasan bergaris putus-putus, merah muda bila kosong. Navigasi: tombol Sebelumnya (abu) dan Berikutnya (Primary) + kotak nomor 36px (aktif Primary). TTS/Word Search punya dua tombol pilihan "Daftar Kunci" / "Coba di Grid".
+- **Ornamen Alkitabiah emas (`src/views/components/OrnamenAlkitab.tsx`, 18 Des 2026):** SVG buatan sendiri berwarna gradasi emas: `Menorah()` (kaki dian bercabang tujuh Bait Allah, Keluaran 25:31-37; bukan hanukiah 9 cabang), `RantingZaitun()` (bisa dicerminkan), `GarisHias()` (garis dengan permata di tengah). Pasang `GradasiEmas()` sekali di halaman yang memakainya. Dipakai di gulungan materi dan panel Rumah Ibadat; tidak untuk ikon tombol/menu (ikon tetap Bootstrap Icons).
+- **Gulungan materi (`/materi/:id`, materi MANUAL):** di atas gulungan ada kaki dian, label "GULUNGAN KITAB" (`text-emas-tua`, huruf renggang), judul Primary, dan garis hias. Gulungan = rol kayu atas dan bawah dengan ujung emas, kertas perkamen berbingkai garis emas tipis, satu sub-bab per bagian ("BAGIAN 1 DARI 4", judul tinta, tombol Dengar bergaris emas, isi `leading-loose`, ranting zaitun + bintang di bawah). Pindah bagian memakai animasi gulung tertutup lalu terbuka (±0,9 detik; mati jika `prefers-reduced-motion`). Navigasi: tombol Sebelumnya (garis putih) dan Berikutnya (Primary), titik per bagian (aktif emas, sudah dibaca emas muda, belum perkamen tua; bagian yang belum dicapai tidak bisa dilompati), panah kiri/kanan papan ketik.
 - **Paginasi tabel (`PaginasiBar`):** baris di bawah tabel, latar putih dengan garis atas `slate-100`, teks kecil `text-muted`: "Tampilkan [15/25/50/100] data" (select bergaris tipis, angka Primary), keterangan "1–15 dari N", lalu tombol kotak 32px `bi-chevron-left`/`bi-chevron-right` dan "Hal x / y" Primary. Diletakkan di luar area tabel yang digeser di HP, dan hanya tampil bila data lebih dari 15.
 - **Hasil level:** kotak putih dengan persentase besar (hijau jika lulus, Accent jika belum), nilai minimal lulus, dan tombol Level Berikutnya (Accent) / Ulangi Level (garis Primary) / Peta Level (Primary).
 - Halaman di luar dashboard yang memakai ikon (`/materi`, `/kota`, `/kota/menara`) wajib memuat CSS Bootstrap Icons sendiri.
