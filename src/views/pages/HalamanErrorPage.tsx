@@ -43,7 +43,7 @@ export function HalamanErrorPage({ jenis, pesan }: { jenis: Jenis; pesan?: strin
             ? `<button type="button" onclick="location.reload()" class="${tombolUtama}"><i class="bi bi-arrow-clockwise"></i> Muat Ulang</button>
           <a href="/" class="${tombolSekunder}"><i class="bi bi-house"></i> Ke Beranda</a>`
             : `<a href="/" class="${tombolUtama}"><i class="bi bi-house"></i> Ke Beranda</a>
-          <a href="/kota" class="${tombolSekunder}"><i class="bi bi-buildings"></i> Kota Logos</a>`}
+          <a href="/kota" class="${tombolSekunder}"><i class="bi bi-buildings"></i> Logos World</a>`}
         </div>
         <p class="text-xs text-muted mt-6 mb-0">Kalau masalah ini terus muncul, laporkan lewat tombol <b>Masukan</b> (ikon megafon) setelah masuk akun.</p>
       </div>

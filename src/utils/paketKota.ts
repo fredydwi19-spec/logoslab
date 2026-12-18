@@ -1,4 +1,4 @@
-// Paket Soal terbit untuk gedung Kota Logos: daftar paket per bentuk soal (pilihan "Main per tema") dan
+// Paket Soal terbit untuk gedung Logos World: daftar paket per bentuk soal (pilihan "Main per tema") dan
 // keterangan sumber soal ("Disusun oleh … · Ditinjau oleh …"). Dibaca dari tabel Bank Soal (paket_id,
 // created_by, reviewed_by) yang diisi src/utils/paketBank.ts saat paket terbit. Disimpan sebentar di memori;
 // clearPaketKota() dipanggil saat paket terbit/ditarik/dihapus.

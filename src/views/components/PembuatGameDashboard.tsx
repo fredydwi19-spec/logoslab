@@ -589,7 +589,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   </template>
                 </div>
               </div>
-              <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal Anda yang sudah terbit, dimainkan di gedung Kota Logos.</p>
+              <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal Anda yang sudah terbit, dimainkan di gedung Logos World.</p>
             </div>
           </div>
         </template>
@@ -754,7 +754,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <span class="h-5 w-1.5 bg-green-500 rounded-full"></span>
                 Paket Telah Terbit
               </h2>
-              <p class="text-xs text-slate-400 font-bold mt-1">Paket yang sudah terbit; soalnya dimainkan di gedung Kota Logos (tidak bisa diubah)</p>
+              <p class="text-xs text-slate-400 font-bold mt-1">Paket yang sudah terbit; soalnya dimainkan di gedung Logos World (tidak bisa diubah)</p>
             </div>
           </div>
 

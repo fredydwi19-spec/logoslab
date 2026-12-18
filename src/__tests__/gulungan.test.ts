@@ -69,7 +69,7 @@ describe("API Kota (Lingkaran Ahli Taurat & Kamus Kata)", () => {
     expect((await fetch(BASE_URL + "/api/kota/kamus")).status).toBe(401);
   });
 
-  it("alamat lama /kota/gulungan dialihkan ke Kota Logos (TTS kini di Lingkaran Ahli Taurat)", async () => {
+  it("alamat lama /kota/gulungan dialihkan ke Logos World (TTS kini di Lingkaran Ahli Taurat)", async () => {
     const res = await fetch(BASE_URL + "/kota/gulungan", { redirect: "manual" });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/kota");

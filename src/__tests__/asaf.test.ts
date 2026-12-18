@@ -1,4 +1,4 @@
-// Tes bank tanya-jawab Asaf di Rumah Ibadat Kota Logos (public/js/kota-asaf.js): tanpa server, database, maupun AI.
+// Tes bank tanya-jawab Asaf di Rumah Ibadat Logos World (public/js/kota-asaf.js): tanpa server, database, maupun AI.
 import { describe, it, expect } from "bun:test";
 import { ASAF_QA, ASAF_TOPICS, findAsafAnswer, relatedAsaf, scrollListAnswer, normalizeAsk } from "../../public/js/kota-asaf.js";
 

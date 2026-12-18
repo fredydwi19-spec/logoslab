@@ -1,4 +1,4 @@
-// Lampu malam Kota Logos: obor bertiang dan obor dinding (gerbang, alun-alun, depan gedung dan tempat kisah).
+// Lampu malam Logos World: obor bertiang dan obor dinding (gerbang, alun-alun, depan gedung dan tempat kisah).
 // Setiap lampu = tiang kayu + mangkuk + nyala api + cahaya lembut (sprite) + genangan cahaya di tanah.
 // Agar ringan, cahaya sungguhan (PointLight) hanya beberapa buah dan selalu dipindah ke lampu terdekat pemain;
 // lampu lain hanya tampak menyala (tanpa menerangi dinding). Nyala api mengikuti kegelapan dari kota-cuaca.js.

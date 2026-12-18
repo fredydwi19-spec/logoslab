@@ -24,7 +24,7 @@ export const seoRoutes = new Elysia()
     ].join("\n");
     return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   })
-  // Hanya halaman publik: halaman depan, Kota Logos, dan materi terbit (/materi/:id). Permainan ada di dalam Kota.
+  // Hanya halaman publik: halaman depan, Logos World, dan materi terbit (/materi/:id). Permainan ada di dalam Kota.
   .get("/sitemap.xml", async ({ request }) => {
     const base = siteUrl(request);
     const published = await db

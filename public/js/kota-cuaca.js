@@ -1,5 +1,5 @@
-// Langit Kota Logos: waktu (subuh, pagi, siang, sore, malam) dan cuaca (cerah, terik, berawan, hujan, badai).
-// - Semua otomatis dan sama untuk semua pemain: waktu mengikuti jam server (WIB, dikirim halaman), dan cuaca
+// Langit Logos World: waktu (subuh, pagi, siang, sore, malam) dan cuaca (cerah, terik, berawan, hujan, badai).
+// - Semua otomatis dan sama untuk semua pemain: waktu mengikuti jam server (zona aplikasi, bawaan WITA, dikirim halaman), dan cuaca
 //   berganti setiap 20 menit menurut aturan cuaca (cuacaPada): terik hanya siang hari, cuaca berubah bertahap
 //   (cerah/terik -> berawan -> hujan -> badai, lalu reda lewat jalan yang sama), dan musim hujan Yerusalem
 //   (November-Maret) lebih sering hujan daripada musim kemarau (Juni-September). Pemain tidak memilih sendiri.
@@ -64,7 +64,7 @@ export function cuacaBerikut(now, r, jam, hujan) {
 }
 
 /**
- * Cuaca pada satu saat. msLokal = waktu server dalam zona WIB (ms, sudah ditambah selisih zona). Rantai cuaca
+ * Cuaca pada satu saat. msLokal = waktu server dalam zona aplikasi (ms, sudah ditambah selisih zona). Rantai cuaca
  * dihitung blok demi blok (20 menit) mulai 3 hari sebelumnya dengan angka acak tetap per blok, sehingga hasilnya sama
  * untuk semua pemain dan bersambung juga melewati tengah malam (rantai dari titik mulai berbeda sudah menyatu).
  */
@@ -112,9 +112,9 @@ export function createCuaca({ THREE, scene, camera, sun, hemi, lightMode, reduce
   const tmp = { a: new THREE.Color(), b: new THREE.Color() };
 
   // ---------- Jam server ----------
-  // Selisih jam perangkat dengan jam server (diukur saat halaman dimuat) dan zona WIB, supaya semua pemain sama
+  // Selisih jam perangkat dengan jam server (diukur saat halaman dimuat) dan zona aplikasi (WITA), supaya semua pemain sama
   const selisih = waktuServer ? waktuServer.ms - Date.now() : 0;
-  const zonaMs = (waktuServer ? waktuServer.offsetMenit : 420) * 60000;
+  const zonaMs = (waktuServer ? waktuServer.offsetMenit : 480) * 60000;
   const msLokal = () => Date.now() + selisih + zonaMs;
   // Hanya untuk uji otomatis (__kota.setCuaca): memaksa waktu/cuaca di layar ini; tidak disimpan dan tidak ada tombolnya
   let paksa = { waktu: null, cuaca: null };

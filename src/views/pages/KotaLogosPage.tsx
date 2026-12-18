@@ -3,29 +3,29 @@ import { GradasiEmas, Menorah, GarisHias } from "../components/OrnamenAlkitab";
 import { FAVICON_TAGS, escapeHtml } from "../../utils/html";
 import { CHAT_QUICK, CHAT_MAX_LENGTH, REPORT_REASONS } from "../../utils/chat";
 import type { PaketDesa } from "../../utils/paketKota";
+import { appUtcOffset } from "../../utils/timezone";
 
-// Langit Kota Logos memakai jam server dalam zona WIB (UTC+7, tanpa musim panas), apa pun zona waktu mesin servernya
-const ZONA_WIB_MENIT = 7 * 60;
-
-// Satu gedung di Kota Logos = satu proyek yang sudah terbit
+// Satu gedung di Logos World = satu proyek yang sudah terbit
 // progress: kemajuan pemain yang login (game: level lulus/total; materi: selesai 0/1 dan persen baca); null untuk tamu
 export type KotaProgress = { done: number; total: number; percent: number };
 export type KotaPlace = { id: number; title: string; kind: string; progress: KotaProgress | null; levels?: number };
 
-// Halaman Kota Logos: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
+// Halaman Logos World: dunia 3D (Three.js dari CDN) untuk menjelajah dan masuk ke game/materi yang terbit.
 // Logika dunia ada di /public/js/kota-logos.js; halaman ini hanya menyiapkan tampilan layar (HUD) dan data.
 // kota = kunci kota sekitar (betania, betfage, betlehem, emaus, yerikho) atau kosong untuk Yerusalem; kotaName = nama tampilannya
 export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = false, kota = null, kotaName = "Yerusalem", desaPaket = null }: { places: KotaPlace[]; playerName: string; loggedIn: boolean; panduanSelesai?: boolean; kota?: string | null; kotaName?: string; desaPaket?: PaketDesa | null }) {
   // JSON disisipkan di <script type="application/json">; "<" di-escape supaya judul tidak bisa menutup tag script
-  // waktuServer: jam server saat halaman dibuat dan zona WIB (UTC+7), supaya waktu dan cuaca langit sama untuk semua pemain
-  const waktuServer = { ms: Date.now(), offsetMenit: ZONA_WIB_MENIT };
+  // waktuServer: jam server saat halaman dibuat dan selisih zona aplikasi dari UTC (bawaan WITA, APP_TIME_ZONE;
+  // sama dengan misi harian), supaya waktu dan cuaca langit sama untuk semua pemain apa pun jam perangkatnya
+  const [jamZona, menitZona] = appUtcOffset().split(":").map(Number);
+  const waktuServer = { ms: Date.now(), offsetMenit: Math.sign(jamZona!) * (Math.abs(jamZona!) * 60 + (menitZona || 0)) || (menitZona || 0) };
   const dataJson = JSON.stringify({ places, playerName, loggedIn, panduanSelesai, kota, desaPaket, waktuServer, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS }).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">${FAVICON_TAGS}
-  <title>${kota ? escapeHtml(kotaName) + " - " : ""}Kota Logos - Logos Lab</title>
+  <title>${kota ? escapeHtml(kotaName) + " - " : ""}Logos World - Logos Lab</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/public/js/tailwind-config.js?v=3"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -62,7 +62,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
 
   <!-- Bar atas: keluar, nama wilayah, daftar gedung, kualitas grafik -->
   <div class="fixed top-0 inset-x-0 p-3 flex items-start gap-2 pointer-events-none" style="padding-top: max(0.75rem, env(safe-area-inset-top))">
-    <a href="/" aria-label="Keluar dari Kota Logos" class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-sm font-bold hover:bg-primary-dark">
+    <a href="/" aria-label="Keluar dari Logos World" class="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur px-3 py-2 text-sm font-bold hover:bg-primary-dark">
       <i class="bi bi-box-arrow-left"></i><span class="hidden sm:inline">Keluar</span>
     </a>
     <button type="button" id="kota-panduan-open" aria-label="Panduan bermain" aria-controls="kota-panduan" class="pointer-events-auto inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-dark/80 backdrop-blur text-sm font-bold hover:bg-primary-dark">
@@ -73,7 +73,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     </button>
     <div class="flex-1 min-w-0 flex flex-col items-center">
       <div class="max-w-full rounded-xl bg-primary-dark/80 backdrop-blur px-3 sm:px-4 py-2 text-center">
-        <div class="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-highlight whitespace-nowrap">Kota Logos</div>
+        <div class="text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.2em] text-highlight whitespace-nowrap">Logos World</div>
         <div id="kota-region" class="font-heading font-extrabold text-sm sm:text-base leading-tight whitespace-nowrap truncate">Alun-alun Kota</div>
       </div>
       ${loggedIn ? `
@@ -116,7 +116,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
     </div>
     <p class="mt-3 mb-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-highlight">Suara suasana</p>
     <button type="button" id="kota-suara-toggle" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold bg-white/10 text-white">Suara</button>
-    <p class="mt-3 text-[11px] leading-snug text-white/60">Waktu mengikuti jam server (WIB), dan cuaca berganti sendiri setiap 20 menit, sama untuk semua pemain. Suara: hujan, angin, guntur, burung, dan jangkrik.</p>
+    <p class="mt-3 text-[11px] leading-snug text-white/60">Waktu mengikuti jam server (WITA), dan cuaca berganti sendiri setiap 20 menit, sama untuk semua pemain. Suara: hujan, angin, guntur, burung, dan jangkrik.</p>
   </section>
 
   <!-- Obrolan kota: semua pengunjung membaca, hanya pemain yang login bisa menulis -->
@@ -561,14 +561,14 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   <!-- Gagal: perangkat tidak mendukung 3D atau pustaka gagal dimuat -->
   <div id="kota-error" class="hidden fixed inset-0 bg-primary-dark flex flex-col items-center justify-center gap-3 p-6 text-center">
     <i class="bi bi-exclamation-triangle text-highlight text-5xl"></i>
-    <p class="font-heading font-extrabold text-xl">Kota Logos tidak bisa dibuka di perangkat ini</p>
+    <p class="font-heading font-extrabold text-xl">Logos World tidak bisa dibuka di perangkat ini</p>
     <p class="text-sm text-white/70 max-w-sm">Browser kamu belum mendukung grafik 3D, atau koneksi sedang lambat. Coba buka lagi dengan browser terbaru (Chrome, Edge, Safari) atau perangkat lain. Menara Pantau tetap bisa dimainkan tanpa 3D.</p>
     <div class="flex flex-wrap justify-center gap-2 mt-2">
       <a href="/kota/menara" class="rounded-xl bg-accent hover:bg-accent-hover px-4 py-2.5 font-bold">Buka Menara Pantau</a>
       <a href="/" class="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 font-bold">Kembali ke Beranda</a>
     </div>
   </div>
-  <noscript><div class="fixed inset-0 bg-primary-dark flex items-center justify-center p-6 text-center">Aktifkan JavaScript untuk membuka Kota Logos.</div></noscript>
+  <noscript><div class="fixed inset-0 bg-primary-dark flex items-center justify-center p-6 text-center">Aktifkan JavaScript untuk membuka Logos World.</div></noscript>
 
   <script>
     // Jika pustaka 3D belum berjalan dalam 20 detik (gagal dimuat), tampilkan pesan gagal.
@@ -581,7 +581,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=78"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=79"></script>
 </body>
 </html>`;
 }

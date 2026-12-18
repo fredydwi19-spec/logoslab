@@ -1,5 +1,5 @@
 // Menara Pantau dalam 3D: satu lantai di dalam menara batu dengan empat pintu berlengkung.
-// Tokoh sama dengan Kota Logos (public/js/kota-tokoh.js, model Quaternius CC0); tekstur batu/kayu dari Poly Haven (CC0).
+// Tokoh sama dengan Logos World (public/js/kota-tokoh.js, model Quaternius CC0); tekstur batu/kayu dari Poly Haven (CC0).
 // Aturan main dan waktu tetap diatur halaman (Alpine, MenaraPantauPage.tsx). Modul ini hanya MENGGAMBAR keadaan
 // yang ditaruh halaman di objek G (stage._menara): daftar tokoh, pintu pilihan, waktu pintu dibuka, dan jawaban benar.
 // Tokoh pemain sendiri bisa digerakkan (WASD/panah atau joystick, Shift = lari, Spasi = lompat). Berdiri di pijakan

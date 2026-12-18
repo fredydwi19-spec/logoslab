@@ -380,7 +380,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
         newStatus = "PUBLISHED";
         targetUserId = project.idPembuat;
         notificationMsg = project.type === "GAME"
-          ? `Selamat! Paket Soal "${project.title}" telah terbit. Soalnya sudah masuk Bank Soal dan dimainkan di gedung Kota Logos.`
+          ? `Selamat! Paket Soal "${project.title}" telah terbit. Soalnya sudah masuk Bank Soal dan dimainkan di gedung Logos World.`
           : `Selamat! Materi "${project.title}" telah di-publish oleh Ketua Tim.`;
       } else if (statusGiven === "REVISI") {
         newStatus = "REVISI_KETUA";
@@ -623,7 +623,7 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     // publishedLevelCount dikosongkan: saat DRAFT semua level bisa diedit; saat terbit lagi dihitung ulang
-    // Soal paket ikut keluar dari Bank Soal, sehingga tidak lagi dimainkan di gedung Kota Logos
+    // Soal paket ikut keluar dari Bank Soal, sehingga tidak lagi dimainkan di gedung Logos World
     await db.transaction(async (tx) => {
       await tx.update(projects).set({ status: "DRAFT", levelReviewStatus: null, publishedLevelCount: 0 }).where(eq(projects.id, projectId));
       await removePaketFromBank(tx, projectId);

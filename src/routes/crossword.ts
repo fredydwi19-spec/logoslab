@@ -137,7 +137,7 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
     if (!project) return new Response(JSON.stringify({ error: "Project Not Found" }), { status: 404 });
 
     // Skor tidak lagi disimpan di sini (angka dari browser bisa diakali).
-    // Permainan resmi kini di gedung Kota Logos (soal dari Bank Soal); di sini hanya pratinjau tim.
+    // Permainan resmi kini di gedung Logos World (soal dari Bank Soal); di sini hanya pratinjau tim.
     return {
       success: true,
       scoreEarned,

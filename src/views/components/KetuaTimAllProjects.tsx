@@ -281,7 +281,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
 
           // Tarik dari publikasi: konten hilang dari pemain dan kembali menjadi Draf untuk diperbaiki Pembuat
           async unpublishProject(p) {
-            const reason = prompt('Tarik "' + p.title + '" dari publikasi? ' + (p.type === 'GAME' ? 'Soalnya keluar dari Bank Soal dan tidak dimainkan lagi di gedung Kota Logos' : 'Pemain tidak bisa membukanya lagi') + ' sampai terbit ulang lewat review Pakar dan Ketua.\\n\\nTuliskan alasan untuk Pembuat:');
+            const reason = prompt('Tarik "' + p.title + '" dari publikasi? ' + (p.type === 'GAME' ? 'Soalnya keluar dari Bank Soal dan tidak dimainkan lagi di gedung Logos World' : 'Pemain tidak bisa membukanya lagi') + ' sampai terbit ulang lewat review Pakar dan Ketua.\\n\\nTuliskan alasan untuk Pembuat:');
             if (reason === null) return;
             if (!reason.trim()) { alert('Alasan penarikan wajib diisi.'); return; }
             const res = await fetch('/api/projects/' + p.id + '/unpublish', {
@@ -985,7 +985,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                 <!-- Paket Soal tidak memakai level; nilai lulus disimpan tetap (bawaan 70) -->
                 <input type="hidden" name="passPercentage" :value="editProjectData?.passPercentage ?? 70">
                 <div x-show="modalType === 'GAME'" class="flex items-end">
-                  <p class="text-[11px] text-slate-500 leading-snug">Satu paket = satu tema dan satu bentuk soal. Setelah terbit, soalnya masuk Bank Soal dan dimainkan di gedung Kota Logos.</p>
+                  <p class="text-[11px] text-slate-500 leading-snug">Satu paket = satu tema dan satu bentuk soal. Setelah terbit, soalnya masuk Bank Soal dan dimainkan di gedung Logos World.</p>
                 </div>
                 <div x-show="modalType === 'MATERI'">
                   <label class="block text-xs md:text-sm font-medium text-slate-400 uppercase tracking-widest mb-2">Jenis Materi</label>

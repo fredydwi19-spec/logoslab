@@ -1,4 +1,4 @@
-// Peta Kota Logos: Yerusalem zaman Yesus. Dipakai bersama oleh browser (kota-logos.js) dan server
+// Peta Logos World: Yerusalem zaman Yesus. Dipakai bersama oleh browser (kota-logos.js) dan server
 // (misi harian "kunjungi tempat" dicek dari posisi pemain di src/routes/kotaLive.ts). Arah: -z = utara, +x = timur.
 // Satuan = meter di dalam game. Kota dibuat lebih kecil dari aslinya (sekitar 1/4) supaya bisa dijelajahi,
 // tetapi susunan bukit, lembah, dan letak tempat mengikuti Yerusalem abad pertama:

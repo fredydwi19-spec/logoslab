@@ -1,4 +1,4 @@
-// Misi harian Kota Logos: aturan murni (tanpa database) supaya mudah dites.
+// Misi harian Logos World: aturan murni (tanpa database) supaya mudah dites.
 // Setiap hari (menurut zona waktu aplikasi) semua pemain mendapat tiga misi yang sama.
 import { APP_TIME_ZONE } from "./timezone";
 import { VISIT_PLACES } from "../../public/js/kota-tempat.js";
@@ -76,5 +76,5 @@ export const REMINDER_KEY = "PENGINGAT"; // penanda "sudah diingatkan" di daily_
 export function reminderText(remaining: number): string | null {
   if (remaining <= 0) return null;
   const xp = remaining * MISSION_XP + MISSION_BONUS_XP;
-  return `Masih ada ${remaining} misi hari ini di Kota Logos (+${xp} XP termasuk bonus). Selesaikan sebelum pukul 00.00 WITA, misinya berganti besok!`;
+  return `Masih ada ${remaining} misi hari ini di Logos World (+${xp} XP termasuk bonus). Selesaikan sebelum pukul 00.00 WITA, misinya berganti besok!`;
 }

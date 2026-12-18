@@ -1,4 +1,4 @@
-// Aturan Arena Duel (Quiz satu lawan satu di Kota Logos). Fungsi murni supaya bisa dites.
+// Aturan Arena Duel (Quiz satu lawan satu di Logos World). Fungsi murni supaya bisa dites.
 export const DUEL_SIZE = 10;     // soal per duel (paket kecil: semua soalnya, minimal 3)
 export const DUEL_WIN_XP = 100;  // XP untuk pemenang
 

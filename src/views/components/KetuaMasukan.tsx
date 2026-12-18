@@ -73,7 +73,7 @@ export const KetuaMasukan = ({ rows, tab, counts }: { rows: MasukanRow[]; tab: M
           <span class="h-12 w-12 shrink-0 rounded-xl bg-white/10 text-highlight flex items-center justify-center text-2xl"><i class="bi bi-megaphone-fill"></i></span>
           <div>
             <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Masukan &amp; Lapor Bug</h2>
-            <p class="text-xs md:text-sm text-white/70 mt-1">Dikirim pemain dan tim lewat tombol Masukan di Kota Logos dan dashboard.</p>
+            <p class="text-xs md:text-sm text-white/70 mt-1">Dikirim pemain dan tim lewat tombol Masukan di Logos World dan dashboard.</p>
           </div>
         </div>
       </div>

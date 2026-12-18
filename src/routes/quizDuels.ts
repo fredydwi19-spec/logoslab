@@ -1,4 +1,4 @@
-// Arena Duel di Kota Logos (sejak 17 Des 2026): /api/duels/*. Wajib login.
+// Arena Duel di Logos World (sejak 17 Des 2026): /api/duels/*. Wajib login.
 // Penantang memilih tema (Paket Soal Quiz terbit) atau tingkat soal Bank, menjawab 10 soal (20 detik per soal),
 // lalu mendapat tautan /kota?duel=<id>. Lawan yang membuka tautan menjawab soal yang sama dengan urutan yang sama.
 // Pemenang: jawaban benar terbanyak; kalau sama, waktu menjawab paling singkat; kalau sama juga, seri. Pemenang +100 XP.

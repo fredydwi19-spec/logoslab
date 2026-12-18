@@ -1,6 +1,6 @@
 import { JENIS_MASUKAN, PESAN_MAX, PESAN_MIN } from "../../utils/masukan";
 
-// Jendela "Kirim Masukan" (tahap 10), dipakai di dashboard semua peran (Layout) dan di Kota Logos.
+// Jendela "Kirim Masukan" (tahap 10), dipakai di dashboard semua peran (Layout) dan di Logos World.
 // Tombol pembuka cukup diberi atribut data-masukan-open; perilakunya di /public/js/masukan.js.
 // Tamu (belum login) hanya melihat ajakan masuk akun.
 export const MasukanDialog = ({ loggedIn, kembali = "/" }: { loggedIn: boolean; kembali?: string }) => `

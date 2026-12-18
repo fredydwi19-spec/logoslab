@@ -11,7 +11,7 @@ export const users = mysqlTable("users", {
   isVerified: boolean("is_verified").default(false),
   profilePicture: varchar("profile_picture", { length: 255 }),
   avatarUrl: text("avatar_url"),
-  hasOnboarded: boolean("has_onboarded").default(false), // sejak 18 Des 2026: panduan pemain baru Kota Logos sudah dilihat
+  hasOnboarded: boolean("has_onboarded").default(false), // sejak 18 Des 2026: panduan pemain baru Logos World sudah dilihat
   privacyAcceptedAt: timestamp("privacy_accepted_at"), // sejak 18 Des 2026: waktu menyetujui Kebijakan Privasi (kosong = akun lama, belum pernah menyetujui)
   // Naik 1 setiap kali password diganti atau pemain menekan "Keluar dari semua perangkat";
   // tanda login (JWT) dengan versi lama ditolak (tahap 16, src/services/sesiService.ts)
@@ -294,7 +294,7 @@ export const bankSoalWordSearch = mysqlTable("bank_soal_word_search", {
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 });
 
-// Kamus Kata: kata yang sudah ditemukan/dijawab pemain di gedung permainan Kota Logos (satu kata sekali per pemain).
+// Kamus Kata: kata yang sudah ditemukan/dijawab pemain di gedung permainan Logos World (satu kata sekali per pemain).
 export const kamusKata = mysqlTable("kamus_kata", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
@@ -307,7 +307,7 @@ export const kamusKata = mysqlTable("kamus_kata", {
   userWord: unique("kamus_kata_user_word").on(table.userId, table.word),
 }));
 
-// Hasil permainan gedung Kota Logos yang memakai Bank Soal (GULUNGAN = TTS Lingkaran Ahli Taurat, LANTAI = Word Search Gulungan Rusak).
+// Hasil permainan gedung Logos World yang memakai Bank Soal (GULUNGAN = TTS Lingkaran Ahli Taurat, LANTAI = Word Search Gulungan Rusak).
 export const kotaGameResults = mysqlTable("kota_game_results", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
@@ -328,7 +328,7 @@ export const kotaGameResults = mysqlTable("kota_game_results", {
   userIdx: index("kota_game_results_user_idx").on(table.userId, table.createdAt),
 }));
 
-// Tembok Nehemia (Kota Logos): satu baris = satu ronde 10 soal FTB dari Bank Soal. Jumlah semua batu = tinggi tembok bersama.
+// Tembok Nehemia (Logos World): satu baris = satu ronde 10 soal FTB dari Bank Soal. Jumlah semua batu = tinggi tembok bersama.
 export const tembokRounds = mysqlTable("tembok_rounds", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
@@ -344,7 +344,7 @@ export const tembokRounds = mysqlTable("tembok_rounds", {
   timeIdx: index("tembok_rounds_time_idx").on(table.createdAt),
 }));
 
-// Penjaga Gerbang (Quiz di keempat gerbang Kota Logos). Satu baris = satu percobaan; dicatat saat dimulai supaya
+// Penjaga Gerbang (Quiz di keempat gerbang Logos World). Satu baris = satu percobaan; dicatat saat dimulai supaya
 // percobaan yang ditinggalkan tetap terhitung. Cap gerbang = percobaan lulus pertama di gerbang itu.
 export const gerbangAttempts = mysqlTable("gerbang_attempts", {
   id: serial("id").primaryKey(),
@@ -425,13 +425,13 @@ export const levelAttempts = mysqlTable("level_attempts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Laporan pesan obrolan (Kota Logos dan ruang Menara Pantau). Isi pesan dan pengirimnya diambil dari memori server,
+// Laporan pesan obrolan (Logos World dan ruang Menara Pantau). Isi pesan dan pengirimnya diambil dari memori server,
 // bukan dari kiriman pelapor. Ketua Tim meninjau laporan di /dashboard/laporan-obrolan.
 export const chatReports = mysqlTable("chat_reports", {
   id: serial("id").primaryKey(),
   reporterId: bigint("reporter_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
   reportedUserId: bigint("reported_user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
-  place: varchar("place", { length: 60 }).notNull(),           // "Kota Logos" atau "Menara Pantau · ruang ABC12"
+  place: varchar("place", { length: 60 }).notNull(),           // "Logos World" atau "Menara Pantau · ruang ABC12"
   message: varchar("message", { length: 200 }).notNull(),      // pesan yang dilaporkan (sudah disaring cleanChat)
   context: text("context"),                                     // JSON: beberapa pesan sebelumnya [{ name, text }]
   reason: mysqlEnum("reason", ["KASAR", "SPAM", "LAINNYA"]).notNull(),
@@ -458,7 +458,7 @@ export const chatMutes = mysqlTable("chat_mutes", {
   userIdx: index("chat_mutes_user_idx").on(table.userId),
 }));
 
-// Misi harian Kota Logos: satu baris = satu misi seorang pemain pada satu hari (WITA, "YYYY-MM-DD").
+// Misi harian Logos World: satu baris = satu misi seorang pemain pada satu hari (WITA, "YYYY-MM-DD").
 // mission_key: BICARA / KUNJUNGI / KEGIATAN, BONUS bila ketiganya selesai, atau PENGINGAT (notifikasi pengingat sudah dikirim, xp 0). seen = nama warga yang sudah diajak bicara (JSON).
 // Kunci unik (user, hari, misi) menjamin XP misi hanya diberikan sekali.
 export const dailyMissions = mysqlTable("daily_missions", {
@@ -505,7 +505,7 @@ export const weeklyChampions = mysqlTable("weekly_champions", {
   userIdx: index("weekly_champions_user_idx").on(table.userId),
 }));
 
-// Penjelajahan Kota Logos (sepanjang masa, bukan per hari): warga yang pernah diajak bicara (WARGA) dan
+// Penjelajahan Logos World (sepanjang masa, bukan per hari): warga yang pernah diajak bicara (WARGA) dan
 // tempat yang pernah dikunjungi (TEMPAT). Satu baris per pemain + jenis + nama. Dicatat server dari kotaLive.ts.
 export const kotaDiscoveries = mysqlTable("kota_discoveries", {
   id: serial("id").primaryKey(),
@@ -517,7 +517,7 @@ export const kotaDiscoveries = mysqlTable("kota_discoveries", {
   unq: unique("kota_discoveries_user_kind_name").on(table.userId, table.kind, table.name),
 }));
 
-// Lencana Kota Logos: SAHABAT_WARGA (bicara dengan semua warga), PEZIARAH (mengunjungi semua tempat). Sekali per pemain.
+// Lencana Logos World: SAHABAT_WARGA (bicara dengan semua warga), PEZIARAH (mengunjungi semua tempat). Sekali per pemain.
 export const kotaBadges = mysqlTable("kota_badges", {
   id: serial("id").primaryKey(),
   userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
@@ -562,7 +562,7 @@ export const paketSoalLama = mysqlTable("paket_soal_lama", {
   paketSoalUnq: unique("paket_soal_lama_unq").on(table.paketId, table.soalId),
 }));
 
-// Masukan & lapor bug (sejak 18 Des 2026, tahap 10): dikirim pemain atau tim yang login dari Kota Logos atau dashboard.
+// Masukan & lapor bug (sejak 18 Des 2026, tahap 10): dikirim pemain atau tim yang login dari Logos World atau dashboard.
 // halaman = alamat halaman asal (tanpa domain). Ketua meninjau di /dashboard/masukan (Baru → Selesai / Diabaikan).
 export const masukan = mysqlTable("masukan", {
   id: serial("id").primaryKey(),

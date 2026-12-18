@@ -1,4 +1,4 @@
-// Aturan permainan "Penjaga Gerbang" (Quiz di keempat gerbang Kota Logos).
+// Aturan permainan "Penjaga Gerbang" (Quiz di keempat gerbang Logos World).
 // Di setiap gerbang seorang penjaga menguji pemain dengan 5 soal Quiz dari Bank Soal, satu per satu, 20 detik per soal.
 // Lulus (minimal 4 benar) = cap gerbang di surat jalan. Keempat cap = lencana "Peziarah Gerbang".
 // Fungsi di sini murni (tanpa database) supaya bisa dites.
@@ -67,4 +67,4 @@ export function attemptXp(correct: number, firstStamp: boolean, completesAll: bo
   return correct * XP_PER_CORRECT + (firstStamp ? STAMP_XP : 0) + (firstStamp && completesAll ? ALL_STAMPS_XP : 0);
 }
 
-export const GERBANG_BADGE_TEXT = 'Selamat! Kamu sudah mendapat cap di keempat gerbang Kota Logos dan mendapat lencana "Peziarah Gerbang". Lihat di Koleksi Lencana dashboard-mu.';
+export const GERBANG_BADGE_TEXT = 'Selamat! Kamu sudah mendapat cap di keempat gerbang Logos World dan mendapat lencana "Peziarah Gerbang". Lihat di Koleksi Lencana dashboard-mu.';

@@ -1,4 +1,4 @@
-// Kota Logos: Yerusalem zaman Alkitab dalam 3D. Pemain berjalan di kota dan masuk rumah untuk membuka game/materi yang sudah terbit.
+// Logos World: Yerusalem zaman Alkitab dalam 3D. Pemain berjalan di kota dan masuk rumah untuk membuka game/materi yang sudah terbit.
 // Tekstur foto (Poly Haven) dan model tokoh/hewan/pohon/barang (Quaternius dkk.) berlisensi CC0, disimpan di /public/assets/kota
 // (daftar sumber: public/assets/kota/SUMBER.md). Rumah, tembok kota, dan Bait Allah dibentuk di sini dari bentuk dasar Three.js.
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ import { createScholarCircle } from './kota-alim.js?v=7';
 import { createRumahBelajar } from './kota-desa-kuis.js?v=3'; // Rumah Belajar (Quiz) di kota sekitar Yerusalem
 import { createDuelArena } from './kota-duel.js?v=2';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
-import { createCuaca } from './kota-cuaca.js?v=4'; // waktu (subuh-malam) dan cuaca
+import { createCuaca } from './kota-cuaca.js?v=5'; // waktu (subuh-malam) dan cuaca
 import { createLampu } from './kota-lampu.js?v=1'; // obor dan pelita yang menyala saat gelap
 import { createSuara } from './kota-suara.js?v=1'; // suara suasana (hujan, angin, guntur, burung, jangkrik)
 window.__kotaStarted = true; // tanda untuk halaman: pustaka 3D berhasil dimuat
@@ -101,7 +101,7 @@ try {
 }
 const stage = $('kota-stage');
 stage.appendChild(renderer.domElement);
-renderer.domElement.setAttribute('aria-label', 'Dunia 3D Kota Logos');
+renderer.domElement.setAttribute('aria-label', 'Dunia 3D Logos World');
 renderer.domElement.style.touchAction = 'none';
 
 const scene = new THREE.Scene();
@@ -2785,7 +2785,7 @@ function connectLive() {
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
     if (m.t === 'hi') { live.you = m.you; live.shown = m.shown; live.u = m.u || null; setChatMuted(m.muted || null); }
-    else if (m.t === 'moved-away') { live.stopped = true; toast('Kota Logos dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
+    else if (m.t === 'moved-away') { live.stopped = true; toast('Logos World dibuka di tab lain. Tokohmu sekarang ada di sana.'); }
     else if (m.t === 'full') { live.stopped = true; toast('Kota sedang ramai. Kamu bermain sendiri dulu.'); }
     else if (m.t === 'snap') applySnapshot(m);
     else if (m.t === 'chat') onChat(m, true);

@@ -1,4 +1,4 @@
-// Bank tanya-jawab Asaf, pejabat Rumah Ibadat di Kota Logos (tokoh rekaan).
+// Bank tanya-jawab Asaf, pejabat Rumah Ibadat di Logos World (tokoh rekaan).
 // Asaf tidak memakai AI: pertanyaan pemain dicocokkan dengan kata kunci di daftar ini, langsung di browser.
 // Isi jawaban mengikuti Alkitab Terjemahan Baru (LAI). Untuk menambah atau mengubah jawaban cukup ubah daftar ASAF_QA.
 // t = topik (null = tidak tampil di menu), q = pertanyaan yang tampil di menu, k = kata kunci (huruf kecil, tanpa tanda baca),
@@ -23,13 +23,13 @@ export const ASAF_QA = [
   { id: 'terimakasih', t: null, q: 'Terima kasih, Asaf.', k: ['terima kasih', 'makasih', 'trima kasih', 'thanks', 'thank you', 'tengkyu'],
     a: 'Sama-sama! Semoga firman Tuhan menjadi pelita bagi kakimu dan terang bagi jalanmu.', r: 'Mazmur 119:105' },
   { id: 'siapa-asaf', t: null, q: 'Siapa kamu?', k: ['siapa kamu', 'siapa namamu', 'siapa nama kamu', 'kamu siapa', 'siapa anda', 'anda siapa', 'kenalan', 'perkenalkan'],
-    a: 'Aku Asaf, pejabat rumah ibadat di Kota Logos. Tugasku menjaga gulungan kitab, memberikannya kepada orang yang akan membaca, dan menjawab pertanyaan pengunjung. Aku tokoh rekaan di game ini, tetapi tugas pejabat rumah ibadat memang ada dalam Alkitab: Yesus mengembalikan kitab yang dibaca-Nya kepada pejabat rumah ibadat.', r: 'Lukas 4:20' },
+    a: 'Aku Asaf, pejabat rumah ibadat di Logos World. Tugasku menjaga gulungan kitab, memberikannya kepada orang yang akan membaca, dan menjawab pertanyaan pengunjung. Aku tokoh rekaan di game ini, tetapi tugas pejabat rumah ibadat memang ada dalam Alkitab: Yesus mengembalikan kitab yang dibaca-Nya kepada pejabat rumah ibadat.', r: 'Lukas 4:20' },
   { id: 'asaf-alkitab', t: null, q: 'Apakah Asaf ada di Alkitab?', k: ['asaf', 'nama asaf', 'mazmur asaf'],
     a: 'Ada! Asaf dalam Alkitab adalah seorang Lewi yang diangkat Raja Daud menjadi pemimpin para penyanyi di depan tabut TUHAN. Dua belas mazmur memakai namanya, yaitu Mazmur 50 dan Mazmur 73 sampai 83. Aku hanya meminjam namanya.', r: '1 Tawarikh 16:4-7' },
   { id: 'keluar', t: null, q: 'Bagaimana cara keluar?', k: ['keluar', 'cara keluar', 'pintu keluar', 'pulang'],
     a: 'Pintu keluar ada di tengah dinding depan lantai 1, dekat mejaku. Kalau ingin kembali ke daftar game, tekan tombol Keluar di kiri atas layar.' },
   { id: 'main-game', t: null, q: 'Di mana aku bisa bermain game?', k: ['main game', 'bermain', 'quiz', 'kuis', 'permainan', 'game', 'tts', 'teka teki'],
-    a: 'Game ada di gedung-gedung lain di Kota Logos, dan Quiz bersama teman ada di Menara Pantau. Buka Daftar Gedung di kanan atas untuk melihat semuanya. Di sini, di rumah ibadat, tempatnya membaca gulungan dan bertanya tentang Alkitab.' },
+    a: 'Game ada di gedung-gedung lain di Logos World, dan Quiz bersama teman ada di Menara Pantau. Buka Daftar Gedung di kanan atas untuk melihat semuanya. Di sini, di rumah ibadat, tempatnya membaca gulungan dan bertanya tentang Alkitab.' },
 
   // ---------- Rumah Ibadat ----------
   { id: 'apa-rumah-ibadat', t: 'ibadat', q: 'Apa itu rumah ibadat?', k: ['apa itu rumah ibadat', 'rumah ibadat itu apa', 'arti rumah ibadat', 'fungsi rumah ibadat', 'sinagoge', 'sinagog', 'synagogue'],

@@ -1,4 +1,4 @@
-// Tokoh berpakaian zaman Alkitab, dipakai bersama oleh Kota Logos (kota-logos.js) dan Menara Pantau (menara-pantau.js).
+// Tokoh berpakaian zaman Alkitab, dipakai bersama oleh Logos World (kota-logos.js) dan Menara Pantau (menara-pantau.js).
 // Model tokoh beranimasi (Quaternius, CC0, public/assets/kota/models) diberi warna kain, jubah panjang, ikat pinggang,
 // kain penutup kepala, dan janggut.
 import * as THREE from 'three';

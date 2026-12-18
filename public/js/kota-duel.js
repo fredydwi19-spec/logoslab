@@ -131,7 +131,7 @@ export function createDuelArena({ THREE, scene, makePerson, addStander, collider
       else window.prompt('Salin tautan ini:', duelUrl(id));
     }, 'bi-link-45deg');
     const share = button('rounded-xl bg-accent text-white px-3 py-2 text-xs font-black', 'Bagikan', () => {
-      if (navigator.share) navigator.share({ title: 'Arena Duel Logos Lab', text: 'Aku menantangmu berduel Quiz di Kota Logos!', url: duelUrl(id) }).catch(() => {});
+      if (navigator.share) navigator.share({ title: 'Arena Duel Logos Lab', text: 'Aku menantangmu berduel Quiz di Logos World!', url: duelUrl(id) }).catch(() => {});
       else copy.click();
     }, 'bi-share-fill');
     row.append(copy, share);
@@ -252,7 +252,7 @@ export function createDuelArena({ THREE, scene, makePerson, addStander, collider
       const top = el('div', 'text-center');
       const big = el('p', 'text-5xl text-highlight'); big.append(icon('bi-lightning-charge-fill'));
       top.append(big, el('p', 'mt-1 font-heading font-extrabold text-2xl', r.correct + ' dari ' + r.total + ' benar'), el('p', 'text-sm text-white/80', 'Waktu menjawab: ' + fmtTime(r.timeSec)));
-      top.append(el('p', 'mt-2 text-xs text-white/70', 'Bagikan tautan di bawah. Temanmu akan menjawab soal yang sama di Kota Logos; hasilnya muncul di riwayat duelmu.'));
+      top.append(el('p', 'mt-2 text-xs text-white/70', 'Bagikan tautan di bawah. Temanmu akan menjawab soal yang sama di Logos World; hasilnya muncul di riwayat duelmu.'));
       ui.body.appendChild(top);
       shareBox(r.duelId);
       ui.body.appendChild(button('mt-3 w-full rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-sm font-bold', 'Buat tantangan lain', renderStart));

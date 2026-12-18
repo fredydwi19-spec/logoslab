@@ -81,15 +81,15 @@ const SECURITY_HEADERS: Record<string, string> = {
     : {}),
 };
 
-// Batas WebSocket (Kota Logos bersama, Menara Pantau bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
-// Kerangka halaman permainan Kota Logos yang berdiri sendiri (latar navy, Tailwind + Alpine)
+// Batas WebSocket (Logos World bersama, Menara Pantau bersama): pesan maks. 4 KB, sambungan diam 2 menit diputus
+// Kerangka halaman permainan Logos World yang berdiri sendiri (latar navy, Tailwind + Alpine)
 function kotaGamePage(title: string, body: string) {
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">${FAVICON_TAGS}
-  <title>${escapeHtml(title)} - Kota Logos</title>
+  <title>${escapeHtml(title)} - Logos World</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/public/js/tailwind-config.js?v=3"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -106,7 +106,7 @@ function kotaGamePage(title: string, body: string) {
 
 // Kerangka halaman Menara Pantau (main sendiri dan ruang bersama): sama seperti halaman permainan Kota, judul tab apa adanya
 function menaraPage(title: string, body: string) {
-  return kotaGamePage(title, body).replace(`<title>${escapeHtml(title)} - Kota Logos</title>`, `<title>${escapeHtml(title)}</title>`);
+  return kotaGamePage(title, body).replace(`<title>${escapeHtml(title)} - Logos World</title>`, `<title>${escapeHtml(title)}</title>`);
 }
 
 const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
@@ -728,13 +728,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const projectId = Number(params.id);
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
     if (!project || project.type !== "MATERI") {
-      return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Kota Logos.");
+      return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Logos World.");
     }
     // Materi yang belum terbit hanya boleh dibuka akun tim (peran dicek dari database); pemain dan tamu mendapat 404
     if (project.status !== "PUBLISHED") {
       const [viewer] = user ? await db.select({ role: users.role }).from(users).where(eq(users.id, Number((user as any).id))) : [];
       if (!viewer || viewer.role === "USER") {
-        return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Kota Logos.");
+        return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Logos World.");
       }
     }
     const contents = await db.select().from(materiContents).where(eq(materiContents.projectId, projectId)).orderBy(materiContents.sortOrder);
@@ -785,13 +785,13 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
       headers: { "Content-Type": "text/html; charset=utf-8" }
     });
   })
-  // Halaman main per proyek dihapus (17 Des 2026): semua permainan ada di gedung-gedung Kota Logos
+  // Halaman main per proyek dihapus (17 Des 2026): semua permainan ada di gedung-gedung Logos World
   .get("/play/:id", ({ set }) => {
     set.status = 302;
     set.headers["Location"] = "/kota";
     return "";
   })
-  // Kota Logos: dunia 3D untuk menjelajah dan masuk ke game/materi yang sudah terbit. Terbuka untuk semua;
+  // Logos World: dunia 3D untuk menjelajah dan masuk ke game/materi yang sudah terbit. Terbuka untuk semua;
   // aturan masuk (misalnya wajib login untuk Menara Pantau) tetap dicek di halaman game masing-masing.
   .get("/kota", async ({ jwt, cookie }) => {
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
@@ -863,11 +863,11 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const title = tanggaRoomTitle(code) ?? "Ruang bersama";
     return new Response(menaraPage(`Ruang Menara Pantau ${code} - Logos Lab`, MenaraPantauGame({ title, roomCode: code })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Kota-kota sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho): peta sendiri dengan mesin Kota Logos yang sama.
+  // Kota-kota sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho): peta sendiri dengan mesin Logos World yang sama.
   // Terbuka untuk tamu seperti /kota. Kunci kota dicek terhadap daftar tetap di public/js/kota-desa.js.
   .get("/kota/:desa", async ({ params, jwt, cookie }) => {
     const key = String(params.desa || "").toLowerCase();
-    if (!isDesaKey(key)) return balasanHalamanError(404, "Kota ini tidak ada di peta Kota Logos.");
+    if (!isDesaKey(key)) return balasanHalamanError(404, "Kota ini tidak ada di peta Logos World.");
     const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
     let playerName = "Tamu";
     let userId: number | null = null;
@@ -879,7 +879,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     const paket = await paketDesa(key).catch(() => ({ quiz: [], tts: [] }));
     return new Response(KotaLogosPage({ places: [], playerName, loggedIn: userId !== null, panduanSelesai: true, kota: key, kotaName: MAP_NAMES[key], desaPaket: paket }), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
-  // Tautan tantangan duel: dibuka di Arena Duel di dalam Kota Logos (kota-duel.js membaca ?duel=)
+  // Tautan tantangan duel: dibuka di Arena Duel di dalam Logos World (kota-duel.js membaca ?duel=)
   .get("/duel/:id", ({ params, set }) => {
     const id = /^[0-9a-f-]{36}$/i.test(params.id) ? params.id : "";
     set.status = 302;
@@ -926,7 +926,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
 
 console.log(`🚀 Logos LAB Server is running at localhost:${Number(process.env.PORT) || 8000}`);
 
-// Pengingat misi harian Kota Logos: dicek setiap 15 menit, terkirim mulai pukul 16.00 WITA (sekali sehari per pemain)
+// Pengingat misi harian Logos World: dicek setiap 15 menit, terkirim mulai pukul 16.00 WITA (sekali sehari per pemain)
 const runMissionReminders = () => sendMissionReminders()
   .then(count => { if (count > 0) console.log(`🔔 ${count} pengingat misi harian dikirim`); })
   .catch(err => console.error("Gagal mengirim pengingat misi:", err));

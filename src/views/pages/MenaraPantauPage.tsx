@@ -503,7 +503,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           if (!mine && this.inGame() && !this.chatOpen) this.chatUnread++;
           this.$nextTick(function () { document.querySelectorAll('[data-chat-log]').forEach(function (el) { el.scrollTop = el.scrollHeight; }); });
         },
-        // --- Sembunyikan & laporkan (daftar sembunyi disimpan di perangkat, dipakai bersama Kota Logos) ---
+        // --- Sembunyikan & laporkan (daftar sembunyi disimpan di perangkat, dipakai bersama Logos World) ---
         loadHidden: function () {
           try { var v = JSON.parse(localStorage.getItem('logos-sembunyi') || '[]'); this.hiddenPlayers = Array.isArray(v) ? v.filter(function (h) { return h && typeof h.u === 'string'; }) : []; } catch (e) { this.hiddenPlayers = []; }
         },

@@ -48,7 +48,7 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     
     const userId = Number(payload.id);
 
-    // 0. Misi harian Kota Logos. Dimuat paling awal: kegiatan belajar yang sudah dilakukan hari ini
+    // 0. Misi harian Logos World. Dimuat paling awal: kegiatan belajar yang sudah dilakukan hari ini
     //    langsung dicatat (dan XP-nya masuk) sebelum Total XP dan riwayat XP dihitung di bawah.
     const missions = await getMissions(userId).catch((err) => {
       console.error("Misi harian gagal dimuat:", err);

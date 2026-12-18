@@ -475,7 +475,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
                   </template>
                 </div>
               </div>
-              <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal yang Anda setujui dan sudah terbit, dimainkan di gedung Kota Logos.</p>
+              <p class="mt-3 text-[11px] text-slate-400">Soal dari Paket Soal yang Anda setujui dan sudah terbit, dimainkan di gedung Logos World.</p>
             </div>
             
             <!-- Top Accessed Materials -->

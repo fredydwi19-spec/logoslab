@@ -1,4 +1,4 @@
-// Aturan permainan TTS "Lingkaran Ahli Taurat" (serambi Bait Allah, Kota Logos; browser: public/js/kota-alim.js).
+// Aturan permainan TTS "Lingkaran Ahli Taurat" (serambi Bait Allah, Logos World; browser: public/js/kota-alim.js).
 // Pemain menjawab TTS dari Bank Soal TTS yang diajukan para ahli Taurat. Beberapa kotak bertanda membentuk KATA RAHASIA
 // (topik diskusi dari Gamaliel; jawaban bank lain); menebaknya lebih awal memberi bonus lebih besar.
 // Nama "gulungan" di kode tetap dari versi pertama permainan ini. Fungsi di sini murni (tanpa database) supaya bisa dites.

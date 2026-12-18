@@ -1,4 +1,4 @@
-// Gedung permainan di Kota Logos (dipakai halaman depan dan halaman "Gedung Permainan" pemain).
+// Gedung permainan di Logos World (dipakai halaman depan dan halaman "Gedung Permainan" pemain).
 // Soalnya dari Bank Soal: Paket Soal terbit susunan tim, ditambah soal Bank lama yang belum dikelompokkan.
 export type GedungKota = { name: string; bentuk: string; icon: string; tempat: string; desc: string };
 

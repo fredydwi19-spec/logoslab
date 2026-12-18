@@ -1,5 +1,5 @@
 import { GarisHias } from "../components/OrnamenAlkitab";
-// Kamus Kata (alamat /kota/kamus, wajib login): semua kata yang sudah dikumpulkan pemain di gedung permainan Kota Logos
+// Kamus Kata (alamat /kota/kamus, wajib login): semua kata yang sudah dikumpulkan pemain di gedung permainan Logos World
 // (Lingkaran Ahli Taurat dan Gulungan Rusak), lengkap dengan penjelasan/ayatnya, plus riwayat permainan terakhir.
 // Data dari GET /api/kota/kamus; semua teks ditampilkan lewat x-text.
 export const KamusKataView = () => `
@@ -7,7 +7,7 @@ export const KamusKataView = () => `
     <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 text-white">
       <div class="flex items-center justify-between gap-3 mb-6">
         <a href="/kota" class="inline-flex items-center gap-2 text-white/80 hover:text-white text-sm font-bold"><i class="bi bi-arrow-left"></i> Kembali ke Kota</a>
-        <a href="/kota" class="inline-flex items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold"><i class="bi bi-buildings-fill"></i> Main di Kota Logos</a>
+        <a href="/kota" class="inline-flex items-center gap-2 rounded-xl bg-accent hover:bg-accent-hover px-3 py-2 text-sm font-bold"><i class="bi bi-buildings-fill"></i> Main di Logos World</a>
       </div>
       <p class="text-highlight text-xs font-black uppercase tracking-[0.3em]">Koleksi Pribadi</p>
       <h1 class="font-poppins font-bold text-3xl mt-1">Kamus Kata</h1>
@@ -36,7 +36,7 @@ export const KamusKataView = () => `
       <p x-show="loading" class="mt-6 text-white/70 text-sm">Memuat kamus...</p>
       <p x-show="error" class="mt-6 text-red-200 bg-error/30 rounded-xl p-3 text-sm" x-text="error" style="display:none"></p>
       <div x-show="!loading && !error && words.length === 0" class="mt-6 rounded-2xl bg-white/10 p-6 text-center text-sm text-white/80" style="display:none">
-        Kamus masih kosong. Pergi ke <b>Rumah Penyalin</b> di Kota Logos (Halaman Para Penyalin, antara Pasar Kota dan Pasar Domba) untuk mulai mengumpulkan kata.
+        Kamus masih kosong. Pergi ke <b>Rumah Penyalin</b> di Logos World (Halaman Para Penyalin, antara Pasar Kota dan Pasar Domba) untuk mulai mengumpulkan kata.
       </div>
       <p x-show="!loading && words.length > 0 && shown().length === 0" class="mt-6 text-white/70 text-sm" style="display:none">Tidak ada kata yang cocok.</p>
 

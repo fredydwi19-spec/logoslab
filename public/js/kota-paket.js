@@ -1,4 +1,4 @@
-// Paket Soal di gedung Kota Logos: pilihan "Main per tema" dan baris sumber soal
+// Paket Soal di gedung Logos World: pilihan "Main per tema" dan baris sumber soal
 // ("Disusun oleh … · Ditinjau oleh …"). Data dari GET /api/kota/paket (src/utils/paketKota.ts).
 // Semua teks dari server dipasang dengan textContent.
 

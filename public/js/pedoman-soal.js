@@ -3,7 +3,7 @@
 // - galat (errors): harus diperbaiki sebelum paket bisa dikirim.
 // - saran (tips): tidak menghalangi pengiriman; Pakar yang menilai.
 
-// Batas yang menjaga soal tetap enak dimainkan di gedung Kota Logos
+// Batas yang menjaga soal tetap enak dimainkan di gedung Logos World
 export const PEDOMAN_BATAS = {
   QUIZ: { question: 200, option: 80 },          // Penjaga Gerbang memakai batas waktu: soal dan pilihan harus ringkas
   FILL_THE_BLANK: { text: 200, maxBlanks: 3 },  // Tembok Nehemia: kalimat pendek, 1-3 kata rumpang

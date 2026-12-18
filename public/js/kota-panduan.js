@@ -1,4 +1,4 @@
-// Panduan pemain baru Kota Logos (18 Des 2026): tur singkat 5 langkah yang muncul sekali saat pertama masuk kota,
+// Panduan pemain baru Logos World (18 Des 2026): tur singkat 5 langkah yang muncul sekali saat pertama masuk kota,
 // dan bisa dibuka lagi lewat tombol "?" di kiri atas. Sudah dilihat = disimpan di browser (localStorage), dan untuk
 // pemain yang login juga di akun (users.has_onboarded lewat POST /api/kota/panduan/selesai), jadi tidak muncul lagi di HP lain.
 // Semua teks diisi dengan textContent.
@@ -9,7 +9,7 @@ const KUNCI_SIMPAN = 'kota-panduan';
 export function langkahPanduan({ loggedIn, sentuh }) {
   return [
     {
-      icon: 'bi-buildings', judul: 'Selamat datang di Kota Logos!',
+      icon: 'bi-buildings', judul: 'Selamat datang di Logos World!',
       teks: 'Ini Yerusalem zaman Alkitab. Soal-soal Alkitab menunggumu di gedung-gedung kota: gerbang, tembok, Bait Allah, dan lainnya. Panduan ini hanya 5 langkah.',
     },
     sentuh

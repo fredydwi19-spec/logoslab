@@ -1,4 +1,4 @@
-// Tes isi panduan pemain baru Kota Logos
+// Tes isi panduan pemain baru Logos World
 import { describe, it, expect } from "bun:test";
 import { langkahPanduan } from "../../public/js/kota-panduan.js";
 

@@ -1,4 +1,4 @@
-// Percakapan warga Kota Logos (Yerusalem). Teks ini konten belajar: mohon diperiksa Pakar sebelum diubah.
+// Percakapan warga Logos World (Yerusalem). Teks ini konten belajar: mohon diperiksa Pakar sebelum diubah.
 // Setiap warga: name (nama tampilan), role (pekerjaan), lines (kalimat yang tampil satu per satu), ref (ayat rujukan).
 // Kalimat berupa uraian bebas, bukan kutipan persis dari terjemahan tertentu.
 

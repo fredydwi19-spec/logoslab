@@ -112,7 +112,7 @@ sudo systemctl enable --now logoslab
 sudo journalctl -u logoslab -n 20      # harus ada "Database connected" dan "Server is running"
 ```
 
-Jalankan **satu** proses server saja. Kota Logos bersama dan ruang Menara Pantau menyimpan pemain yang sedang online di memori server, sehingga dua proses berarti dua kota yang terpisah.
+Jalankan **satu** proses server saja. Logos World bersama dan ruang Menara Pantau menyimpan pemain yang sedang online di memori server, sehingga dua proses berarti dua kota yang terpisah.
 
 ## 07 Atur Nginx (termasuk WebSocket)
 
@@ -130,7 +130,7 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;      # wajib untuk Kota Logos & Menara Pantau (WebSocket)
+        proxy_set_header Upgrade $http_upgrade;      # wajib untuk Logos World & Menara Pantau (WebSocket)
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;                 # wajib: dipakai pemeriksaan keamanan asal permintaan
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

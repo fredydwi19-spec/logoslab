@@ -67,7 +67,7 @@ export const BankSoalKatalogUI = (type: BankKatalogType) => {
       <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 class="text-base md:text-lg font-bold text-primary font-poppins">${label.title}</h1>
-          <p class="text-sm text-slate-500 mt-1">Katalog soal yang sudah terbit, dimainkan di gedung ${label.game} Kota Logos. Soal masuk saat Paket Soal diterbitkan Ketua dan keluar saat paket ditarik.</p>
+          <p class="text-sm text-slate-500 mt-1">Katalog soal yang sudah terbit, dimainkan di gedung ${label.game} Logos World. Soal masuk saat Paket Soal diterbitkan Ketua dan keluar saat paket ditarik.</p>
           <div x-show="loaded" class="flex flex-wrap gap-2 mt-3">
             <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary text-highlight" x-text="pakets.length + ' paket terbit'"></span>
             <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600" x-text="paketTotal() + ' ${label.unit} dari paket'"></span>

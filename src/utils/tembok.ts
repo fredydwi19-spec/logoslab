@@ -1,4 +1,4 @@
-// Aturan permainan "Tembok Nehemia" (Fill the Blank di Kota Logos, Nehemia 4:6).
+// Aturan permainan "Tembok Nehemia" (Fill the Blank di Logos World, Nehemia 4:6).
 // Pemain menjawab 10 soal FTB dari Bank Soal; setiap jawaban benar memasang batu di tembok kota yang runtuh.
 // Tembok dibangun bersama semua pemain, bagian demi bagian (Nehemia 3): 10 bagian runtuh di sekeliling kota.
 // Fungsi di sini murni (tanpa database) supaya bisa dites.

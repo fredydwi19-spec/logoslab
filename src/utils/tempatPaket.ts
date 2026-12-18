@@ -1,7 +1,7 @@
 // Tempat dipakainya sebuah Paket Soal: kota (projects.kota: null = Kota Yerusalem, atau salah satu kota sekitar)
 // dan gedung (projects.gedung: null = semua gedung bentuk soal itu di kota itu, atau satu gedung dari GEDUNG_LIST).
 // Setiap gedung hanya memainkan satu bentuk soal, jadi pilihan gedung mengikuti kota dan bentuk soal paket.
-// Dipakai server (validasi), daftar paket di gedung Kota Logos, dan dashboard tim (label, formulir, Peta Isi Kota).
+// Dipakai server (validasi), daftar paket di gedung Logos World, dan dashboard tim (label, formulir, Peta Isi Kota).
 // Untuk menambah gedung baru: tambahkan satu baris di GEDUNG_LIST, lalu minta modul gedungnya memakai kuncinya.
 import { DESA_KEYS, MAP_NAMES, isDesaKey } from "../../public/js/kota-desa.js";
 

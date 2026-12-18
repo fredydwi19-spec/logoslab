@@ -1,4 +1,4 @@
-// Penjelajahan dan lencana Kota Logos. Nama warga/tempat dicek dengan daftar sah di src/utils/kotaBadges.ts;
+// Penjelajahan dan lencana Logos World. Nama warga/tempat dicek dengan daftar sah di src/utils/kotaBadges.ts;
 // kunci unik di tabel menjamin setiap nama dan setiap lencana hanya tercatat sekali.
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/db";

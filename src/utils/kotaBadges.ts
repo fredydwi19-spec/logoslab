@@ -1,4 +1,4 @@
-// Lencana Kota Logos: aturan murni (tanpa database) supaya mudah dites.
+// Lencana Logos World: aturan murni (tanpa database) supaya mudah dites.
 import { VISIT_PLACES } from "../../public/js/kota-tempat.js";
 import { TALKABLE_NAMES } from "./dailyMissions";
 
@@ -10,8 +10,8 @@ export const PLACE_NAMES: ReadonlySet<string> = new Set(VISIT_PLACES.map((p) => 
 export const DISCOVERY_NAMES: Record<DiscoveryKind, ReadonlySet<string>> = { WARGA: TALKABLE_NAMES, TEMPAT: PLACE_NAMES };
 
 export const KOTA_BADGES: Record<KotaBadge, { kind: DiscoveryKind; title: string; detail: string }> = {
-  SAHABAT_WARGA: { kind: "WARGA", title: "Sahabat Warga", detail: "bicara dengan semua warga Kota Logos" },
-  PEZIARAH: { kind: "TEMPAT", title: "Peziarah", detail: "mengunjungi semua tempat di Kota Logos" },
+  SAHABAT_WARGA: { kind: "WARGA", title: "Sahabat Warga", detail: "bicara dengan semua warga Logos World" },
+  PEZIARAH: { kind: "TEMPAT", title: "Peziarah", detail: "mengunjungi semua tempat di Logos World" },
 };
 
 export const badgeForKind = (kind: DiscoveryKind): KotaBadge => (kind === "WARGA" ? "SAHABAT_WARGA" : "PEZIARAH");

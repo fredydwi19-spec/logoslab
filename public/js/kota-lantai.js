@@ -1,4 +1,4 @@
-// Gulungan Rusak (dulu Lantai Huruf): Word Search sambil berjalan di dalam Rumah Penyalin (Kota Logos).
+// Gulungan Rusak (dulu Lantai Huruf): Word Search sambil berjalan di dalam Rumah Penyalin (Logos World).
 // Grid huruf dilukis di lantai ruang penyalin (satu kanvas sebagai tekstur). Semua pengunjung melihat lantai "tema hari ini".
 // Di dinding barat tergantung gulungan besar yang rusak: setiap baris = penjelasan sebuah kata, dengan kata itu robek.
 // Jika semua kata ditemukan, kata-kata terbang dari lantai dan tersalin ke bagian yang robek sehingga gulungan utuh lagi.

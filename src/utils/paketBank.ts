@@ -1,6 +1,6 @@
 // Paket Soal → Bank Soal. Saat Ketua menerbitkan paket, isinya disalin ke tabel Bank sesuai bentuk soalnya,
 // bertanda paket asal (paket_id), penyusun (created_by = Pembuat Soal), dan peninjau (reviewed_by = Pakar).
-// Saat paket ditarik atau dihapus, semua soal Bank bertanda paket itu dihapus. Gedung Kota Logos membaca Bank.
+// Saat paket ditarik atau dihapus, semua soal Bank bertanda paket itu dihapus. Gedung Logos World membaca Bank.
 // Paket awal (berisi soal Bank lama, tabel paket_soal_lama): soal lama yang masih ada di paket diperbarui di tempat,
 // bukan disalin lagi, sehingga Bank tidak berisi soal ganda dan catatan jawabannya tetap tersambung.
 import { db } from "../db/db";

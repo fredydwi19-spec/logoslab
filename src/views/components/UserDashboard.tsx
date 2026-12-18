@@ -142,11 +142,11 @@ export const UserDashboard = ({ username }: { username: string }) => {
 
             kotaBadgeInfo: function(badge) {
               var info = {
-                SAHABAT_WARGA: { title: 'Sahabat Warga', icon: 'bi-people-fill', detail: 'Bicara dengan semua warga Kota Logos' },
-                PEZIARAH: { title: 'Peziarah', icon: 'bi-geo-alt-fill', detail: 'Mengunjungi semua tempat di Kota Logos' },
-                PEZIARAH_GERBANG: { title: 'Peziarah Gerbang', icon: 'bi-shield-check', detail: 'Mendapat cap di keempat gerbang Kota Logos' }
+                SAHABAT_WARGA: { title: 'Sahabat Warga', icon: 'bi-people-fill', detail: 'Bicara dengan semua warga Logos World' },
+                PEZIARAH: { title: 'Peziarah', icon: 'bi-geo-alt-fill', detail: 'Mengunjungi semua tempat di Logos World' },
+                PEZIARAH_GERBANG: { title: 'Peziarah Gerbang', icon: 'bi-shield-check', detail: 'Mendapat cap di keempat gerbang Logos World' }
               };
-              return info[badge] || { title: badge, icon: 'bi-award-fill', detail: 'Lencana Kota Logos' };
+              return info[badge] || { title: badge, icon: 'bi-award-fill', detail: 'Lencana Logos World' };
             },
             formatShortDate: function(dateStr) {
               if (!dateStr) return '';
@@ -236,7 +236,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
             </div>
           </div>
 
-          <!-- Misi harian Kota Logos (sama dengan panel Misi di Kota) -->
+          <!-- Misi harian Logos World (sama dengan panel Misi di Kota) -->
           <template x-if="missions">
             <section class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100" aria-labelledby="misi-dashboard-title">
               <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -271,7 +271,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
               <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <p class="text-xs text-slate-500">Setiap misi <b class="text-primary" x-text="'+' + missions.missionXp + ' XP'"></b>, bonus <b class="text-primary" x-text="'+' + missions.bonusXp + ' XP'"></b> bila ketiganya selesai. Misi berganti setiap hari.</p>
                 <a href="/kota" class="inline-flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white font-black text-xs rounded-xl transition-colors shadow-md">
-                  <i class="bi bi-buildings"></i> <span x-text="missions.bonus ? 'Jelajahi Kota Logos' : 'Kerjakan di Kota Logos'"></span>
+                  <i class="bi bi-buildings"></i> <span x-text="missions.bonus ? 'Jelajahi Logos World' : 'Kerjakan di Logos World'"></span>
                 </a>
               </div>
             </section>
@@ -445,9 +445,9 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <li class="flex gap-2"><i class="bi bi-puzzle text-primary"></i><span><b>Lingkaran Ahli Taurat &amp; Gulungan Rusak:</b> +5 XP per kata baru di Kamus Kata, +10 XP bila tuntas.</span></li>
                     <li class="flex gap-2"><i class="bi bi-journal-text text-success"></i><span><b>Jurnal refleksi:</b> +20 XP, sekali untuk setiap materi (minimal 50 huruf).</span></li>
                     <li class="flex gap-2"><i class="bi bi-trophy-fill text-accent"></i><span><b>Menang Quiz Duel:</b> +100 XP.</span></li>
-                    <li class="flex gap-2"><i class="bi bi-bullseye text-primary"></i><span><b>Misi harian Kota Logos:</b> +30 XP per misi, bonus +60 XP bila ketiganya selesai.</span></li>
+                    <li class="flex gap-2"><i class="bi bi-bullseye text-primary"></i><span><b>Misi harian Logos World:</b> +30 XP per misi, bonus +60 XP bila ketiganya selesai.</span></li>
                   </ul>
-                  <a href="/kota" class="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-accent hover:underline"><i class="bi bi-buildings"></i> Lihat misi hari ini di Kota Logos</a>
+                  <a href="/kota" class="mt-3 inline-flex items-center gap-1.5 text-xs font-black text-accent hover:underline"><i class="bi bi-buildings"></i> Lihat misi hari ini di Logos World</a>
                 </div>
               </div>
               <!-- Kanan: daftar riwayat terbaru -->
@@ -571,14 +571,14 @@ export const UserDashboard = ({ username }: { username: string }) => {
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="champ.weekLabel"></p>
                   </div>
                 </template>
-                <!-- Lencana Kota Logos: Sahabat Warga (semua warga), Peziarah (semua tempat), Peziarah Gerbang (cap keempat gerbang) -->
+                <!-- Lencana Logos World: Sahabat Warga (semua warga), Peziarah (semua tempat), Peziarah Gerbang (cap keempat gerbang) -->
                 <template x-for="kb in kotaBadges" :key="kb.badge">
                   <div class="flex flex-col items-center group cursor-help" :title="kotaBadgeInfo(kb.badge).detail + ' · ' + formatDate(kb.createdAt)">
                     <div class="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-sm group-hover:scale-110 transition-transform mb-2 border-2 bg-primary/10 border-primary/30 text-primary">
                       <i class="bi" :class="kotaBadgeInfo(kb.badge).icon"></i>
                     </div>
                     <p class="text-[9px] font-black text-primary text-center leading-tight" x-text="kotaBadgeInfo(kb.badge).title"></p>
-                    <p class="text-[9px] font-bold text-slate-500 text-center leading-tight">Kota Logos</p>
+                    <p class="text-[9px] font-bold text-slate-500 text-center leading-tight">Logos World</p>
                     <p class="text-[9px] font-bold text-slate-400 text-center leading-tight" x-text="formatShortDate(kb.createdAt)"></p>
                   </div>
                 </template>

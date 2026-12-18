@@ -13,7 +13,7 @@ import { loadKotaProgress, progressMessage, recordDiscovery, type KotaProgress }
 import type { DiscoveryKind } from "../utils/kotaBadges";
 import { getMissions, guestMissionState, recordTalk, recordVisit, todayMissions, type MissionUpdate } from "../services/dailyMissionService";
 
-// Kota Logos bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
+// Logos World bersama (Tahap C): pemain yang login terlihat oleh semua pengunjung kota.
 // Posisi hanya disimpan di memori server (hilang saat restart). Tamu boleh melihat, tapi tidak ikut tampil.
 
 const SNAPSHOT_MS = 150;     // kirim posisi semua pemain ~7 kali per detik
@@ -222,7 +222,7 @@ export const kotaLiveRoutes = new Elysia()
         try {
           await saveChatReport({
             reporterId: userId, reporterName: visitor.name, reportedUserId: item.userId, reportedName: item.n,
-            place: "Kota Logos", message: item.text, reason: cleanReason(message.reason),
+            place: "Logos World", message: item.text, reason: cleanReason(message.reason),
             context: recentChat.slice(Math.max(0, at - 5), at).map((c) => ({ name: c.n, text: c.text })),
           });
           return reply(true, "Terima kasih. Laporanmu dikirim ke Ketua Tim.");

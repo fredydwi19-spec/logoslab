@@ -24,7 +24,7 @@ const GAME_COVERS: Record<string, { icon: string; cover: string; iconColor: stri
 };
 const coverOf = (type: string | null) => GAME_COVERS[type ?? ""] ?? { icon: "bi-controller", cover: "bg-primary", iconColor: "text-highlight" };
 
-// Kartu gedung permainan Kota Logos (teks tetap dari src/utils/gedungKota.ts)
+// Kartu gedung permainan Logos World (teks tetap dari src/utils/gedungKota.ts)
 const renderGedungCard = (g: GedungKota, i: number) => {
   // Gaya "Disegarkan": semua sampul navy bergradasi dan bercahaya (latar-sorot di style.css); arah cahaya bergantian supaya tidak seragam
   const cover = i % 2 ? "latar-sorot latar-sorot--balik" : "latar-sorot";
@@ -76,7 +76,7 @@ const renderHeroDemo = (demo: HeroDemo) => `
                     <p x-show="result?.explanation" class="mt-1 text-sm text-slate-600 line-clamp-3" x-text="result?.explanation"></p>
                   </div>
                   <a href="/kota" class="mt-4 w-full bg-accent hover:bg-accent-hover text-white py-3 rounded-xl font-black uppercase tracking-widest text-xs shadow-lg transition-colors flex items-center justify-center gap-2">
-                    <i class="bi bi-buildings text-base"></i> Main lebih banyak di Kota Logos
+                    <i class="bi bi-buildings text-base"></i> Main lebih banyak di Logos World
                   </a>
                 </div>
               </div>
@@ -279,8 +279,8 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
             </h1>
             <p class="text-lg md:text-xl text-white/80 max-w-2xl mb-8 leading-relaxed">
               ${user
-                ? `Selamat datang kembali, ${escapeHtml(user.name)}! Lanjutkan petualanganmu di Kota Logos dan kejar streak terbaikmu hari ini.`
-                : "Jelajahi Kota Logos, Yerusalem 3D zaman Alkitab: jawab Quiz di gerbang kota, lengkapi ayat di Tembok Nehemia, berdiskusi dengan ahli Taurat, lalu tantang temanmu duel."}
+                ? `Selamat datang kembali, ${escapeHtml(user.name)}! Lanjutkan petualanganmu di Logos World dan kejar streak terbaikmu hari ini.`
+                : "Jelajahi Logos World, Yerusalem 3D zaman Alkitab: jawab Quiz di gerbang kota, lengkapi ayat di Tembok Nehemia, berdiskusi dengan ahli Taurat, lalu tantang temanmu duel."}
             </p>
             <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               ${user
@@ -288,7 +288,7 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
                   ? `<a href="/kota?ke=${lanjutKe.ke}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> ${pemain?.terakhir ? "Lanjutkan di" : "Mulai di"} ${escapeHtml(lanjutKe.nama)}</a>
                      <a href="${getDashboardPath(user.role)}" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all flex items-center justify-center gap-2"><i class="bi bi-bar-chart-fill"></i> Lihat Progres</a>`
                   : `<a href="${getDashboardPath(user.role)}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-grid-1x2-fill"></i> Buka Dashboard</a>`)
-                : `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
+                : `<a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-xl transition-all flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Logos World</a>
                    <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-white/10 hover:bg-white/20 border-2 border-white/40 text-white px-8 py-4 rounded-full font-bold text-lg transition-all">Daftar Gratis</button>`}
             </div>
             ${user ? "" : `<p class="mt-4 text-sm text-white/70"><i class="bi bi-check-circle-fill text-highlight"></i> Gratis: jelajahi kota tanpa daftar, lalu masuk akun untuk bermain dan mengumpulkan XP</p>`}
@@ -300,16 +300,16 @@ export const LandingPage = ({ materials, user, stats, demo = null, pemain = null
           </div>
         </section>
 
-        <!-- ========== GAMBAR KOTA LOGOS ========== -->
+        <!-- ========== GAMBAR LOGOS WORLD ========== -->
         <section class="bg-white pt-16">
           <div class="container mx-auto px-6">
             <div class="text-center mb-8 max-w-3xl mx-auto">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Begini Kota Logos</h2>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Begini Logos World</h2>
               <div class="flex justify-center mb-3">${GarisHias("w-48 h-4")}</div>
               <p class="text-slate-500 text-lg">Berjalan dengan tokohmu di Yerusalem zaman Alkitab, bertemu pemain lain, lalu masuk ke gedung untuk menjawab soal.</p>
             </div>
-            <a href="/kota" class="block relative max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl group" aria-label="Masuk Kota Logos">
-              <img src="/public/images/kota-logos.jpg" width="1280" height="640" loading="lazy" alt="Pasar Kota di Kota Logos: sumur, kios pasar, pohon kurma, tokoh pemain, dan papan Arena Duel" class="block w-full h-auto group-hover:scale-[1.02] transition-transform duration-500">
+            <a href="/kota" class="block relative max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl group" aria-label="Masuk Logos World">
+              <img src="/public/images/kota-logos.jpg" width="1280" height="640" loading="lazy" alt="Pasar Kota di Logos World: sumur, kios pasar, pohon kurma, tokoh pemain, dan papan Arena Duel" class="block w-full h-auto group-hover:scale-[1.02] transition-transform duration-500">
               <span class="absolute inset-0 bg-gradient-to-t from-primary-dark/80 via-transparent to-transparent"></span>
               <span class="absolute inset-0 flex items-center justify-center">
                 <span class="h-16 w-16 md:h-20 md:w-20 rounded-full bg-accent group-hover:bg-accent-hover text-white flex items-center justify-center text-4xl md:text-5xl shadow-2xl transition-colors"><i class="bi bi-play-fill"></i></span>
@@ -330,7 +330,7 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
             <div class="flex justify-center mb-10">${GarisHias("w-48 h-4")}</div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
               ${[
-                ["bi-buildings", "1. Masuk Kota Logos", "Jelajahi Yerusalem 3D dan datangi gedung permainan: gerbang kota, Tembok Nehemia, serambi Bait Allah, dan lainnya."],
+                ["bi-buildings", "1. Masuk Logos World", "Jelajahi Yerusalem 3D dan datangi gedung permainan: gerbang kota, Tembok Nehemia, serambi Bait Allah, dan lainnya."],
                 ["bi-stopwatch-fill", "2. Jawab dan pelajari", "Pilih tema atau tingkat soal. Setiap jawaban langsung dibahas, jadi kamu belajar dari yang salah."],
                 ["bi-trophy-fill", "3. Kumpulkan XP", "Dapatkan cap gerbang, bangun tembok bersama, tulis refleksi, dan tantang temanmu di Arena Duel."],
               ].map(([icon, title, text]) => `
@@ -347,7 +347,7 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
         <section id="showcase" class="py-20 bg-page">
           <div class="container mx-auto px-6">
             <div class="text-center mb-12">
-              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Gedung permainan di Kota Logos</h2>
+              <h2 class="text-3xl md:text-4xl font-black text-primary mb-2">Gedung permainan di Logos World</h2>
               <div class="flex justify-center mb-3">${GarisHias("w-48 h-4")}</div>
               <p class="text-slate-500 text-lg">Soal disusun tim dan diperiksa Pakar Teologi sebelum terbit</p>
             </div>
@@ -356,12 +356,12 @@ ${pemain ? "" : `        <!-- ========== CARA BERMAIN (disembunyikan untuk pemai
               ${GEDUNG_KOTA.map(renderGedungCard).join("")}
             </div>
             <div class="mt-10 text-center">
-              <a href="/kota" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-highlight px-8 py-4 rounded-full font-black uppercase tracking-widest text-sm shadow-lg transition-colors"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
+              <a href="/kota" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-highlight px-8 py-4 rounded-full font-black uppercase tracking-widest text-sm shadow-lg transition-colors"><i class="bi bi-buildings"></i> Masuk Logos World</a>
             </div>
             ${user === null ? `
             <div class="mt-14 text-center bg-white p-8 rounded-2xl border border-primary-soft max-w-3xl mx-auto shadow-sm">
               <h3 class="text-xl font-black text-primary mb-2">Mau skor dan XP-mu tersimpan?</h3>
-              <p class="text-slate-500 mb-5">Daftar gratis untuk bermain di gedung-gedung Kota Logos, mengumpulkan cap dan XP, berduel, dan menulis jurnal refleksi.</p>
+              <p class="text-slate-500 mb-5">Daftar gratis untuk bermain di gedung-gedung Logos World, mengumpulkan cap dan XP, berduel, dan menulis jurnal refleksi.</p>
               <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-accent hover:bg-accent-hover text-white border-0 font-[inherit] cursor-pointer px-8 py-3 rounded-full font-bold shadow-lg transition-all">Daftar / Masuk</button>
             </div>` : ""}
           </div>
@@ -471,21 +471,21 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
               <div class="relative">
                 ${pemain ? `
                 <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">${pemain.misiTotal > pemain.misiSelesai ? `Misi hari ini tinggal ${pemain.misiTotal - pemain.misiSelesai} lagi` : "Semua misi hari ini selesai!"}</h2>
-                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">${pemain.misiTotal > pemain.misiSelesai ? "Selesaikan di Kota Logos untuk menambah XP dan menjaga streak-mu." : "Hebat! Tetap bermain untuk menambah XP, atau tantang temanmu di Arena Duel."}</p>
+                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">${pemain.misiTotal > pemain.misiSelesai ? "Selesaikan di Logos World untuk menambah XP dan menjaga streak-mu." : "Hebat! Tetap bermain untuk menambah XP, atau tantang temanmu di Arena Duel."}</p>
                 <div class="flex flex-col sm:flex-row justify-center gap-3">
                   <a href="/kota?ke=${lanjutKe.ke}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-play-fill"></i> ${pemain.terakhir ? "Lanjutkan di" : "Mulai di"} ${escapeHtml(lanjutKe.nama)}</a>
                   <a href="/kota?duel=baru" class="bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-lightning-charge-fill text-highlight"></i> Tantang Teman</a>
                 </div>` : user ? `
                 <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">Terima kasih sudah ikut menyusun konten</h2>
-                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">Setiap paket yang terbit langsung dimainkan mahasiswa di gedung-gedung Kota Logos.</p>
+                <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">Setiap paket yang terbit langsung dimainkan mahasiswa di gedung-gedung Logos World.</p>
                 <div class="flex flex-col sm:flex-row justify-center gap-3">
                   <a href="${getDashboardPath(user.role)}" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-grid-1x2-fill"></i> Buka Dashboard</a>
-                  <a href="/kota" class="bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings text-highlight"></i> Lihat Kota Logos</a>
+                  <a href="/kota" class="bg-primary hover:bg-primary-dark text-white px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings text-highlight"></i> Lihat Logos World</a>
                 </div>` : `
-                <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">Siap menjelajah Kota Logos?</h2>
+                <h2 class="text-3xl md:text-4xl font-black leading-tight mb-3">Siap menjelajah Logos World?</h2>
                 <p class="text-primary/80 text-lg max-w-2xl mx-auto mb-8">Masuk kota sekarang tanpa daftar, atau buat akun gratis supaya XP, cap gerbang, dan streak-mu tersimpan.</p>
                 <div class="flex flex-col sm:flex-row justify-center gap-3">
-                  <a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Kota Logos</a>
+                  <a href="/kota" class="bg-accent hover:bg-accent-hover text-white px-8 py-4 rounded-full font-black text-lg shadow-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-buildings"></i> Masuk Logos World</a>
                   <button type="button" onclick="document.getElementById('btn-login-trigger').click()" class="bg-primary hover:bg-primary-dark text-white border-0 font-[inherit] cursor-pointer px-8 py-4 rounded-full font-bold text-lg transition-colors flex items-center justify-center gap-2"><i class="bi bi-person-plus-fill text-highlight"></i> Daftar Gratis</button>
                 </div>`}
               </div>
@@ -504,7 +504,7 @@ ${materials.length > 0 ? `        <!-- ========== MATERI TERBIT ========== -->
               </div>
             </div>
             <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold" aria-label="Tautan bawah">
-              <a href="/kota" class="hover:text-white transition-colors"><i class="bi bi-buildings"></i> Kota Logos</a>
+              <a href="/kota" class="hover:text-white transition-colors"><i class="bi bi-buildings"></i> Logos World</a>
               ${materials.length > 0 ? `<a href="#materi" class="hover:text-white transition-colors"><i class="bi bi-book-half"></i> Materi</a>` : ""}
               ${user
                 ? `<a href="${getDashboardPath(user.role)}" class="hover:text-white transition-colors"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>`

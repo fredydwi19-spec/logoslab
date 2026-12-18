@@ -1,4 +1,4 @@
-// Misi harian Kota Logos: membaca dan mencatat kemajuan pemain, lalu memberi XP.
+// Misi harian Logos World: membaca dan mencatat kemajuan pemain, lalu memberi XP.
 // Semua pengecekan dilakukan di server: nama warga dicek dari daftar warga, kunjungan dari posisi pemain
 // yang diterima server, dan kegiatan belajar dari tabel level_attempts / materi_read_progress / user_journals.
 import { and, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
@@ -146,7 +146,7 @@ async function activityDoneToday(userId: number, mission: Mission, day: string):
 }
 
 // Keadaan misi pemain hari ini. Kegiatan belajar (main level, baca materi, tulis jurnal) dicek di sini,
-// karena dilakukan di halaman lain; hasilnya terlihat saat pemain kembali ke Kota Logos.
+// karena dilakukan di halaman lain; hasilnya terlihat saat pemain kembali ke Logos World.
 export async function getMissions(userId: number): Promise<MissionUpdate> {
   const { day, missions } = await todayMissions();
   const rows = await db.select().from(dailyMissions).where(and(eq(dailyMissions.userId, userId), eq(dailyMissions.day, day)));

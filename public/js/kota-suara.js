@@ -1,4 +1,4 @@
-// Suara suasana Kota Logos, dibuat langsung oleh browser (Web Audio), tanpa berkas suara:
+// Suara suasana Logos World, dibuat langsung oleh browser (Web Audio), tanpa berkas suara:
 // hujan (desis tersaring), angin (gemuruh rendah yang naik-turun), guntur (dentum rendah setelah kilat, tertunda
 // sesuai jarak), kicau burung (siang cerah), dan jangkrik (malam). Saat di bawah atap, hujan terdengar teredam.
 // Suara baru mulai setelah pemain menyentuh/mengklik halaman (aturan browser). Bisa dimatikan; pilihan disimpan

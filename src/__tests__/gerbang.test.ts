@@ -1,4 +1,4 @@
-// Tes aturan Penjaga Gerbang (Quiz di keempat gerbang Kota Logos) dan hak akses API-nya.
+// Tes aturan Penjaga Gerbang (Quiz di keempat gerbang Logos World) dan hak akses API-nya.
 // Tes API butuh server lokal berjalan (bun run dev).
 import { describe, it, expect } from "bun:test";
 import {

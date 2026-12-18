@@ -1,4 +1,4 @@
-// Gedung permainan Kota Logos yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
+// Gedung permainan Logos World yang mengambil soal langsung dari Bank Soal (bukan dari proyek tim):
 // - Lingkaran Ahli Taurat (TTS) di serambi Bait Allah: /api/kota/gulungan/* (nama jalur lama tetap dipakai)
 // - Gulungan Rusak (Word Search sambil berjalan, dulu Lantai Huruf) di dalam Rumah Penyalin: /api/kota/lantai/*
 // - Tembok Nehemia (Fill the Blank, tembok dibangun bersama) di tembok barat kota: /api/kota/tembok/*

@@ -360,7 +360,7 @@ describe("larangan mengobrol", () => {
   });
 });
 
-describe("misi harian Kota Logos", () => {
+describe("misi harian Logos World", () => {
   it("misi sama untuk hari yang sama dan berisi tiga jenis", () => {
     const a = missionsForDay("2026-12-14");
     expect(a).toEqual(missionsForDay("2026-12-14"));
@@ -482,7 +482,7 @@ describe("juara mingguan", () => {
   });
 });
 
-describe("lencana Kota Logos", () => {
+describe("lencana Logos World", () => {
   it("17 warga dan 7 tempat", () => {
     expect(DISCOVERY_NAMES.WARGA.size).toBe(17);
     expect(DISCOVERY_NAMES.TEMPAT.size).toBe(7);
@@ -700,7 +700,7 @@ describe("tempat Paket Soal (kota dan gedung)", () => {
 });
 
 import { bagianHari, cuacaPada, cuacaBerikut, CUACA, WAKTU } from "../../public/js/kota-cuaca.js";
-describe("langit Kota Logos (waktu dan cuaca otomatis)", () => {
+describe("langit Logos World (waktu dan cuaca otomatis)", () => {
   it("bagian hari mengikuti jam", () => {
     expect(bagianHari(4.5)).toBe("subuh");
     expect(bagianHari(7)).toBe("pagi");

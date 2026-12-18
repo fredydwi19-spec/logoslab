@@ -1,4 +1,4 @@
-// Peta lima kota di sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho) untuk Kota Logos.
+// Peta lima kota di sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho) untuk Logos World.
 // Setiap kota adalah peta sendiri (/kota/<kunci>) yang digambar oleh kota-logos.js; berkas ini hanya berisi data
 // dan rumus murni (tanpa Three.js) supaya bisa dipakai juga oleh server dan tes.
 // Koordinat dalam meter; -z = utara, +x = timur. Jarak antarkota diperpendek (perjalanan ditampilkan sebagai layar singkat).

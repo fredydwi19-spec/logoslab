@@ -4,7 +4,7 @@ export type PeranTim = "PEMBUAT_GAME" | "PEMBUAT_MATERI" | "PAKAR" | "KETUA_TIM"
 export type LangkahPanduan = { judul: string; isi: string[] };
 export type PanduanPeran = { peran: PeranTim; label: string; ringkas: string; langkah: LangkahPanduan[]; tips: string[] };
 
-const ALUR = "Draf → Pakar meninjau → Ketua Tim menyetujui → Terbit di Kota Logos";
+const ALUR = "Draf → Pakar meninjau → Ketua Tim menyetujui → Terbit di Logos World";
 
 export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
   PEMBUAT_GAME: {
@@ -15,7 +15,7 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
       { judul: "Buka paket yang ditugaskan", isi: ["Buka menu Paket Dikerjakan, lalu klik paket berstatus Draf.", "Baca tema, bentuk soal (Quiz, Fill the Blank, TTS, atau Word Search), dan catatan dari Ketua Tim di bagian atas."] },
       { judul: "Tulis soal", isi: ["Klik Tambah butir soal baru, lalu isi pertanyaan, jawaban, dan ayat rujukannya.", "Soal tersimpan otomatis beberapa detik setelah kamu berhenti mengetik. Perhatikan tanda simpan di pojok atas.", "Ikuti Pedoman Soal di samping editor: satu jawaban benar, bahasa sederhana, dan ayat yang bisa dicek."] },
       { judul: "Atau impor dari CSV", isi: ["Klik CSV Template untuk mengunduh contoh, isi di Excel atau Google Sheets, simpan sebagai CSV.", "Klik Import CSV. Periksa daftar pratinjau dulu; baris yang dilewati ditandai oranye beserta alasannya."] },
-      { judul: "Coba mainkan", isi: ["Klik Preview untuk melihat soal persis seperti yang dimainkan pemain di gedung Kota Logos."] },
+      { judul: "Coba mainkan", isi: ["Klik Preview untuk melihat soal persis seperti yang dimainkan pemain di gedung Logos World."] },
       { judul: "Kirim ke Pakar", isi: ["Klik KIRIM KE PAKAR. Setelah dikirim, paket tidak bisa diubah sampai ada catatan revisi.", "Kamu mendapat notifikasi saat Pakar atau Ketua Tim memberi keputusan."] },
       { judul: "Kerjakan revisi", isi: ["Kalau statusnya Revisi, baca catatan revisi di bagian atas paket, perbaiki soalnya, lalu kirim lagi.", "Kirim ulang selalu kembali ke Pakar dulu, termasuk revisi dari Ketua Tim."] },
     ],
@@ -24,7 +24,7 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
   PEMBUAT_MATERI: {
     peran: "PEMBUAT_MATERI",
     label: "Pembuat Materi",
-    ringkas: `Kamu menulis materi bacaan untuk Rumah Ibadat di Kota Logos. Alurnya: ${ALUR}.`,
+    ringkas: `Kamu menulis materi bacaan untuk Rumah Ibadat di Logos World. Alurnya: ${ALUR}.`,
     langkah: [
       { judul: "Buka materi yang ditugaskan", isi: ["Buka menu Proyek Saya, lalu klik materi berstatus Draf.", "Baca judul dan catatan dari Ketua Tim."] },
       { judul: "Tulis sub-bab", isi: ["Klik + TAMBAH SUB-BAB, isi judul sub-bab dan isinya. Tulis ayat rujukan di dalam teks.", "Tulisan tersimpan otomatis beberapa detik setelah kamu berhenti mengetik."] },
@@ -50,10 +50,10 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
   KETUA_TIM: {
     peran: "KETUA_TIM",
     label: "Ketua Tim",
-    ringkas: `Kamu membagi tugas, memberi keputusan akhir, dan menjaga isi Kota Logos. Alurnya: ${ALUR}.`,
+    ringkas: `Kamu membagi tugas, memberi keputusan akhir, dan menjaga isi Logos World. Alurnya: ${ALUR}.`,
     langkah: [
       { judul: "Bagi tugas", isi: ["Buka menu Paket & Materi, lalu klik Penugasan Paket Soal Baru atau Penugasan Materi Baru.", "Pilih tema, bentuk soal, Pembuat, dan Pakar. Pembuat dan Pakar mendapat notifikasi."] },
-      { judul: "Beri keputusan akhir", isi: ["Paket yang sudah disetujui Pakar menunggu di Paket & Materi dengan tombol REVIEW AKHIR. Buka, lalu klik Preview untuk memeriksa.", "Klik SETUJUI & PUBLISH untuk menerbitkan: soal masuk Bank Soal dan langsung dimainkan di gedung Kota Logos; materi tampil di Rumah Ibadat.", "Atau tulis catatan lalu klik MINTA REVISI. Revisi kembali ke Pembuat, lalu ke Pakar lagi."] },
+      { judul: "Beri keputusan akhir", isi: ["Paket yang sudah disetujui Pakar menunggu di Paket & Materi dengan tombol REVIEW AKHIR. Buka, lalu klik Preview untuk memeriksa.", "Klik SETUJUI & PUBLISH untuk menerbitkan: soal masuk Bank Soal dan langsung dimainkan di gedung Logos World; materi tampil di Rumah Ibadat.", "Atau tulis catatan lalu klik MINTA REVISI. Revisi kembali ke Pembuat, lalu ke Pakar lagi."] },
       { judul: "Tarik kalau ada kesalahan", isi: ["Pada paket yang sudah terbit, klik Tarik dan tulis alasannya. Soalnya keluar dari Bank Soal dan paket kembali menjadi Draf."] },
       { judul: "Pantau masukan", isi: ["Buka menu Masukan untuk laporan bug dan saran dari pemain dan tim.", "Buka Laporan Obrolan untuk pesan yang dilaporkan pemain."] },
     ],

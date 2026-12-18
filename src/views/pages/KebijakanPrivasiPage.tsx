@@ -33,9 +33,9 @@ export const KebijakanPrivasiPage = ({ loggedIn }: { loggedIn: boolean }) => Mai
     <main class="max-w-3xl mx-auto px-5 py-8 md:py-10 space-y-5">
       ${bagian("1. Data yang kami simpan", daftar([
         "<b>Akun:</b> nama tampilan, email, nama pengguna, password (disimpan teracak dengan bcrypt, tidak bisa dibaca siapa pun), dan foto profil bila kamu mengunggahnya atau masuk dengan Google.",
-        "<b>Kegiatan belajar:</b> hasil permainan di gedung Kota Logos, jawaban per soal, XP, hari beruntun, misi harian, lencana, duel, kata di Kamus Kata, dan kemajuan membaca materi.",
+        "<b>Kegiatan belajar:</b> hasil permainan di gedung Logos World, jawaban per soal, XP, hari beruntun, misi harian, lencana, duel, kata di Kamus Kata, dan kemajuan membaca materi.",
         "<b>Tulisanmu:</b> jurnal refleksi, masukan atau laporan bug yang kamu kirim, dan laporan pesan obrolan.",
-        "<b>Obrolan di Kota Logos:</b> pesan obrolan tampil langsung kepada pemain lain di kota. 20 pesan terakhir disimpan sementara di memori server (untuk pemain yang baru datang) dan hilang saat server dijalankan ulang; pesan tidak disimpan di database, kecuali pesan yang dilaporkan pemain lain (disimpan untuk ditinjau Ketua Tim).",
+        "<b>Obrolan di Logos World:</b> pesan obrolan tampil langsung kepada pemain lain di kota. 20 pesan terakhir disimpan sementara di memori server (untuk pemain yang baru datang) dan hilang saat server dijalankan ulang; pesan tidak disimpan di database, kecuali pesan yang dilaporkan pemain lain (disimpan untuk ditinjau Ketua Tim).",
         "Kami <b>tidak</b> meminta nomor telepon, alamat, tanggal lahir, atau data keuangan.",
       ]))}
       ${bagian("2. Untuk apa data dipakai", daftar([
