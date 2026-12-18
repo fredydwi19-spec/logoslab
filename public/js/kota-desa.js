@@ -68,9 +68,9 @@ export const YERUSALEM_KELEDAI = { x: -19, z: 14, heading: Math.PI * 0.75 };
 // ---------- Kelima kota ----------
 const betaniaFields = fieldsOf([[-70, 40, 22], [60, 50, 20], [-40, -70, 16]]);
 const betfageFields = fieldsOf([[30, 40, 24], [-50, -50, 18]]);
-const betlehemFields = fieldsOf([[75, 45, 32], [-60, 70, 20]]);
+const betlehemFields = fieldsOf([[75, 45, 32], [-60, 80, 26]]);
 const emausFields = fieldsOf([[-50, 40, 26], [50, -50, 22], [40, 60, 18]]);
-const yerikhoFields = fieldsOf([[-70, -40, 30], [70, -60, 28], [-50, 70, 26], [80, 60, 24], [0, -95, 22]]);
+const yerikhoFields = fieldsOf([[-125, -15, 24], [105, -80, 28], [-95, 100, 24], [105, 90, 24], [60, -122, 22]]);
 
 export const DESA_LIST = {
   betania: {
@@ -96,6 +96,13 @@ export const DESA_LIST = {
       { to: 'yerikho', x: 134, z: 20, arrive: [124, 18] },
     ],
     keledai: { x: -24, z: 10, heading: facing(-24, 10, 0, 0) },
+    // Suasana kampung (dibangun kota-desa-hias.js): rumah keluarga yang berbagi halaman, tungku roti, tempat
+    // pengirikan, alat pemeras zaitun, kandang domba, dan pagar batu di tepi ladang ([x, z, r] = ladang).
+    life: {
+      courtyards: 3,
+      items: [['tungku', -8, -24], ['tungku', 26, 20], ['tungku', -32, 14], ['pengirikan', -42, -30], ['pemeras', -58, 22], ['kandang', 44, 34]],
+      fences: [[-70, 40, 22], [60, 50, 20], [-40, -70, 16]],
+    },
     // Gedung permainan kota ini (soal dari Paket Soal yang projects.kota = 'betania'): Rumah Belajar (Quiz)
     // dan lingkaran diskusi (TTS). Tokoh di sini warga rekaan, bukan tokoh Alkitab.
     games: {
@@ -167,6 +174,11 @@ export const DESA_LIST = {
       { to: 'betania', x: 97, z: 91, arrive: [88, 82] },
     ],
     keledai: { x: -12, z: 9, heading: facing(-12, 9, 0, 0) },
+    life: {
+      courtyards: 2,
+      items: [['tungku', -20, 12], ['tungku', 16, -12], ['pengirikan', -30, -26], ['pemeras', -46, -36], ['kandang', 44, 12]],
+      fences: [[30, 40, 24], [-50, -50, 18]],
+    },
     games: {
       belajar: { x: -14, z: 22, teacher: { name: 'Penatua Uzi', role: 'Tua-tua kampung Betfage',
         hello: 'Dari kampung kecil ini Guru memulai perjalanan-Nya masuk ke Yerusalem. Mari kuuji ingatanmu.' } },
@@ -215,11 +227,11 @@ export const DESA_LIST = {
     verse: 'Di kota Daud telah lahir bagimu Juruselamat (Lukas 2:11)',
     outside: { name: 'Ladang Betlehem', verse: 'Di ladang-ladang ini dulu Rut memungut jelai (Rut 2:3)' },
     world: 145, map: { x0: -150, z0: -145, w: 300, h: 290 },
-    ground: makeGround({ base: 18, lumps: [[0, 0, 70, 16], [-90, -40, 50, 8], [80, 50, 40, -12]], flats: [{ x: 0, z: 0, r: 40, blend: 22 }, { x: 78, z: 42, r: 16, blend: 14 }] }),
-    village: ellipse({ x: 0, z: -2, rx: 56, rz: 42 }),
+    ground: makeGround({ base: 18, lumps: [[0, 0, 70, 16], [-90, -40, 50, 8], [80, 50, 40, -12]], flats: [{ x: 0, z: 0, r: 46, blend: 24 }, { x: 78, z: 42, r: 16, blend: 14 }] }),
+    village: ellipse({ x: 0, z: -2, rx: 66, rz: 50 }),
     garden: betlehemFields,
     plaza: { x: 0, z: 0, r: 8 },
-    houses: { n: 34, stone: 0.3 },
+    houses: { n: 50, stone: 0.3 },
     paths: {
       utara: [[0, 0], [-6, -40], [-16, -90], [-20, -133]],
       gua: [[0, 0], [20, 10], [34, 16]],
@@ -228,6 +240,17 @@ export const DESA_LIST = {
     },
     exits: [{ to: 'yerusalem', x: -20, z: -133, arrive: [-18, -122] }],
     keledai: { x: -16, z: -50, heading: facing(-16, -50, -6, -40) },
+    life: {
+      courtyards: 4,
+      items: [['tungku', -30, -12], ['tungku', 22, 32], ['tungku', -12, 38], ['tungku', 30, -36], ['pengirikan', -48, 44], ['pengirikan', 52, -30],
+        ['pemeras', -72, -20], ['kandang', 62, 62], ['kandang', -40, 60]],
+      fences: [[75, 45, 32]],
+      // Ladang gandum dan jelai di lembah (Rut 2) dan teras batu di lereng bukit
+      wheat: [[-60, 80, 40, 24, 0.3], [-98, 52, 30, 18, -0.4], [28, 96, 36, 20, 0.15], [-20, 104, 26, 16, -0.2]],
+      terraces: { radii: [70, 80, 90, 100], from: 2.3, to: 4.4 },
+      // Herodium: bukit benteng buatan Herodes, terlihat di cakrawala tenggara Betlehem
+      herodium: { x: 245, z: 205 },
+    },
     games: {
       belajar: { x: -22, z: 16, teacher: { name: 'Penatua Isai', role: 'Tua-tua kota Betlehem',
         hello: 'Betlehem memang kecil di antara kota-kota Yehuda, tetapi dari sinilah Raja itu lahir. Mari kuuji pengetahuanmu.' } },
@@ -295,6 +318,11 @@ export const DESA_LIST = {
     },
     exits: [{ to: 'yerusalem', x: 131, z: -12, arrive: [121, -11] }],
     keledai: { x: 14, z: 9, heading: facing(14, 9, 0, 0) },
+    life: {
+      courtyards: 2,
+      items: [['tungku', -26, 10], ['tungku', 14, -16], ['pengirikan', -46, -30], ['pemeras', -34, 48], ['kandang', 50, 30]],
+      fences: [[-50, 40, 26], [50, -50, 22], [40, 60, 18]],
+    },
     games: {
       belajar: { x: 14, z: 24, teacher: { name: 'Penatua Gaal', role: 'Tua-tua kampung Emaus',
         hello: 'Kleopas sudah menceritakan semuanya kepada kami. Mari kuuji, apakah engkau juga mengingatnya.' } },
@@ -340,23 +368,34 @@ export const DESA_LIST = {
     verse: 'Yerikho, kota pohon korma (Ulangan 34:3)',
     outside: { name: 'Kebun Kurma Yerikho', verse: 'Mata air yang disehatkan Nabi Elisa mengairi kebun-kebun ini (2 Raja-raja 2:21-22)' },
     world: 150, map: { x0: -155, z0: -150, w: 310, h: 300 },
-    ground: makeGround({ base: 0, tilt: [0.02, 0], lumps: [[-160, -20, 50, 22], [-130, 80, 40, 10]], flats: [{ x: 0, z: 0, r: 50, blend: 22 }], ripple: 0.5 }),
-    village: ellipse({ x: 0, z: 0, rx: 64, rz: 52 }),
+    ground: makeGround({ base: 0, tilt: [0.02, 0], lumps: [[-160, -20, 50, 22], [-130, 80, 40, 10]], flats: [{ x: 0, z: 0, r: 78, blend: 26 }, { x: -80, z: -75, r: 26, blend: 14 }], ripple: 0.5 }),
+    village: ellipse({ x: 0, z: 0, rx: 92, rz: 70 }),
     garden: yerikhoFields,
     plaza: { x: 0, z: 0, r: 9 },
-    houses: { n: 36, stone: 0.35 },
+    houses: { n: 75, stone: 0.4 },
     paths: {
       barat: [[0, 0], [-40, 2], [-90, 4], [-136, 6]],
       ara: [[0, 0], [16, -14], [24, -20]],
       zakheus: [[24, -20], [38, -26]],
       mataAir: [[0, 0], [10, -40], [16, -80]],
-      timur: [[0, 0], [50, 10], [100, 16]],
+      tell: [[16, -80], [4, -88], [-2, -90]],
+      istana: [[-60, 3], [-72, -30], [-78, -56]],
+      timur: [[0, 0], [50, 10], [100, 16], [140, 20]],
     },
     exits: [
       { to: 'betania', x: -136, z: 6, arrive: [-126, 5] },
       { to: 'yerusalem', x: -128, z: 30, path: [[-90, 4], [-128, 30]], arrive: [-118, 24] },
     ],
     keledai: { x: -20, z: 12, heading: facing(-20, 12, 0, 0) },
+    life: {
+      courtyards: 5,
+      items: [['tungku', -40, -30], ['tungku', 30, 42], ['tungku', 60, -22], ['tungku', -52, 40], ['tungku', 70, 46], ['pengirikan', 84, 52], ['pengirikan', -60, 60],
+        ['kandang', -100, 66]],
+      fences: [[-95, 100, 24], [105, 90, 24]],
+      // Kebun balsam bertembok (barang dagangan mahal Yerikho) dan pos cukai di jalan timur ke sungai Yordan
+      balsam: { x: 10, z: 96, w: 44, d: 22 },
+      cukai: { x: 96, z: 22 },
+    },
     games: {
       belajar: { x: -24, z: 28, teacher: { name: 'Penatua Akhim', role: 'Tua-tua kota Yerikho',
         hello: 'Kota pohon kurma ini pernah dikunjungi Guru. Mari kuuji apa yang engkau ketahui.' } },
@@ -381,6 +420,14 @@ export const DESA_LIST = {
         text: ['Ketika Yesus keluar dari Yerikho bersama murid-murid-Nya dan orang banyak, ada seorang pengemis yang buta bernama Bartimeus duduk di pinggir jalan.',
           'Ia berseru dan makin keras berseru walaupun banyak orang menegurnya. Yesus berhenti, memanggilnya, dan berkata: "Pergilah, imanmu telah menyelamatkan engkau!" Seketika itu juga ia melihat lalu mengikuti Yesus.'],
         quote: '"Yesus, Anak Daud, kasihanilah aku!" (Markus 10:47)' },
+      { key: 'yerikhoLama', title: 'Reruntuhan Yerikho Lama', x: -14, z: -106, r: 16, ref: 'Yosua 6:1-20; Ibrani 11:30',
+        text: ['Di samping mata air ini berdiri bukit reruntuhan Yerikho lama, kota bertembok yang dikepung bangsa Israel setelah menyeberangi sungai Yordan.',
+          'Atas perintah Tuhan, mereka mengelilingi kota itu sekali sehari selama enam hari, dan tujuh kali pada hari ketujuh, dengan para imam meniup sangkakala. Ketika bangsa itu bersorak, runtuhlah tembok kota itu. Pada zaman Yesus, kota Yerikho yang baru sudah dibangun di dataran di sebelah selatannya.'],
+        quote: '"Karena iman maka runtuhlah tembok-tembok Yerikho, sesudah kota itu dikelilingi tujuh hari lamanya." (Ibrani 11:30)' },
+      { key: 'istanaHerodes', title: 'Istana Musim Dingin Herodes', x: -80, z: -78, r: 26, ref: 'Matius 2:19-22',
+        text: ['Yerikho hangat pada musim dingin. Karena itu Herodes Agung membangun istana megah di tepi lembah ini: aula bertiang, taman, dan kolam-kolam besar yang airnya dialirkan lewat saluran dari bukit-bukit di barat.',
+          'Menurut sejarawan Yosefus, di Yerikholah Herodes jatuh sakit dan meninggal. Itulah Herodes yang dulu membunuh anak-anak di Betlehem. Setelah ia mati, Yusuf membawa Maria dan Yesus pulang dari Mesir.'],
+        quote: '"Bangunlah, ambillah Anak itu serta ibu-Nya dan berangkatlah ke tanah Israel, karena mereka yang hendak membunuh Anak itu, sudah mati." (Matius 2:20)' },
       { key: 'mataAirElisa', title: 'Mata Air Elisa', x: 16, z: -86, r: 10, ref: '2 Raja-raja 2:19-22',
         text: ['Penduduk Yerikho berkata kepada Nabi Elisa bahwa letak kota itu baik, tetapi airnya tidak baik dan tanahnya sering menyebabkan keguguran.',
           'Elisa meminta pinggan baru berisi garam, pergi ke mata air, dan melemparkan garam itu ke dalamnya sambil menyampaikan firman Tuhan. Sejak itu air di sana menjadi sehat.'],
@@ -391,6 +438,9 @@ export const DESA_LIST = {
         lines: ['Aku Zakheus. Dulu aku kaya karena memungut cukai, tetapi orang membenciku.',
           'Karena badanku pendek, aku memanjat pohon ara itu untuk melihat Yesus. Ia berhenti tepat di bawahnya dan memanggil namaku!',
           'Hari itu keselamatan datang ke rumahku. Aku berjanji memberikan setengah hartaku kepada orang miskin.'] },
+      { name: 'Yoab', role: 'Pemungut cukai', x: 96, z: 25, heading: facing(96, 25, 96, 10), ref: 'Lukas 19:2, 8',
+        lines: ['Setiap pedagang yang membawa kurma, balsam, dan barang dari seberang sungai Yordan harus membayar cukai di pos ini.',
+          'Zakheus kepala kami, para pemungut cukai Yerikho. Sejak Guru menumpang di rumahnya, ia mengembalikan empat kali lipat kepada orang yang pernah diperasnya.'] },
       { name: 'Bartimeus', role: 'Dulu pengemis buta', x: -70, z: 13, heading: facing(-70, 13, -76, 5), ref: 'Markus 10:46-52',
         lines: ['Dulu aku duduk mengemis di pinggir jalan ini. Ketika mendengar Yesus lewat, aku berseru sekuat tenaga.',
           'Yesus bertanya: "Apa yang kaukehendaki supaya Aku perbuat bagimu?" Aku menjawab: "Rabuni, supaya aku dapat melihat!" Seketika aku dapat melihat, lalu aku mengikuti Dia.'] },
@@ -404,7 +454,7 @@ export const DESA_LIST = {
           'Guru pernah bercerita tentang seorang yang dirampok di jalan ini. Seorang Samaria menolongnya, membalut lukanya, dan membawanya ke penginapan.'] },
     ],
     trees: { olives: [], palms: 'banyak' },
-    labels: [[0, -60, 'Yerikho', 'kawasan'], [16, -104, 'Mata Air Elisa', 'alam'], [-80, 26, 'Jalan ke Yerusalem', 'alam'], [80, 80, 'Kebun Kurma', 'alam']],
+    labels: [[0, -60, 'Yerikho', 'kawasan'], [40, -96, 'Mata Air Elisa', 'alam'], [-14, -132, 'Yerikho Lama', 'alam'], [-80, -112, 'Istana Herodes', 'kawasan'], [10, 118, 'Kebun Balsam', 'alam'], [96, 40, 'Pos Cukai', 'alam'], [-80, 26, 'Jalan ke Yerusalem', 'alam'], [80, 80, 'Kebun Kurma', 'alam']],
   },
 };
 export const DESA_KEYS = Object.keys(DESA_LIST);

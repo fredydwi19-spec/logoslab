@@ -10,8 +10,9 @@ import { WALKERS, MERCHANTS, PRIESTS, SHEPHERD } from './kota-warga.js?v=1'; // 
 import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, relatedAsaf, scrollListAnswer } from './kota-asaf.js?v=1'; // bank tanya-jawab Asaf di Rumah Ibadat
 // Peta kota (bentuk tanah, tembok, gerbang, kawasan, nama tempat); dipakai juga server
 import { WORLD as Y_WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, ANTONIA, HERODES, GOLGOTA, KUBUR, placeName as yPlaceName, groundHeight as yGround, heightAt as yHeightAt, insideWall as yInsideWall, stairBottom } from './kota-tempat.js?v=10';
-import { DESA_LIST, MAP_NAMES, YERUSALEM_EXITS, YERUSALEM_KELEDAI, desaPlaceName, desaSpawn, yerusalemSpawn, routeOf, travelTime } from './kota-desa.js?v=2'; // lima kota di sekitar Yerusalem
-import { buildKisah } from './kota-desa-bangun.js?v=1';
+import { DESA_LIST, MAP_NAMES, YERUSALEM_EXITS, YERUSALEM_KELEDAI, desaPlaceName, desaSpawn, yerusalemSpawn, routeOf, travelTime } from './kota-desa.js?v=3'; // lima kota di sekitar Yerusalem
+import { buildKisah } from './kota-desa-bangun.js?v=2';
+import { buildDesaLife, inReserved } from './kota-desa-hias.js?v=1'; // suasana kampung dan bangunan khas kota sekitar
 import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=11';
 import { createNehemiahWall } from './kota-tembok.js?v=11';
 import { createGatekeepers } from './kota-gerbang.js?v=7';
@@ -1483,6 +1484,7 @@ if (YER) (function walls() {
 
 // ---------- Kota sekitar: alun-alun dan tempat kisah; semua peta: jalan ke kota lain dan keledai sewaan ----------
 const EXITS = DESA ? DESA.exits : YERUSALEM_EXITS;
+let lifeReserved = []; // kawasan benda kampung (kota-desa-hias.js) yang tidak boleh ditempati rumah/pohon
 const RIDE_STAND = DESA ? DESA.keledai : YERUSALEM_KELEDAI;
 if (DESA) {
   // Alun-alun berlantai batu dengan sumur, dan papan selamat datang
@@ -1499,7 +1501,7 @@ if (DESA) {
   const welcome = label(['SELAMAT DATANG DI', DESA.name], { width: 600 });
   welcome.position.set(CENTER.x, py + 5, CENTER.z); scene.add(welcome);
   // Tempat kisah (bentuknya di kota-desa-bangun.js) dengan titik "Baca" di depannya
-  const kctx = { THREE, scene, solids, colliders, addBox, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, houseShell, stoneLook, wallLook, rockGeo, holeMat, C, lightMode, pool };
+  const kctx = { THREE, scene, solids, colliders, addBox, addLine, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, houseShell, stoneLook, wallLook, rockGeo, holeMat, C, lightMode, pool };
   DESA.kisah.forEach((k) => {
     const [x, z, yaw] = buildKisah(k, CENTER, kctx);
     doors.push({ x, z, yaw, place: { kind: 'KISAH', title: k.title, kisah: k }, region: DESA.name });
@@ -1552,6 +1554,7 @@ function freeSpot(x, z, rad, inside = true) {
   if (EXITS.some((e) => Math.hypot(x - e.x, z - e.z) < 9 + rad) || Math.hypot(x - RIDE_STAND.x, z - RIDE_STAND.z) < 4 + rad) return false;
   if (DESA && DESA.kisah.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + rad)) return false;
   if (DESA && [DESA.games.belajar, DESA.games.diskusi].some((g) => Math.hypot(x - g.x, z - g.z) < 11 + rad)) return false; // gedung permainan kota
+  if (DESA && inReserved(lifeReserved, x, z, rad)) return false;
   if (YER) {
   if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 3 + rad && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 3 + rad) return false;
   if (Math.hypot(x - TOWER.x, z - TOWER.z) < 7 + rad) return false;
@@ -1585,9 +1588,49 @@ function bake(group) {
     baked.get(o.material).push(geo);
   });
 }
+// Kota sekitar: tungku, pengirikan, pemeras zaitun, kandang, pagar ladang, dan bangunan khas (sebelum rumah dibangun)
+if (DESA) lifeReserved = buildDesaLife(DESA, { THREE, scene, colliders, addBox, addLine, surf, solid, boxGeo, worldUV, mat, label, prop, groundHeight, freeSpot, rand, mergeGeometries, lightMode });
 (function town() {
   const want = DESA ? Math.round(DESA.houses.n * (lightMode ? 0.65 : 1)) : (lightMode ? 70 : 130);
   let placed = 0;
+  // Kota sekitar: beberapa kelompok rumah keluarga besar yang mengelilingi satu halaman bersama berlantai batu,
+  // dengan tungku roti di sudutnya (tiga rumah menghadap ke halaman, sisi keempat terbuka sebagai jalan masuk)
+  const groups = DESA && DESA.life ? Math.round(DESA.life.courtyards * (lightMode ? 0.6 : 1)) : 0;
+  for (let k = 0, tries = 0; k < groups && tries < 600; tries++) {
+    const x = DESA.map.x0 + rand() * DESA.map.w, z = DESA.map.z0 + rand() * DESA.map.h;
+    if (!insideWall(x, z) || !freeSpot(x, z, 11)) continue;
+    const half = 4.2; // setengah lebar halaman
+    const hs = [[x - 9, z - 9], [x + 9, z - 9], [x + 9, z + 9], [x - 9, z + 9], [x, z]].map(([px, pz]) => groundHeight(px, pz));
+    if (Math.max(...hs) - Math.min(...hs) > 1.8) continue;
+    const y0 = hs[4], rot = rand() * Math.PI * 2, c = Math.cos(rot), sn = Math.sin(rot);
+    const toWorld = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+    const court = solid(boxGeo(half * 2 + 0.6, 1.2, half * 2 + 0.6, 2), surf('jalan', [1.05, 1.02, 0.96]), x, y0 - 0.5, z);
+    court.rotation.y = rot; court.receiveShadow = true; scene.add(court);
+    const stone = rand() < DESA.houses.stone;
+    // Rumah di belakang (menghadap +z lokal), kiri, dan kanan; semuanya menghadap halaman
+    [[0, -1, 0], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]].forEach(([sx, sz, turn], i) => {
+      const w = 5.4 + rand() * 1.6, d = 4.2 + rand() * 0.8, h = 3.4 + rand() * 1.8;
+      const off = half + d / 2 + 0.1;
+      const [hx, hz] = toWorld(sx * off, sz * off);
+      const g = new THREE.Group();
+      const look = stone ? stoneLook(rand()) : wallLook(rand());
+      houseShell(g, w, h, d, { look, shape: i === 0 ? 'loteng' : 'blok', windows: [w / 4], door: -w / 5, winSize: 0.55 });
+      g.add(solid(boxGeo(w, 4, d, 2.2), look.wall, 0, -2, 0));
+      g.position.set(hx, y0, hz); g.rotation.y = rot + turn;
+      bake(g);
+      addBox(hx, hz, w / 2 + 0.2, d / 2 + 0.2, rot + turn);
+    });
+    // Tungku roti di sudut halaman dan tempayan air
+    const [ox, oz] = toWorld(half - 1.1, -half + 1.1);
+    const dome = solid(new THREE.SphereGeometry(0.8, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2), surf('lumpur', [0.95, 0.8, 0.66]), ox, y0 - 0.05, oz);
+    dome.scale.y = 1.1; dome.castShadow = true; scene.add(dome);
+    colliders.push({ x: ox, z: oz, r: 0.9 });
+    const [jx, jz] = toWorld(-half + 1, -half + 1);
+    prop('tempayan', 0.85, jx, jz, rand() * 6);
+    colliders.push({ x: jx, z: jz, r: 0.45 });
+    lifeReserved.push({ x, z, r: half + 1 });
+    k++;
+  }
   for (let tries = 0; tries < 4000 && placed < want; tries++) {
     const x = DESA ? DESA.map.x0 + rand() * DESA.map.w : -112 + rand() * 205, z = DESA ? DESA.map.z0 + rand() * DESA.map.h : -142 + rand() * 278;
     if (DESA && !insideWall(x, z)) continue;

@@ -587,6 +587,26 @@ describe("kota sekitar Yerusalem", () => {
     expect(yerusalemSpawn("yerikho")).not.toBeNull(); // dari Yerikho tiba lewat jalan Betania
     expect(yerusalemSpawn(null)).toBeNull();
   });
+  it("suasana kampung (tungku, pengirikan, kandang) ada di peta dan tidak menimpa tempat kisah atau gedung", () => {
+    for (const k of DESA_KEYS) {
+      const d = DESA_LIST[k];
+      expect(d.life.courtyards).toBeGreaterThan(0);
+      // pemeras zaitun tidak wajib: Yerikho di lembah rendah adalah kota kurma dan balsam
+      for (const jenis of ["tungku", "pengirikan", "kandang"]) expect(d.life.items.some((i) => i[0] === jenis)).toBe(true);
+      for (const [, x, z] of d.life.items) {
+        expect(Math.hypot(x, z)).toBeLessThan(d.world - 10);
+        for (const t of d.kisah) expect(Math.hypot(x - t.x, z - t.z)).toBeGreaterThan(t.r);
+        for (const g of [d.games.belajar, d.games.diskusi]) expect(Math.hypot(x - g.x, z - g.z)).toBeGreaterThan(8);
+      }
+      for (const [x, z] of d.life.fences) expect(Math.hypot(x, z)).toBeLessThan(d.world - 2); // bagian pagar di luar batas peta otomatis tidak dibangun
+    }
+    // Yerikho kota besar: istana Herodes dan reruntuhan Yerikho lama; Betlehem: Herodium di cakrawala
+    expect(DESA_LIST.yerikho.kisah.map((t) => t.key)).toEqual(expect.arrayContaining(["istanaHerodes", "yerikhoLama"]));
+    expect(DESA_LIST.yerikho.life.balsam).toBeDefined();
+    expect(DESA_LIST.yerikho.life.cukai).toBeDefined();
+    const h = DESA_LIST.betlehem.life.herodium!;
+    expect(Math.hypot(h.x, h.z)).toBeGreaterThan(DESA_LIST.betlehem.world);
+  });
   it("waktu tempuh: keledai lebih cepat dari jalan kaki", () => {
     expect(travelTime(3, "kaki")).toBe("40 menit");
     expect(travelTime(22, "kaki")).toBe("4 jam 55 menit");

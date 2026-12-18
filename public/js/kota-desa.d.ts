@@ -14,6 +14,16 @@ export const DESA_LIST: Record<DesaKey, {
     belajar: { x: number; z: number; teacher: { name: string; role: string; hello: string } };
     diskusi: { x: number; z: number; title: string; sub: string; people: { name: string; role: string; a: number; head?: boolean; model?: string; hello: string; ask?: string[] }[] };
   };
+  life: {
+    courtyards: number;
+    items: ["tungku" | "pengirikan" | "pemeras" | "kandang", number, number][];
+    fences: [number, number, number][];
+    wheat?: [number, number, number, number, number][];
+    terraces?: { radii: number[]; from: number; to: number };
+    herodium?: { x: number; z: number };
+    balsam?: { x: number; z: number; w: number; d: number };
+    cukai?: { x: number; z: number };
+  };
   ground(x: number, z: number): number;
   village(x: number, z: number): boolean;
 }>;

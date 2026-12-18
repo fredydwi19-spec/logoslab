@@ -183,6 +183,97 @@ const BUILDERS = {
     return { doorDist: 2.8, signY: 4 };
   },
   // Mata air: kolam batu bundar (2 Raja-raja 2:21)
+  // Bukit reruntuhan Yerikho lama (Tell es-Sultan) di samping mata air: gundukan tanah dengan sisa tembok batu
+  // yang runtuh dan batu-batu besar terguling di lerengnya (Yosua 6:20)
+  yerikhoLama: (k, ctx) => {
+    const g = placed(ctx, k);
+    const earth = ctx.surf('tanah', [0.95, 0.88, 0.76]), stone = ctx.surf('tembok', [0.9, 0.85, 0.76]);
+    const mound = ctx.solid(ctx.rockGeo(13, 0.18, 6), earth, 0, -2.2, -2);
+    mound.scale.set(1.15, 0.42, 0.9); g.add(mound);
+    // Sisa tembok kota: potongan-potongan tembok berlainan tinggi melingkar di puncak bukit
+    const top = 13 * 0.42 - 2.2 - 0.6;
+    for (let i = 0; i < 14; i++) {
+      if (i % 4 === 3) continue; // tembok yang sudah runtuh sama sekali
+      const a = (i / 14) * Math.PI * 2, r = 8.6;
+      const h = 0.8 + ((i * 37) % 10) / 6;
+      const seg = ctx.solid(ctx.boxGeo(3.6, h, 0.9, 1.5), stone, Math.cos(a) * r * 1.1, top + h / 2 - 0.3, Math.sin(a) * r * 0.85 - 2);
+      seg.rotation.y = -a - Math.PI / 2; g.add(seg);
+    }
+    // Batu-batu tembok yang terguling ke lereng
+    [[-6, 6, 0.9], [4, 7.5, 1.1], [9, 4, 0.8], [-10, 2, 1.0], [1, 9.5, 0.7], [-3, 8.6, 0.6]].forEach(([x, z, sc], i) => {
+      const b = ctx.solid(ctx.boxGeo(1.4 * sc, 0.9 * sc, 1.0 * sc, 1.5), stone, x, 0.4 * sc, z);
+      b.rotation.set(0.3 * i, 0.9 * i, 0.2 * i); g.add(b);
+    });
+    ctx.colliders.push({ x: k.x - Math.sin(ctx.face) * 2, z: k.z - Math.cos(ctx.face) * 2, r: 11.5 });
+    return { doorDist: 13.5, signY: 9 };
+  },
+  // Istana musim dingin Herodes di tepi lembah: tembok keliling batu potong, aula bertiang di belakang,
+  // taman berpohon kurma, kolam renang besar, dan saluran air bertiang dari arah barat (belakang istana)
+  istanaHerodes: (k, ctx) => {
+    const g = placed(ctx, k);
+    const T = ctx.THREE, cut = ctx.surf('batu-bait'), plaster = ctx.surf('plester', [1, 0.98, 0.94]), wood = ctx.surf('kayu');
+    const sin = Math.sin(ctx.face), cos = Math.cos(ctx.face);
+    const world = (lx, lz) => [k.x + lx * cos + lz * sin, k.z - lx * sin + lz * cos];
+    // Kotak di grup (koordinat lokal) yang juga menjadi penghalang
+    const block = (w, h, d, m, lx, y, lz, solidBox = true) => {
+      g.add(ctx.solid(ctx.boxGeo(w, h, d, 2), m, lx, y, lz));
+      if (solidBox) { const [wx, wz] = world(lx, lz); ctx.addBox(wx, wz, w / 2 + 0.1, d / 2 + 0.1, ctx.face); }
+    };
+    const W = 44, D = 34, wallH = 3.4;
+    block(W, 6, D, cut, 0, -3.05, 0, false); // lantai istana (alas di lereng)
+    // Tembok keliling dengan gerbang 6 m di depan (menghadap kota)
+    block(W, wallH, 0.9, cut, 0, wallH / 2, -D / 2);
+    block(0.9, wallH, D, cut, -W / 2, wallH / 2, 0);
+    block(0.9, wallH, D, cut, W / 2, wallH / 2, 0);
+    block((W - 6) / 2, wallH, 0.9, cut, -(W + 6) / 4, wallH / 2, D / 2);
+    block((W - 6) / 2, wallH, 0.9, cut, (W + 6) / 4, wallH / 2, D / 2);
+    [-3.6, 3.6].forEach((x) => block(1.6, wallH + 1.6, 1.6, cut, x, (wallH + 1.6) / 2, D / 2));
+    // Aula bertiang di sisi belakang: dinding plester putih, deretan tiang di depan, atap datar
+    const hallZ = -D / 2 + 7.5, hallH = 6.5;
+    block(30, 0.6, 12, cut, 0, 0.3, hallZ, false);
+    block(30, hallH, 0.6, plaster, 0, hallH / 2 + 0.6, hallZ - 5.7);
+    block(0.6, hallH, 12, plaster, -14.7, hallH / 2 + 0.6, hallZ);
+    block(0.6, hallH, 12, plaster, 14.7, hallH / 2 + 0.6, hallZ);
+    for (let i = 0; i < 9; i++) {
+      const x = -13 + i * 3.25;
+      g.add(ctx.solid(ctx.worldUV(new T.CylinderGeometry(0.38, 0.45, hallH, 14), 1.5), cut, x, hallH / 2 + 0.6, hallZ + 5.6));
+      const [wx, wz] = world(x, hallZ + 5.6); ctx.colliders.push({ x: wx, z: wz, r: 0.5 });
+    }
+    g.add(ctx.solid(ctx.boxGeo(31, 0.7, 13, 2), plaster, 0, hallH + 0.95, hallZ));
+    g.add(ctx.solid(ctx.boxGeo(31.4, 0.3, 13.4, 2), ctx.mat(0xC8B08A), 0, hallH + 1.45, hallZ));
+    g.add(ctx.solid(new T.BoxGeometry(2.4, 3.6, 0.08), ctx.holeMat, 0, 2.4, hallZ - 5.35)); // pintu dalam
+    // Kolam renang besar (kanan depan) dengan tepi batu dan anak tangga
+    const poolX = 10, poolZ = 7, pw = 15, pd = 8.5;
+    block(pw + 1.6, 1.1, 0.8, cut, poolX, 0.25, poolZ - pd / 2 - 0.4);
+    block(pw + 1.6, 1.1, 0.8, cut, poolX, 0.25, poolZ + pd / 2 + 0.4);
+    block(0.8, 1.1, pd, cut, poolX - pw / 2 - 0.4, 0.25, poolZ);
+    block(0.8, 1.1, pd, cut, poolX + pw / 2 + 0.4, 0.25, poolZ);
+    const water = new T.Mesh(new T.PlaneGeometry(pw, pd), ctx.mat(ctx.C.water, { transparent: true, opacity: 0.88 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(poolX, 0.35, poolZ); g.add(water);
+    { const [wx, wz] = world(poolX, poolZ); ctx.addBox(wx, wz, pw / 2, pd / 2, ctx.face); }
+    // Taman berumput dengan pohon kurma (kiri depan)
+    const lawn = new T.Mesh(new T.PlaneGeometry(14, 10), ctx.mat(0x8E9E5C));
+    lawn.rotation.x = -Math.PI / 2; lawn.position.set(-11, 0.06, 7); lawn.receiveShadow = true; g.add(lawn);
+    [[-16, 3], [-6, 3], [-16, 11], [-6, 11]].forEach(([lx, lz], i) => {
+      const [wx, wz] = world(lx, lz);
+      const p = ctx.prop('kurma', 6.5 + (i % 2), wx, wz, i * 1.3, ctx.y + 0.05);
+      if (p) ctx.colliders.push({ x: wx, z: wz, r: 0.5 });
+    });
+    // Saluran air di atas deretan tiang batu, masuk dari belakang istana (arah lembah di barat)
+    const chanY = wallH + 2.4, piers = [];
+    for (let i = 0; i < 12; i++) {
+      const lz = -D / 2 - 3 - i * 4.2, [wx, wz] = world(-14, lz);
+      const gy = ctx.groundHeight(wx, wz) - ctx.y, h = chanY - gy;
+      if (h > 0.4) g.add(ctx.solid(ctx.boxGeo(1.1, h, 1.1, 2), cut, -14, gy + h / 2 - 0.5, lz));
+      piers.push([wx, wz]);
+    }
+    const chanLen = 12 * 4.2 + 3;
+    g.add(ctx.solid(ctx.boxGeo(1.6, 0.9, chanLen, 2), cut, -14, chanY + 0.2, -D / 2 - chanLen / 2 + 1));
+    const ch = new T.Mesh(new T.PlaneGeometry(0.9, chanLen), ctx.mat(ctx.C.water, { transparent: true, opacity: 0.85 }));
+    ch.rotation.x = -Math.PI / 2; ch.position.set(-14, chanY + 0.67, -D / 2 - chanLen / 2 + 1); g.add(ch);
+    ctx.addLine(piers[0][0], piers[0][1], piers[piers.length - 1][0], piers[piers.length - 1][1], 0.8);
+    return { doorDist: D / 2 + 3, signY: 13 };
+  },
   mataAirElisa: (k, ctx) => { ctx.pool(k.x, k.z, 7, 7, true); return { doorDist: 6, signY: 5 }; },
   // Batu penanda jalan (Lukas 24:13)
   jalanEmaus: (k, ctx) => {
