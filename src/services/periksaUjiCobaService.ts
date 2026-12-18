@@ -103,11 +103,12 @@ export async function periksaUjiCoba(): Promise<ButirPeriksa[]> {
     saran: masukanBaru ? "Buka menu Masukan." : undefined,
   });
   const terbit = n(await db.select({ n: count() }).from(projects)
-    .where(and(eq(projects.status, "PUBLISHED"), sql`${projects.id} NOT IN (SELECT ${paketSoalLama.paketId} FROM ${paketSoalLama})`)));
+    .where(and(eq(projects.status, "PUBLISHED"), sql`${projects.id} NOT IN (SELECT ${paketSoalLama.paketId} FROM ${paketSoalLama})`,
+      sql`NOT EXISTS (SELECT 1 FROM ${reviewsHistory} ra WHERE ra.project_id = ${projects.id} AND ra.status_given = 'MATERI_AWAL')`)));
   hasil.push({
     judul: `Target ${TARGET_TERBIT} paket soal dan materi terbit`,
     ok: terbit >= TARGET_TERBIT, info: true,
-    keterangan: `${terbit} dari ${TARGET_TERBIT} terbit (paket awal tidak dihitung).`,
+    keterangan: `${terbit} dari ${TARGET_TERBIT} terbit (paket awal dan materi awal tidak dihitung).`,
   });
   return hasil;
 }

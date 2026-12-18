@@ -11,6 +11,7 @@
     "db:studio": "drizzle-kit studio",
     "db:isi-bank-soal": "bun src/db/seed/isiBankSoalPb.ts",
     "db:paket-awal": "bun src/db/seed/buatPaketAwal.ts",
+    "db:materi-awal": "bun src/db/seed/buatMateriAwal.ts",
     "test": "bun test"
   },
   "devDependencies": {

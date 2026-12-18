@@ -28,8 +28,8 @@ function fromDbUtc(value: unknown): Date {
   return new Date(String(value).replace(" ", "T") + "Z");
 }
 
-// Paket awal (soal Bank lama yang dikelompokkan, tahap 8) tidak dihitung sebagai karya baru tim untuk target uji coba
-const BUKAN_PAKET_AWAL = sql`NOT EXISTS (SELECT 1 FROM reviews_history ra WHERE ra.project_id = ${projects.id} AND ra.status_given = 'PAKET_AWAL')`;
+// Paket awal (soal Bank lama yang dikelompokkan, tahap 8) dan draf materi awal (tahap 22) tidak dihitung sebagai karya baru tim untuk target uji coba
+const BUKAN_PAKET_AWAL = sql`NOT EXISTS (SELECT 1 FROM reviews_history ra WHERE ra.project_id = ${projects.id} AND ra.status_given IN ('PAKET_AWAL', 'MATERI_AWAL'))`;
 
 export async function getTrialTargets(now = new Date()) {
   const published = await db.select({ type: projects.type, n: sql<number>`count(*)` }).from(projects)

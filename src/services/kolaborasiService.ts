@@ -7,7 +7,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { APP_TIME_ZONE } from "../utils/timezone";
 import { statistikPerBentuk, soalTeratas, type BentukSoal } from "./jawabanSoalService";
 import {
-  ringkasKolaborasi, jenisLangkah, rataRata, teksLama, buatCsv, LABEL_LANGKAH,
+  ringkasKolaborasi, jenisLangkah, rataRata, teksLama, buatCsv, LABEL_LANGKAH, STATUS_KONTEN_AWAL,
   type RingkasanKolaborasi, type LangkahReview,
 } from "../utils/kolaborasi";
 
@@ -23,7 +23,7 @@ type Langkah = LangkahReview & { userId: number; name: string; feedback: string 
 export type DataProyek = {
   id: number; title: string; type: "GAME" | "MATERI"; bentuk: string; status: string; createdAt: Date | null;
   idPembuat: number; pembuat: string; idPakar: number | null; pakar: string; diskusi: number;
-  paketAwal: boolean; // paket awal dari soal Bank lama (bun run db:paket-awal): tidak ada tahap penyusunan
+  paketAwal: boolean; // paket awal dari soal Bank lama (bun run db:paket-awal) atau draf materi awal (bun run db:materi-awal): tidak ada tahap penyusunan oleh tim
   langkah: Langkah[]; ringkasan: RingkasanKolaborasi;
 };
 
@@ -71,7 +71,7 @@ export async function muatKolaborasi(filter: { idPembuat?: number; idPakar?: num
       bentuk: p.type === "GAME" ? (BENTUK_SOAL[p.gameType ?? ""] ?? "-") : `Materi ${p.materiType === "VIDEO" ? "Video" : "Teks"}`,
       idPembuat: p.idPembuat, pembuat: p.pembuat ?? "-", idPakar: p.idPakar, pakar: p.pakar ?? "-",
       diskusi: Number(chats.find((c) => c.projectId === p.id)?.n ?? 0),
-      paketAwal: langkah.some((l) => l.statusGiven === "PAKET_AWAL"),
+      paketAwal: langkah.some((l) => STATUS_KONTEN_AWAL.includes(l.statusGiven)),
       langkah, ringkasan: ringkasKolaborasi(p.createdAt, langkah),
     };
   });
@@ -234,7 +234,7 @@ export async function csvPaket(): Promise<string> {
   const rows = data.map((d) => {
     const r = d.ringkasan;
     return [
-      d.id, d.title, d.type === "GAME" ? "Paket Soal" : "Materi", d.bentuk, d.paketAwal ? "Paket awal (soal lama)" : "Baru", LABEL_STATUS[d.status] ?? d.status, d.pembuat, d.pakar,
+      d.id, d.title, d.type === "GAME" ? "Paket Soal" : "Materi", d.bentuk, d.paketAwal ? (d.type === "GAME" ? "Paket awal (soal lama)" : "Materi awal (draf)") : "Baru", LABEL_STATUS[d.status] ?? d.status, d.pembuat, d.pakar,
       waktuLokal(d.createdAt), waktuLokal(r.dikirimPertama), waktuLokal(r.terbitPertama),
       r.kirim, r.revisiPakar, r.revisiKetua, r.ditarik, d.diskusi,
       r.penyusunanJam, r.reviewPakarJam, r.putaranPakar, r.perbaikanJam, r.putaranPerbaikan,

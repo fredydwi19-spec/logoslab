@@ -18,6 +18,7 @@ describe("jenisLangkah", () => {
     expect(jenisLangkah("PAKAR", "SUBMITTED")).toBe("LAIN");
     expect(jenisLangkah("KETUA_TIM", "SUBMITTED")).toBe("LAIN");
     expect(jenisLangkah("KETUA_TIM", "PAKET_AWAL")).toBe("KIRIM"); // paket awal dari soal Bank lama
+    expect(jenisLangkah("KETUA_TIM", "MATERI_AWAL")).toBe("KIRIM"); // draf materi awal (db:materi-awal)
   });
 });
 

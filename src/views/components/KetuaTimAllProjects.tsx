@@ -244,6 +244,88 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
             this.showPreview = true;
           },
 
+          // Bacakan materi manual (sama dengan dashboard Pakar)
+          speakingIdx: null,
+          isReading: false,
+          isPaused: false,
+          
+          stopSpeech() {
+            if (window.speechSynthesis) {
+              window.speechSynthesis.cancel();
+            }
+            this.isReading = false;
+            this.isPaused = false;
+            this.speakingIdx = null;
+          },
+
+          speakSection(idx) {
+            const sections = this.activeProject?.materialSections || [];
+            const section = sections[idx];
+            if (!section) return;
+
+            if (this.speakingIdx === idx) {
+              if (this.isPaused) {
+                window.speechSynthesis.resume();
+                this.isPaused = false;
+              } else {
+                window.speechSynthesis.pause();
+                this.isPaused = true;
+              }
+              return;
+            }
+
+            window.speechSynthesis.cancel();
+            const plainText = section.content.replace(/<[^>]*>/g, '');
+            this.speakingIdx = idx;
+            this.isReading = true;
+            this.isPaused = false;
+
+            const utterance = new SpeechSynthesisUtterance(plainText);
+            utterance.lang = 'id-ID';
+            utterance.onend = () => {
+              this.speakingIdx = null;
+              this.isReading = false;
+              this.isPaused = false;
+            };
+            window.speechSynthesis.speak(utterance);
+          },
+
+          speakAllSections() {
+            const sections = this.activeProject?.materialSections || [];
+            if (sections.length === 0) return;
+            
+            if (this.isReading) {
+               this.stopSpeech();
+               return;
+            }
+
+            let currentIndex = 0;
+            this.isReading = true;
+            this.isPaused = false;
+            window.speechSynthesis.cancel();
+
+            const speakNext = () => {
+              if (currentIndex >= sections.length || !this.isReading) {
+                this.stopSpeech();
+                return;
+              }
+              
+              this.speakingIdx = currentIndex;
+              const plainText = sections[currentIndex].content.replace(/<[^>]*>/g, '');
+              const utterance = new SpeechSynthesisUtterance(plainText);
+              utterance.lang = 'id-ID';
+              
+              utterance.onend = () => {
+                currentIndex++;
+                speakNext();
+              };
+              
+              window.speechSynthesis.speak(utterance);
+            };
+
+            speakNext();
+          },
+
           applyTooltips(text) {
              if (!text) return "";
              const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -519,7 +601,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
       <!-- Preview Modal -->
       <div x-show="showPreview" style="display:none;" class="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] backdrop-blur-sm">
         <div class="bg-white rounded-3xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden relative shadow-2xl border-4 border-primary">
-          <button @click="showPreview = false" aria-label="Tutup" class="absolute top-4 right-4 sm:top-5 sm:right-6 bg-transparent border-0 cursor-pointer text-white/70 hover:text-highlight z-10 text-3xl leading-none font-black">&times;</button>
+          <button @click="showPreview = false; stopSpeech()" aria-label="Tutup" class="absolute top-4 right-4 sm:top-5 sm:right-6 bg-transparent border-0 cursor-pointer text-white/70 hover:text-highlight z-10 text-3xl leading-none font-black">&times;</button>
           <div class="bg-primary py-5 px-12 sm:p-6 sm:px-16 text-white font-black text-center uppercase tracking-widest border-b-4 border-highlight text-sm sm:text-base">
             <span x-text="activeProject?.type === 'MATERI' ? 'PREVIEW MATERI: ' : 'PREVIEW SOAL: '"></span> <span x-text="activeProject?.title" class="text-highlight"></span>
           </div>
@@ -543,27 +625,21 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
                     </style>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full" style="perspective: 1200px;">
                       <template x-for="(section, idx) in activeProject?.materialSections || []" :key="idx">
-                        <div x-data="{ flipped: false }" class="w-full relative min-h-[350px]">
+                        <div x-data="{ flipped: true }" class="w-full relative min-h-[350px]"><!-- Peninjau: semua kartu langsung terbuka, tidak perlu dibuka berurutan -->
                         
                         <!-- Front of Flashcard -->
                         <div x-show="!flipped" 
                              x-transition:leave="transition-all duration-300 ease-in"
                              x-transition:leave-start="flip-in"
                              x-transition:leave-end="flip-out"
-                             @click="if(idx <= unlockedIdx) { flipped = true; if(idx === unlockedIdx) unlockedIdx++; }"
-                             class="absolute inset-0 w-full h-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col items-center justify-center p-10 md:p-16 bg-gradient-to-br from-primary to-blue-900 text-white"
-                             :class="idx > unlockedIdx ? 'opacity-60 cursor-not-allowed grayscale' : 'cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition-transform'">
+                             @click="flipped = true"
+                             class="absolute inset-0 w-full h-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col items-center justify-center p-10 md:p-16 bg-gradient-to-br from-primary to-blue-900 text-white cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition-transform">
                            
-                           <!-- Locked Overlay -->
-                           <div x-show="idx > unlockedIdx" class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center z-20 transition-all">
-                              <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-highlight mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                              <span class="bg-primary text-white px-4 py-2 rounded-full font-bold text-sm shadow-xl border border-highlight/30">Buka kartu sebelumnya terlebih dahulu</span>
-                           </div>
 
                            <div class="relative z-10 text-center w-full flex flex-col items-center h-full justify-center">
                              <span class="inline-block bg-accent text-white px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 shadow-md" x-text="'KARTU MATERI ' + (idx + 1)"></span>
                              <h2 class="text-2xl md:text-4xl font-black text-center tracking-tight leading-tight" x-text="section.subTitle || 'Sub-Bab ' + (idx + 1)"></h2>
-                             <button x-show="idx <= unlockedIdx" class="mt-8 flex items-center justify-center gap-2 text-highlight text-sm font-bold animate-bounce bg-white/10 px-6 py-3 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/20 transition-colors">
+                             <button class="mt-8 flex items-center justify-center gap-2 text-highlight text-sm font-bold animate-bounce bg-white/10 px-6 py-3 rounded-full backdrop-blur-sm border border-white/20 hover:bg-white/20 transition-colors">
                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" /></svg>
                                Buka Kartu
                              </button>
