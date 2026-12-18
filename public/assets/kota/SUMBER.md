@@ -36,5 +36,8 @@ Pakaian zaman Alkitab (jubah, kain penutup kepala, janggut) dan warna kainnya di
 | kayu.jpg, kayu_n.jpg | Weathered Planks | https://polyhaven.com/a/weathered_planks |
 | tanah-batu.jpg, tanah-batu_n.jpg | Rocky Terrain (Amal Kumar; rumput hijau diubah menjadi rumput kering, warna dikurangi kepekatannya; diunduh 18 Des 2026) | https://polyhaven.com/a/rocky_terrain |
 | lumpur.jpg, lumpur_n.jpg | Excavated Soil Wall (Amal Kumar; diwarnai pasir oker untuk dinding rumah tanah liat; diunduh 18 Des 2026) | https://polyhaven.com/a/excavated_soil_wall |
+| rumput.jpg | Grass Ground (Charlotte Baglioni; diunduh 18 Des 2026) | https://polyhaven.com/a/grass_ground |
+| setapak.jpg, setapak_n.jpg | Rocky Trail 02 (Amal Kumar; diunduh 18 Des 2026) | https://polyhaven.com/a/rocky_trail_02 |
+| batu-lumut.jpg | Grassy Cobblestone (Dario Barresi, Charlotte Baglioni; diunduh 18 Des 2026) | https://polyhaven.com/a/grassy_cobblestone |
 
 Lisensi: Quaternius, reyshapes, MilkAndBanana, BlenderVoyage (CC0 1.0, tercantum di halaman Poly Pizza masing-masing); Poly Haven (semua aset CC0, https://polyhaven.com/license).

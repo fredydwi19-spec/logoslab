@@ -177,7 +177,7 @@ function roundRect(g, x, y, w, h, r) {
 // ---------- Tekstur foto (CC0, Poly Haven) ----------
 // UV dihitung dari ukuran benda (dalam meter), jadi satu tekstur bisa dipakai di benda besar maupun kecil tanpa melar.
 const TEX = '/public/assets/kota/textures/';
-const TEX_V = 2; // naikkan setelah mengganti isi file tekstur supaya browser tidak memakai gambar lama
+const TEX_V = 3; // naikkan setelah mengganti isi file tekstur supaya browser tidak memakai gambar lama
 const texLoader = new THREE.TextureLoader();
 const texCache = new Map();
 function tex(name, color = true) {
@@ -309,43 +309,97 @@ sky.renderOrder = -1;
 scene.add(sky);
 
 // Permukaan tanah mengikuti groundHeight (kota-tempat.js). Di bawah pelataran Bait Allah tanah diturunkan
-// supaya tidak menembus lantai pelataran. Di luar tembok tanah sedikit kehijauan (ladang dan kebun zaitun).
+// supaya tidak menembus lantai pelataran.
+// Tanah dicampur dari empat tekstur menurut kawasan (takaran per titik di atribut `splat`):
+//   bukit di luar tembok = batu (Rocky Terrain) + rumput + tanah; taman (Getsemani, Padang Gembala) = rumput + tanah;
+//   dalam kota = batu + rumput + lempeng batu berlumut. Pola acak lembut membuat campurannya berupa petak-petak alami.
+const GARDEN = { x0: GETHSEMANE.x - 10, x1: GETHSEMANE.x + 11, z0: GETHSEMANE.z - 11, z1: GETHSEMANE.z + 11 };
+const inGarden = (x, z, m = 0) => x > GARDEN.x0 - m && x < GARDEN.x1 + m && z > GARDEN.z0 - m && z < GARDEN.z1 + m;
+function hash2(i, j, s) {
+  let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+// Derau nilai halus (0..1) dengan ukuran petak `scale` meter
+function vnoise(x, z, scale, s) {
+  const fx = x / scale, fz = z / scale, i = Math.floor(fx), j = Math.floor(fz);
+  const tx = fx - i, tz = fz - j, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
+  const a = hash2(i, j, s), b = hash2(i + 1, j, s), c = hash2(i, j + 1, s), d = hash2(i + 1, j + 1, s);
+  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+}
+// Seberapa "taman" sebuah titik (0..1), dengan tepi yang melandai 6 m
+function gardenAmount(x, z) {
+  const dx = Math.max(GARDEN.x0 - x, 0, x - GARDEN.x1), dz = Math.max(GARDEN.z0 - z, 0, z - GARDEN.z1);
+  const g = 1 - Math.min(1, Math.hypot(dx, dz) / 6);
+  const p = 1 - Math.min(1, Math.max(0, Math.hypot(x - PASTURE.x, z - PASTURE.z) - 20) / 8);
+  return Math.max(g, p);
+}
+const GROUND_MIX = { // [batu, rumput, tanah, batu berlumut]
+  bukit: [1.0, 0.9, 0.7, 0], taman: [0, 1.6, 0.45, 0], kota: [0.75, 0.45, 0, 1.0]
+};
+function groundSplat(x, z) {
+  const base = insideWall(x, z) ? GROUND_MIX.kota : (() => {
+    const g = gardenAmount(x, z);
+    return GROUND_MIX.bukit.map((v, k) => v * (1 - g) + GROUND_MIX.taman[k] * g);
+  })();
+  const w = base.map((v, k) => {
+    const n = 0.65 * vnoise(x, z, 24, k + 1) + 0.35 * vnoise(x, z, 9, k + 11);
+    const t = Math.min(1, Math.max(0, (n - 0.25) / 0.5));
+    return v * (0.08 + t * t * (3 - 2 * t));
+  });
+  const sum = w[0] + w[1] + w[2] + w[3] || 1;
+  return w.map((v) => v / sum);
+}
 (function terrain() {
   const size = 1000, seg = lightMode ? 125 : 200;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   geo.translate(20, 0, 0);
   const pos = geo.attributes.position, uv = geo.attributes.uv;
-  const colors = new Float32Array(pos.count * 3);
+  const splat = new Float32Array(pos.count * 4), green = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     let h = groundHeight(x, z);
     if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 0.5 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 0.5) h = Math.min(h, TEMPLE.h - 1);
     pos.setY(i, h);
-    uv.setXY(i, x / 8, z / 8); // tanah berbatu (Rocky Terrain): satu ulangan tekstur = 8 m
-    const green = insideWall(x, z) ? 0 : Math.min(1, Math.max(0, (h + 4) / 30)) * 0.5 + 0.25;
-    colors[i * 3] = 1 - green * 0.2; colors[i * 3 + 1] = 1 - green * 0.04; colors[i * 3 + 2] = 1 - green * 0.35;
+    uv.setXY(i, x / 8, z / 8); // satu ulangan tekstur batu = 8 m (tekstur lain diatur di shader)
+    splat.set(groundSplat(x, z), i * 4);
+    // Kehijauan rumput: taman paling hijau, bukit sedikit, dalam kota hampir kering
+    green[i] = insideWall(x, z) ? 0.15 : 0.4 + 0.6 * gardenAmount(x, z);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
+  geo.setAttribute('hijau', new THREE.BufferAttribute(green, 1));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, surf('tanah-batu', [1.02, 1.0, 0.96]).clone());
-  m.material.vertexColors = true;
-  // Supaya pola tekstur tidak tampak berulang seperti ubin di bukit yang luas: tekstur dicampur dengan dirinya sendiri
-  // dalam ukuran 2,7x lebih besar dan diputar 30 derajat
-  m.material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+  const material = new THREE.MeshLambertMaterial({ map: tex('tanah-batu') });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.mapGrass = { value: tex('rumput') };
+    shader.uniforms.mapDirt = { value: tex('tanah') };
+    shader.uniforms.mapMoss = { value: tex('batu-lumut') };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nattribute float hijau;\nvarying vec4 vSplat;\nvarying float vHijau;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvHijau = hijau;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vSplat;\nvarying float vHijau;\nuniform sampler2D mapGrass;\nuniform sampler2D mapDirt;\nuniform sampler2D mapMoss;')
+      .replace('#include <map_fragment>', `
       #ifdef USE_MAP
-        vec4 texA = texture2D(map, vMapUv);
-        vec4 texB = texture2D(map, mat2(0.866, -0.5, 0.5, 0.866) * vMapUv * 0.37 + vec2(0.31, 0.17));
-        diffuseColor *= mix(texA, texB, 0.45);
+        vec2 tu = vMapUv;
+        // Batu dicampur dengan dirinya sendiri (2,7x lebih besar, diputar 30 derajat) supaya tidak tampak berulang
+        vec4 rock = mix(texture2D(map, tu), texture2D(map, mat2(0.866, -0.5, 0.5, 0.866) * tu * 0.37 + vec2(0.31, 0.17)), 0.45);
+        vec4 grass = mix(texture2D(mapGrass, tu * 2.6), texture2D(mapGrass, tu * 0.9 + vec2(0.5)), 0.4);
+        grass *= mix(vec4(1.0), vec4(0.6, 1.02, 0.36, 1.0), vHijau);
+        vec4 dirt = texture2D(mapDirt, tu * 1.6) * vec4(1.12, 1.07, 1.0, 1.0);
+        vec4 moss = texture2D(mapMoss, tu * 2.7);
+        vec4 w = vSplat / max(vSplat.x + vSplat.y + vSplat.z + vSplat.w, 0.001);
+        diffuseColor *= rock * w.x + grass * w.y + dirt * w.z + moss * w.w;
       #endif`);
   };
-  m.material.customProgramCacheKey = () => 'tanah-campur';
+  material.customProgramCacheKey = () => 'tanah-campur-6';
+  const m = new THREE.Mesh(geo, material);
   m.receiveShadow = true;
   scene.add(m);
 })();
 
-// ---------- Jalan batu ----------
+// ---------- Jalan setapak ----------
 // Jalan berupa pita yang mengikuti naik-turun tanah. Jalur yang sama dipakai warga yang berjalan.
 const P0 = [PLAZA.x, PLAZA.z];
 const [ST_W, ST_S, ST_N, ST_E] = STAIRS; // tangga barat, selatan, utara, timur ke pelataran Bait Allah
@@ -371,7 +425,6 @@ const PATHS = {
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
-const pathParts = []; // jalan setapak di luar tembok kota (tanah berbatu, tanpa batu ubin)
 const onStair = (x, z) => STAIRS.some((s) => {
   const dx = s.x2 - s.x1, dz = s.z2 - s.z1, len2 = dx * dx + dz * dz, t = ((x - s.x1) * dx + (z - s.z1) * dz) / len2;
   return t > -0.02 && t < 1.02 && Math.abs((x - s.x1) * dz - (z - s.z1) * dx) / Math.sqrt(len2) < s.w / 2 + 0.5;
@@ -389,21 +442,18 @@ function road(pts, width = 4) {
       if (k) { const b = (k - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     }
     if (onStair((x1 + x2) / 2, (z1 + z2) / 2)) continue; // tangga punya anak tangga sendiri
-    const setapak = !insideWall((x1 + x2) / 2, (z1 + z2) / 2);
-    if (setapak) for (let k = 0; k < uvs.length; k++) uvs[k] *= 2; // batu kecil seperti kerikil di jalan setapak
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    (setapak ? pathParts : roadParts).push(g);
+    roadParts.push(g);
   }
 }
 Object.values(PATHS).forEach((pts) => road(pts));
 (function () {
-  const m = new THREE.Mesh(mergeGeometries(roadParts), surf('jalan'));
+  // Jalan di dalam dan luar kota berupa jalan setapak tanah padat berkerikil (Rocky Trail 02)
+  const m = new THREE.Mesh(mergeGeometries(roadParts), surf('setapak', [1.12, 1.08, 1.02]));
   m.receiveShadow = true; scene.add(m);
-  // Jalan setapak lebih terang dari tanah di sekitarnya (tanah yang sering diinjak)
-  if (pathParts.length) { const p = new THREE.Mesh(mergeGeometries(pathParts), surf('tanah-batu', [1.32, 1.27, 1.16])); p.receiveShadow = true; scene.add(p); }
 })();
 
 // ---------- Pasar kota ----------
@@ -1331,8 +1381,6 @@ for (let i = 0; i < 600 && olives.length < (lightMode ? 16 : 30); i++) {
 }
 // Taman Getsemani ("pemerasan minyak"): kebun zaitun bertembok batu rendah di kaki Bukit Zaitun (Matius 26:36; Yohanes 18:1)
 // Tanahnya teras landai (lihat FLATS di kota-tempat.js). Tembok berlubang di tempat jalan setapak masuk dan keluar.
-const GARDEN = { x0: GETHSEMANE.x - 10, x1: GETHSEMANE.x + 11, z0: GETHSEMANE.z - 11, z1: GETHSEMANE.z + 11 };
-const inGarden = (x, z, m = 0) => x > GARDEN.x0 - m && x < GARDEN.x1 + m && z > GARDEN.z0 - m && z < GARDEN.z1 + m;
 const PRAYER_ROCK = { x: GETHSEMANE.x - 5, z: GETHSEMANE.z + 7 }; // batu tempat berdoa, "kira-kira sepelempar batu jauhnya" (Lukas 22:41)
 (() => {
   const { x0, x1, z0, z1 } = GARDEN;
