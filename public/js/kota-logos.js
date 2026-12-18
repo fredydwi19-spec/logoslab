@@ -12,7 +12,7 @@ import { ASAF_TOPICS, ASAF_QA, ASAF_GREETING, ASAF_UNKNOWN, findAsafAnswer, rela
 import { WORLD, TEMPLE, WALL, GATES, GATE_HALF, PLAZA, REGIONS, SILOAM, GETHSEMANE, PASTURE, STAIRS, IBADAT, PENYALIN, SCRIBE_HALL, LETTER_FLOOR, BREACHES, NEHEMIA_YARD, placeName, groundHeight, heightAt, insideWall, stairBottom } from './kota-tempat.js?v=9';
 import { createLetterFloor, MAX_SIDE } from './kota-lantai.js?v=10';
 import { createNehemiahWall } from './kota-tembok.js?v=10';
-import { createGatekeepers } from './kota-gerbang.js?v=5';
+import { createGatekeepers } from './kota-gerbang.js?v=6';
 import { createScholarCircle } from './kota-alim.js?v=2';
 import { createDuelArena } from './kota-duel.js?v=1';
 import { createPanduan } from './kota-panduan.js?v=1'; // panduan pemain baru (tur 5 langkah)
@@ -177,11 +177,12 @@ function roundRect(g, x, y, w, h, r) {
 // ---------- Tekstur foto (CC0, Poly Haven) ----------
 // UV dihitung dari ukuran benda (dalam meter), jadi satu tekstur bisa dipakai di benda besar maupun kecil tanpa melar.
 const TEX = '/public/assets/kota/textures/';
+const TEX_V = 2; // naikkan setelah mengganti isi file tekstur supaya browser tidak memakai gambar lama
 const texLoader = new THREE.TextureLoader();
 const texCache = new Map();
 function tex(name, color = true) {
   if (!texCache.has(name)) {
-    const t = texLoader.load(TEX + name + '.jpg');
+    const t = texLoader.load(TEX + name + '.jpg?v=' + TEX_V);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (color) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -321,14 +322,25 @@ scene.add(sky);
     let h = groundHeight(x, z);
     if (Math.abs(x - TEMPLE.x) < TEMPLE.w / 2 + 0.5 && Math.abs(z - TEMPLE.z) < TEMPLE.d / 2 + 0.5) h = Math.min(h, TEMPLE.h - 1);
     pos.setY(i, h);
-    uv.setXY(i, x / 5, z / 5);
+    uv.setXY(i, x / 8, z / 8); // tanah berbatu (Rocky Terrain): satu ulangan tekstur = 8 m
     const green = insideWall(x, z) ? 0 : Math.min(1, Math.max(0, (h + 4) / 30)) * 0.5 + 0.25;
     colors[i * 3] = 1 - green * 0.2; colors[i * 3 + 1] = 1 - green * 0.04; colors[i * 3 + 2] = 1 - green * 0.35;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, surf('tanah', [1.12, 1.07, 1.0]).clone());
+  const m = new THREE.Mesh(geo, surf('tanah-batu', [1.02, 1.0, 0.96]).clone());
   m.material.vertexColors = true;
+  // Supaya pola tekstur tidak tampak berulang seperti ubin di bukit yang luas: tekstur dicampur dengan dirinya sendiri
+  // dalam ukuran 2,7x lebih besar dan diputar 30 derajat
+  m.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec4 texA = texture2D(map, vMapUv);
+        vec4 texB = texture2D(map, mat2(0.866, -0.5, 0.5, 0.866) * vMapUv * 0.37 + vec2(0.31, 0.17));
+        diffuseColor *= mix(texA, texB, 0.45);
+      #endif`);
+  };
+  m.material.customProgramCacheKey = () => 'tanah-campur';
   m.receiveShadow = true;
   scene.add(m);
 })();
@@ -359,6 +371,7 @@ const PATHS = {
 };
 const ROADS = []; // potongan jalan lurus { x1, z1, x2, z2, w } (rumah hiasan tidak boleh menutupi jalan)
 const roadParts = [];
+const pathParts = []; // jalan setapak di luar tembok kota (tanah berbatu, tanpa batu ubin)
 const onStair = (x, z) => STAIRS.some((s) => {
   const dx = s.x2 - s.x1, dz = s.z2 - s.z1, len2 = dx * dx + dz * dz, t = ((x - s.x1) * dx + (z - s.z1) * dz) / len2;
   return t > -0.02 && t < 1.02 && Math.abs((x - s.x1) * dz - (z - s.z1) * dx) / Math.sqrt(len2) < s.w / 2 + 0.5;
@@ -376,17 +389,21 @@ function road(pts, width = 4) {
       if (k) { const b = (k - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     }
     if (onStair((x1 + x2) / 2, (z1 + z2) / 2)) continue; // tangga punya anak tangga sendiri
+    const setapak = !insideWall((x1 + x2) / 2, (z1 + z2) / 2);
+    if (setapak) for (let k = 0; k < uvs.length; k++) uvs[k] *= 2; // batu kecil seperti kerikil di jalan setapak
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    roadParts.push(g);
+    (setapak ? pathParts : roadParts).push(g);
   }
 }
 Object.values(PATHS).forEach((pts) => road(pts));
 (function () {
   const m = new THREE.Mesh(mergeGeometries(roadParts), surf('jalan'));
   m.receiveShadow = true; scene.add(m);
+  // Jalan setapak lebih terang dari tanah di sekitarnya (tanah yang sering diinjak)
+  if (pathParts.length) { const p = new THREE.Mesh(mergeGeometries(pathParts), surf('tanah-batu', [1.32, 1.27, 1.16])); p.receiveShadow = true; scene.add(p); }
 })();
 
 // ---------- Pasar kota ----------
@@ -451,25 +468,115 @@ function starMesh() {
 }
 
 // ---------- Rumah zaman Alkitab ----------
-// Dinding batu berplester, atap datar dengan tembok pembatas, pintu kayu, jendela kecil, tangga luar ke atap.
-// Kain peneduh di depan pintu memakai warna jenis game (penanda), rumah "Segera hadir" tanpa kain dan pintunya tertutup.
-function houseShell(g, w, h, d, plaster, opts = {}) {
-  g.add(solid(boxGeo(w, h, d, 2.5), plaster, 0, h / 2, 0));
-  g.add(solid(boxGeo(w + 0.2, 0.18, d + 0.2, 2.5), surf('plester2', LIME_DIM), 0, h + 0.09, 0)); // atap datar
-  const ph = 0.55, pt = 0.22;
-  g.add(solid(boxGeo(w + 0.2, ph, pt, 2.5), plaster, 0, h + ph / 2 + 0.18, d / 2 + 0.1 - pt / 2));
-  g.add(solid(boxGeo(w + 0.2, ph, pt, 2.5), plaster, 0, h + ph / 2 + 0.18, -d / 2 - 0.1 + pt / 2));
-  g.add(solid(boxGeo(pt, ph, d + 0.2, 2.5), plaster, w / 2 + 0.1 - pt / 2, h + ph / 2 + 0.18, 0));
-  g.add(solid(boxGeo(pt, ph, d + 0.2, 2.5), plaster, -w / 2 - 0.1 + pt / 2, h + ph / 2 + 0.18, 0));
-  // Jendela kecil berbingkai kayu
-  const winY = h * 0.68;
-  (opts.windows || [-w / 3, w / 3]).forEach((wx) => {
-    g.add(solid(new THREE.BoxGeometry(0.55, 0.7, 0.08), mat(0x2B2118), wx, winY, d / 2 + 0.03));
-    g.add(solid(boxGeo(0.75, 0.1, 0.14, 1), surf('kayu'), wx, winY + 0.4, d / 2 + 0.05));
+// Gaya rumah tanah liat/bata lumpur Timur Tengah: dinding tebal berplester lumpur kasar yang sedikit mengecil ke atas,
+// bingkai jendela berplester halus, ceruk segitiga di atas jendela, ujung balok kayu atap yang menonjol, atap datar.
+// Bentuk: 'blok' (satu blok), 'menara' (bagian tengah lebih tinggi dengan deretan jendela atas), 'loteng' (kamar atas
+// di atap), 'kubah' (kubah kecil di atap), 'el' (blok kedua lebih rendah di samping, denah huruf L).
+// Warna lumpur: oker, pasir, tanah tua, kapur putih; sebagian rumah tetap batu kapur Yerusalem (plester krem).
+const MUD_TONES = [[1.0, 0.96, 0.9], [1.1, 1.08, 1.02], [0.88, 0.8, 0.7], [1.24, 1.24, 1.22]];
+const HOUSE_SHAPES = ['blok', 'menara', 'loteng', 'kubah', 'el'];
+const lighter = (tone) => tone.map((c) => c * 1.02);
+const holeMat = mat(0x24190F);
+function wallLook(pick) {
+  // pick 0..1: 0-0.78 lumpur (4 warna), sisanya batu kapur
+  if (pick < 0.78) {
+    const tone = MUD_TONES[Math.floor(pick / 0.78 * MUD_TONES.length) % MUD_TONES.length];
+    return { wall: surf('lumpur', tone), trim: surf('plester2', lighter(tone)) };
+  }
+  return { wall: surf(pick < 0.9 ? 'plester' : 'plester2', pick < 0.9 ? LIME : LIME2), trim: surf('plester2', [1.1, 1.08, 1.04]) };
+}
+// Kotak yang mengecil ke atas sebesar `t` meter di tiap sisi
+function taperBox(w, h, d, t, tile = 2.2) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * t); p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * t); }
+  geo.computeVertexNormals();
+  return worldUV(geo, tile);
+}
+// Blok dinding lumpur: badan miring, pembatas atap rendah, atap datar. Mengembalikan fungsi letak permukaan depan.
+function mudBlock(g, look, w, h, d, x = 0, z = 0, y = 0) {
+  const t = Math.min(0.22, h * 0.035);
+  g.add(solid(taperBox(w, h, d, t), look.wall, x, y + h / 2, z));
+  const tw = w - 2 * t, td = d - 2 * t, ph = 0.38, pt = 0.24;
+  g.add(solid(boxGeo(tw - 0.1, 0.12, td - 0.1, 2.2), look.trim, x, y + h + 0.02, z)); // atap datar
+  [[0, td / 2 - pt / 2, tw, pt], [0, -td / 2 + pt / 2, tw, pt], [tw / 2 - pt / 2, 0, pt, td], [-tw / 2 + pt / 2, 0, pt, td]]
+    .forEach(([px, pz, sw, sd]) => g.add(solid(boxGeo(sw, ph, sd, 2.2), look.wall, x + px, y + h + ph / 2, z + pz)));
+  return (yy) => z + d / 2 - t * (yy - y) / h; // z permukaan depan pada ketinggian yy
+}
+// Jendela kecil: bingkai plester halus, lubang gelap, kisi kayu (grafik Bagus), dan ceruk segitiga di atasnya
+function mudWindow(g, look, x, y, z, size = 0.6, tri = true, rotY = 0) {
+  if (rotY) {
+    // Jendela di dinding samping/belakang: dibuat menghadap depan lalu diputar
+    const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = rotY; g.add(s);
+    mudWindow(s, look, 0, y, 0, size, tri); return;
+  }
+  g.add(solid(boxGeo(size * 1.9, size * 1.55, 0.1, 1.5), look.trim, x, y, z + 0.02));
+  g.add(solid(new THREE.BoxGeometry(size, size * 0.85, 0.06), holeMat, x, y, z + 0.06));
+  if (!lightMode) [-size / 4, size / 4].forEach((bx) => g.add(solid(boxGeo(0.05, size * 0.85, 0.05, 1), surf('kayu'), x + bx, y, z + 0.09)));
+  if (tri) {
+    const m = solid(new THREE.CylinderGeometry(size * 0.36, size * 0.36, 0.08, 3), look.trim, x, y + size * 1.25, z + 0.03);
+    m.rotation.x = Math.PI / 2; g.add(m);
+  }
+}
+// Ujung balok kayu atap yang menonjol dari dinding depan
+function beamEnds(g, xs, y, z) {
+  xs.forEach((bx) => {
+    const m = solid(new THREE.CylinderGeometry(0.07, 0.08, 0.55, 6), surf('kayu', 0x9A8A78), bx, y, z + 0.18);
+    m.rotation.x = Math.PI / 2 + 0.12; g.add(m);
   });
+}
+// Rumah lengkap. opts: shape, look, windows (posisi x jendela depan), door (posisi x pintu atau null), stairs
+function houseShell(g, w, h, d, opts = {}) {
+  const look = opts.look || wallLook(0);
+  const shape = opts.shape || 'blok';
+  const front = mudBlock(g, look, w, h, d);
+  const beams = [];
+  for (let bx = -w / 2 + 0.7; bx < w / 2 - 0.5; bx += 1.25) beams.push(bx);
+  let windows = opts.windows || [-w / 3, w / 3];
+  if (shape === 'menara') {
+    // Bagian tengah lebih tinggi dan sedikit maju, dengan pita plester berisi tiga jendela kecil (seperti rumah di foto)
+    const tw = w * 0.38, th = h + 1.4, td = d + 0.5;
+    const tf = mudBlock(g, look, tw, th, td, 0, 0.1);
+    const by = h + 0.55;
+    g.add(solid(boxGeo(tw * 0.8, 0.8, 0.1, 1.5), look.trim, 0, by, tf(by) + 0.02));
+    [-tw * 0.25, 0, tw * 0.25].forEach((wx) => g.add(solid(new THREE.BoxGeometry(0.28, 0.4, 0.06), holeMat, wx, by + 0.05, tf(by) + 0.07)));
+    beamEnds(g, [-tw * 0.3, 0, tw * 0.3], by - 0.55, tf(by - 0.55));
+    windows = windows.filter((wx) => Math.abs(wx) > tw / 2 + 0.6);
+    if (!windows.length) windows = [-(tw / 2 + (w / 2 - tw / 2) / 2), tw / 2 + (w / 2 - tw / 2) / 2];
+    beamEnds(g, beams.filter((bx) => Math.abs(bx) > tw / 2 + 0.2), h - 0.45, front(h - 0.45));
+  } else {
+    beamEnds(g, beams, h - 0.45, front(h - 0.45));
+  }
+  if (shape === 'loteng') {
+    // Kamar kecil di atap bagian belakang
+    const lw = w * 0.45, ld = d * 0.45, lh = 2.1, lx = w / 2 - lw / 2 - 0.35, lz = -d / 2 + ld / 2 + 0.35;
+    const lf = mudBlock(g, look, lw, lh, ld, lx, lz, h);
+    mudWindow(g, look, lx, h + 1.1, lf(h + 1.1), 0.45, false);
+    beamEnds(g, [lx - lw / 4, lx + lw / 4], h + lh - 0.35, lf(h + lh - 0.35));
+  }
+  if (shape === 'kubah') g.add(solid(worldUV(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 2), look.trim, -w * 0.12, h + 0.08, -d * 0.08));
+  if (shape === 'el') {
+    // Blok kedua yang lebih rendah di sisi kanan, sedikit mundur
+    const ew = opts.elW, ed = d * 0.7, eh = h * 0.72, ex = w / 2 + ew / 2 - 0.15, ez = -d * 0.15;
+    const ef = mudBlock(g, look, ew, eh, ed, ex, ez);
+    mudWindow(g, look, ex, eh * 0.55, ef(eh * 0.55), 0.5);
+    beamEnds(g, [ex - ew / 4, ex + ew / 4], eh - 0.4, ef(eh - 0.4));
+  }
+  const winY = Math.min(h * 0.55, h - 1.3);
+  windows.forEach((wx) => mudWindow(g, look, wx, winY, front(winY), opts.winSize || 0.6));
+  // Jendela kecil di dinding belakang dan samping kiri supaya rumah tidak tampak polos dari arah lain
+  const inset = (yy) => d / 2 - front(yy); // seberapa jauh dinding masuk pada ketinggian yy
+  const sideY = winY + 0.3;
+  mudWindow(g, look, w * 0.12, sideY, -d / 2 + inset(sideY), 0.42, false, Math.PI);
+  if (shape !== 'el') mudWindow(g, look, -w / 2 + inset(sideY), sideY, -d * 0.1, 0.42, false, -Math.PI / 2);
+  if (opts.door != null) {
+    // Pintu gelap dengan bingkai plester halus
+    g.add(solid(boxGeo(1.6, 2.35, 0.1, 1.5), look.trim, opts.door, 1.17, front(1.17) + 0.02));
+    g.add(solid(new THREE.BoxGeometry(1.05, 2.0, 0.06), holeMat, opts.door, 1.0, front(1.0) + 0.07));
+  }
   if (opts.stairs) {
-    // Tangga batu di sisi kanan menuju atap
-    for (let i = 0; i < 6; i++) g.add(solid(boxGeo(0.9, (i + 1) * (h / 6), 0.7, 2.5), plaster, w / 2 + 0.45, (i + 1) * (h / 12), d / 2 - 0.4 - i * 0.7));
+    // Tangga lumpur di sisi kanan menuju atap
+    for (let i = 0; i < 6; i++) g.add(solid(boxGeo(0.9, (i + 1) * (h / 6), 0.7, 2.2), look.wall, w / 2 + 0.45, (i + 1) * (h / 12), d / 2 - 0.4 - i * 0.7));
   }
 }
 const doors = []; // { x, z, yaw, place, region }
@@ -480,8 +587,9 @@ function building(place, x, z, faceX, faceZ, index) {
   const decor = place.kind === 'HIASAN';
   const soon = place.kind === 'SOON' || decor;
   const w = 6, d = 5, h = soon ? 3.6 : 4.4;
-  const plaster = surf(index % 2 ? 'plester' : 'plester2', soon && !decor ? LIME_DIM : (index % 2 ? LIME : LIME2));
-  houseShell(g, w, h, d, plaster, { stairs: !soon && index % 3 !== 1 });
+  const look = soon && !decor ? { wall: surf('plester', LIME_DIM), trim: surf('plester2', LIME_DIM) } : wallLook(((index * 37) % 100) / 100);
+  const plaster = look.wall;
+  houseShell(g, w, h, d, { look, stairs: !soon && index % 3 !== 1 });
   // Pintu kayu dengan ambang batu
   g.add(solid(boxGeo(1.5, 2.3, 0.14, 1.2), surf('kayu', soon && !decor ? 0x8A7A68 : 0xFFFFFF), 0, 1.15, d / 2 + 0.04));
   g.add(solid(boxGeo(2.1, 0.35, 0.3, 1.2), surf('tembok'), 0, 2.45, d / 2 + 0.1));
@@ -1182,8 +1290,10 @@ function bake(group) {
   let placed = 0;
   for (let tries = 0; tries < 4000 && placed < want; tries++) {
     const x = -112 + rand() * 205, z = -142 + rand() * 278;
-    const w = 4 + rand() * 3, d = 4 + rand() * 3, h = 3 + rand() * 3.2;
-    const rad = Math.hypot(w, d) / 2;
+    const w = 4.5 + rand() * 3, d = 4 + rand() * 3, h = 3.2 + rand() * 2.6;
+    const shape = HOUSE_SHAPES[Math.floor(rand() * HOUSE_SHAPES.length)];
+    const elW = 2.6 + rand() * 1.4;
+    const rad = Math.hypot(w + (shape === 'el' ? elW * 2 : 0), d) / 2;
     if (!freeSpot(x, z, rad)) continue;
     const rot = rand() * Math.PI * 2;
     const c = Math.cos(rot), sn = Math.sin(rot);
@@ -1191,16 +1301,18 @@ function bake(group) {
     const lo = Math.min(...corners), hi = Math.max(...corners);
     if (hi - lo > 2.5) continue; // terlalu curam
     const g = new THREE.Group();
-    const look = rand();
-    const plaster = look < 0.4 ? surf('plester', LIME) : look < 0.8 ? surf('plester2', LIME2) : surf('batu-bait', [1.1, 1.05, 0.98]);
-    houseShell(g, w, h, d, plaster, { windows: rand() < 0.5 ? [0] : [-w / 4, w / 4] });
-    g.add(solid(boxGeo(w, 4, d, 2.5), plaster, 0, -2, 0)); // fondasi di lereng
-    g.add(solid(new THREE.BoxGeometry(1.2, 2, 0.1), mat(0x3A2C20), w / 4, 1, d / 2 + 0.03));
-    if (rand() < 0.25) g.add(solid(worldUV(new THREE.SphereGeometry(Math.min(w, d) * 0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 2), surf('plester2', LIME2), 0, h + 0.18, 0));
+    const look = wallLook(rand());
+    // Pintu di salah satu sisi, jendela di sisi lain (rumah lebar mendapat dua jendela)
+    const doorX = (rand() < 0.5 ? -1 : 1) * w / 4;
+    const windows = w > 5.6 ? [-doorX * 0.4 - Math.sign(doorX) * 0.6, -doorX * 1.25].sort((a, b) => a - b) : [-doorX];
+    houseShell(g, w, h, d, { look, shape, elW, windows, door: shape === 'menara' ? 0 : doorX, winSize: 0.5 + rand() * 0.2 });
+    g.add(solid(boxGeo(w, 4, d, 2.2), look.wall, 0, -2, 0)); // fondasi di lereng
+    if (shape === 'el') g.add(solid(boxGeo(elW, 4, d * 0.7, 2.2), look.wall, w / 2 + elW / 2 - 0.15, -2, -d * 0.15));
     g.position.set(x, hi, z);
     g.rotation.y = rot;
     bake(g);
     addBox(x, z, w / 2 + 0.2, d / 2 + 0.2, rot);
+    if (shape === 'el') { const ox = w / 2 + elW / 2 - 0.15, oz = -d * 0.15; addBox(x + ox * c + oz * sn, z - ox * sn + oz * c, elW / 2 + 0.2, d * 0.35 + 0.2, rot); }
     placed++;
   }
   baked.forEach((list, material) => {

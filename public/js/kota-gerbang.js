@@ -43,7 +43,41 @@ function gateFrame(gate) {
 
 export function createGatekeepers({ THREE, scene, makePerson, addStander, colliders, loggedIn, toast, look }) {
   const shaftMat = new THREE.MeshLambertMaterial({ color: look.shaft });
-  const tipMat = new THREE.MeshLambertMaterial({ color: look.tip });
+  // Perlengkapan penjaga gerbang (digambar dengan bentuk sederhana, tanpa model luar): topi pelindung perunggu berjambul,
+  // rompi kulit, dan perisai bulat kayu berbingkai perunggu di lengan kiri
+  const bronzeMat = new THREE.MeshPhongMaterial({ color: 0xB08D57, specular: 0x6B5530, shininess: 40 });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x6B4A2E, side: THREE.DoubleSide });
+  const shieldMat = new THREE.MeshLambertMaterial({ color: 0x7A5232 });
+  const crestMat = new THREE.MeshLambertMaterial({ color: 0x8E2B22 });
+  function armGuard(person) {
+    const g = person.group, height = person.height || 1.75;
+    g.updateMatrixWorld(true);
+    const bone = (n) => g.getObjectByName(n);
+    const wy = (o, fb) => (o ? o.getWorldPosition(new THREE.Vector3()).y - g.position.y : fb);
+    const headBone = bone('Head'), hips = bone('Hips'), torso = bone('Torso') || bone('Neck');
+    const headY = wy(headBone, height * 0.86), hipY = wy(hips, height * 0.52);
+    const attach = (b, obj) => { g.add(obj); obj.updateMatrixWorld(true); if (b) b.attach(obj); };
+    const headR = Math.max(0.1, (height - headY) * 0.55), cy = headY + (height - headY) * 0.48;
+    const helm = new THREE.Group();
+    helm.add(new THREE.Mesh(new THREE.SphereGeometry(headR * 1.3, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), bronzeMat));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(headR * 1.3, 0.02, 6, 18), bronzeMat); rim.rotation.x = Math.PI / 2; helm.add(rim);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, headR * 2.3), crestMat); crest.position.y = headR * 1.32; helm.add(crest);
+    helm.position.set(0, cy + headR * 0.08, 0);
+    helm.traverse((o) => { o.castShadow = true; });
+    attach(headBone, helm);
+    const shoulderY = headY - 0.08, vestLen = Math.max(0.3, shoulderY - hipY - 0.04);
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.205, vestLen, 14, 1, true, -Math.PI * 0.55, Math.PI * 1.1), leatherMat);
+    vest.position.set(0, shoulderY - vestLen / 2 - 0.02, 0.01); vest.castShadow = true;
+    attach(torso, vest);
+    const shield = new THREE.Group();
+    shield.add(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.05, 22), shieldMat));
+    const srim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.025, 6, 24), bronzeMat); srim.rotation.x = Math.PI / 2; shield.add(srim);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), bronzeMat); boss.position.y = 0.03; shield.add(boss);
+    shield.rotation.z = -Math.PI / 2; shield.rotation.y = -0.35;
+    shield.position.set(0.36, hipY + 0.12, 0.08);
+    shield.traverse((o) => { o.castShadow = true; });
+    g.add(shield);
+  }
   const doors = [];
   GATES.forEach((gate) => {
     const key = GATE_KEY[gate.name];
@@ -52,12 +86,16 @@ export function createGatekeepers({ THREE, scene, makePerson, addStander, collid
     // Berdiri di sisi dalam gerbang, di samping jalan (tidak menghalangi), menghadap ke jalan masuk
     const x = gate.x + ux * (GATE_HALF + 0.5) + nx * 6.5, z = gate.z + uz * (GATE_HALF + 0.5) + nz * 6.5;
     const guard = makePerson({ model: 'pria', tunic: look.tunic, sash: look.sash, headCloth: look.headCloth, skin: look.skin, name: 'Penjaga' });
-    // Tombak di tangan kanan
+    // Tombak di tangan kanan: gagang kayu, mata perunggu berbentuk daun, dan taji di ujung bawah
     const spear = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.5, 6), shaftMat); shaft.position.y = 1.25;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 6), tipMat); tip.position.y = 2.65;
-    spear.add(shaft, tip); spear.position.set(-0.42, 0, 0.12); spear.castShadow = true;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.36, 4), bronzeMat); tip.position.y = 2.68; tip.scale.set(1, 1, 0.35);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 6), bronzeMat); collar.position.y = 2.48;
+    const butt = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 6), bronzeMat); butt.position.y = 0.02; butt.rotation.x = Math.PI;
+    spear.add(shaft, tip, collar, butt); spear.position.set(-0.42, 0, 0.12);
+    spear.traverse((o) => { o.castShadow = true; });
     guard.group.add(spear);
+    armGuard(guard);
     addStander(guard, x, z, Math.atan2(-ux * 0.8 + nx * 0.6, -uz * 0.8 + nz * 0.6));
     colliders.push({ x, z, r: 0.55 });
     const place = { kind: 'GERBANG', title: 'Penjaga ' + gate.name, gate: key, name: gate.name, sub: gate.sub };
