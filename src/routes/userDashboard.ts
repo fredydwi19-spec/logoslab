@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { db } from "../db/db";
 import { users, projects, userScores, materiReadProgress, achievements, xpLogs, gerbangAttempts, tembokRounds, kotaGameResults, quizDuels } from "../db/schema";
 import { eq, and, or, desc, sql } from "drizzle-orm";
-import { currentStreak } from "../services/streakService";
+import { streakHariIni } from "../services/streakService";
 import { getMissions } from "../services/dailyMissionService";
 import { weekStart } from "../utils/timezone";
 import { championBadges, lastWeekChampions } from "../services/weeklyChampionService";
@@ -73,7 +73,8 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
     // 3. totalXp & dailyStreak
     const [userData] = await db.select({ totalXp: users.totalXp }).from(users).where(eq(users.id, userId));
     const totalXp = userData?.totalXp || 0;
-    const dailyStreak = await currentStreak(userId);
+    const streak = await streakHariIni(userId);
+    const dailyStreak = streak.streak;
 
     // 4. resumeProject
     const [resumeData] = await db.select({
@@ -167,7 +168,9 @@ export const userDashboardRoutes = new Elysia({ prefix: "/api/user" })
         totalPlayed,
         completedCount,
         totalXp,
-        dailyStreak
+        dailyStreak,
+        hariLibur: streak.hariLibur,
+        terlindungi: streak.terlindungi
       },
       resumeProject: resumeData || null,
       recommendedProjects,

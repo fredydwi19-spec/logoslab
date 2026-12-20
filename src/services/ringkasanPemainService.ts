@@ -11,6 +11,8 @@ export type RingkasanPemain = {
   xp: number;
   streak: number;
   aktifHariIni: boolean;
+  terlindungi: boolean;
+  hariLibur: number;
   misiSelesai: number;
   misiTotal: number;
   terakhir: GedungTerakhir | null;
@@ -34,6 +36,8 @@ export async function ringkasanPemain(userId: number): Promise<RingkasanPemain> 
     xp: Number(user?.xp ?? 0),
     streak: streak.streak,
     aktifHariIni: streak.aktifHariIni,
+    terlindungi: streak.terlindungi,
+    hariLibur: streak.hariLibur,
     misiSelesai: missions.filter((m) => m.done).length,
     misiTotal: missions.length,
     terakhir: pilihGedungTerakhir({

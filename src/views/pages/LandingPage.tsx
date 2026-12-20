@@ -141,9 +141,15 @@ const renderKotakPemain = (user: any, p: RingkasanPemain) => {
                   </div>`;
   const catatanStreak = p.streak === 0
     ? "Selesaikan satu permainan hari ini untuk memulai streak."
-    : p.aktifHariIni
-      ? `Kamu sudah bermain hari ini. Datang lagi besok supaya streak jadi ${p.streak + 1} hari.`
-      : `Main hari ini supaya streak ${p.streak} harimu tidak putus.`;
+    : p.terlindungi
+      ? `Kamu sempat tidak bermain. Main hari ini, hari liburmu akan menjaga streak ${p.streak} hari.`
+      : p.aktifHariIni
+        ? `Kamu sudah bermain hari ini. Datang lagi besok supaya streak jadi ${p.streak + 1} hari.`
+        : `Main hari ini supaya streak ${p.streak} harimu tidak putus.`;
+  // Hari libur streak (src/utils/streak.ts): didapat setiap 7 hari beruntun, terpakai otomatis bila bolos
+  const catatanLibur = p.hariLibur > 0
+    ? `${p.hariLibur} hari libur tersimpan: streak tetap aman bila suatu hari kamu lupa bermain.`
+    : p.streak > 0 ? `Capai ${(Math.floor(p.streak / 7) + 1) * 7} hari beruntun untuk mendapat 1 hari libur.` : "";
   return `
             <div class="w-full max-w-lg mx-auto lg:mx-0 lg:justify-self-end bg-white text-slate-800 rounded-3xl shadow-2xl p-6">
               <div class="flex items-center gap-3">
@@ -159,6 +165,7 @@ const renderKotakPemain = (user: any, p: RingkasanPemain) => {
                 ${tile("bi-bullseye", "text-success", `${p.misiSelesai}/${p.misiTotal}`, "misi hari ini")}
               </div>
               <p class="mt-4 text-xs font-semibold rounded-xl px-3 py-2 ${p.streak > 0 && !p.aktifHariIni ? "bg-orange-50 text-orange-800" : "bg-slate-50 text-slate-600"}"><i class="bi bi-fire"></i> ${catatanStreak}</p>
+              ${catatanLibur ? `<p class="mt-2 text-xs font-semibold text-slate-500 px-1"><i class="bi bi-shield-check text-success"></i> ${catatanLibur}</p>` : ""}
               ${p.terakhir ? `
               <div class="mt-4 rounded-2xl border border-slate-100 p-4 flex items-center gap-3">
                 <div class="h-11 w-11 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-xl"><i class="bi ${ikon(p.terakhir.nama)}"></i></div>

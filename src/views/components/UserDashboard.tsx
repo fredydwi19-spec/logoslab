@@ -10,7 +10,7 @@ export const UserDashboard = ({ username }: { username: string }) => {
           return {
             loading: true,
             error: '',
-            stats: { totalPlayed: 0, completedCount: 0, totalXp: 0, dailyStreak: 0 },
+            stats: { totalPlayed: 0, completedCount: 0, totalXp: 0, dailyStreak: 0, hariLibur: 0, terlindungi: false },
             resumeProject: null,
             recommendedProjects: [],
             leaderboard: [],
@@ -234,6 +234,13 @@ export const UserDashboard = ({ username }: { username: string }) => {
               <div>
                 <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Beruntun</p>
                 <p class="text-xl font-black text-primary" x-text="stats.dailyStreak + ' Hari'"></p>
+                <!-- Hari libur streak: didapat setiap kelipatan 7 hari beruntun (maks. 2), terpakai otomatis bila bolos -->
+                <p class="text-[10px] font-bold cursor-help" :class="stats.terlindungi ? 'text-accent' : 'text-success'" x-show="stats.hariLibur > 0 || stats.terlindungi"
+                  :title="'Hari libur didapat setiap 7 hari beruntun (paling banyak 2). Bila suatu hari tidak bermain, hari libur terpakai otomatis dan streak tidak putus.'">
+                  <i class="bi bi-shield-check"></i> <span x-text="stats.terlindungi ? 'Main hari ini, hari libur menjaga streak' : stats.hariLibur + ' hari libur'"></span>
+                </p>
+                <p class="text-[10px] font-bold text-slate-400" x-show="stats.hariLibur === 0 && !stats.terlindungi && stats.dailyStreak > 0"
+                  x-text="'Hari libur di ' + (Math.floor(stats.dailyStreak / 7) + 1) * 7 + ' hari'"></p>
               </div>
             </div>
           </div>

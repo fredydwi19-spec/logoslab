@@ -19,6 +19,7 @@ export const users = mysqlTable("users", {
   interests: varchar("interests", { length: 500 }), // Tidak dipakai lagi (klasifikasi minat dihapus 16 Des 2026); kolom dibiarkan agar data lama tidak hilang
   totalXp: int("total_xp").default(0),
   currentStreak: int("current_streak").default(0),
+  hariLibur: int("hari_libur").default(0).notNull(), // sejak 21 Des 2026: hari libur streak yang tersimpan (0-2), lihat src/utils/streak.ts
   lastActiveAt: timestamp("last_active_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
