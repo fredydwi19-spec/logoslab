@@ -90,6 +90,10 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       </div>
     </div>
     <div class="pointer-events-auto flex flex-col items-end sm:flex-row gap-2">
+      <button type="button" id="kota-koleksi-open" aria-label="Koleksi Gulungan" aria-expanded="false" aria-controls="kota-koleksi" class="relative inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur hover:bg-primary-dark px-3 py-2 text-sm font-bold">
+        <i class="bi bi-journal-bookmark-fill text-highlight"></i><span class="hidden sm:inline">Koleksi</span>
+        <span id="kota-koleksi-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-highlight text-primary text-[10px] font-black leading-5 text-center"></span>
+      </button>
       <button type="button" id="kota-missions-open" aria-label="Misi harian" aria-expanded="false" aria-controls="kota-missions" class="relative inline-flex items-center gap-1.5 rounded-xl bg-primary-dark/80 backdrop-blur hover:bg-primary-dark px-3 py-2 text-sm font-bold">
         <i class="bi bi-bullseye text-highlight"></i><span class="hidden sm:inline">Misi</span>
         <span id="kota-missions-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-success text-[10px] font-black leading-5 text-center"></span>
@@ -148,6 +152,15 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
   </section>
 
   <!-- Misi harian: tiga tugas yang sama untuk semua pemain, berganti setiap hari. Kemajuan dicatat server. -->
+  <!-- Koleksi Gulungan: isi dibuat kota-koleksi.js dengan textContent -->
+  <div id="kota-koleksi" class="hidden fixed inset-0 z-30 bg-black/50 flex items-start justify-center p-3 pt-20 sm:pt-16" role="dialog" aria-modal="true" aria-labelledby="kota-koleksi-title">
+    <div class="relative w-full max-w-lg max-h-[82vh] overflow-y-auto rounded-2xl bg-primary-dark/95 backdrop-blur border border-white/10 shadow-2xl p-5 text-white">
+      <button type="button" id="kota-koleksi-close" aria-label="Tutup koleksi" class="absolute top-3 right-3 w-8 h-8 rounded-lg hover:bg-white/10"><i class="bi bi-x-lg"></i></button>
+      <h2 id="kota-koleksi-title" class="font-heading font-extrabold text-xl flex items-center gap-2"><i class="bi bi-journal-bookmark-fill text-highlight"></i> Koleksi Gulungan</h2>
+      <p class="text-xs text-white/60 mt-1">Potongan gulungan tersebar di Yerusalem dan kota-kota sekitarnya. Dekati gulungan yang berkilau untuk mengambilnya.</p>
+      <div id="kota-koleksi-body" class="mt-3"></div>
+    </div>
+  </div>
   <!-- Acara Mingguan: isi dibuat kota-acara.js dengan textContent -->
   <div id="kota-acara-panel" class="hidden fixed inset-0 z-30 bg-black/50 flex items-start justify-center p-3 pt-28 sm:pt-24" role="dialog" aria-modal="true" aria-label="Acara Mingguan">
     <div class="relative w-full max-w-md max-h-[75vh] overflow-y-auto rounded-2xl bg-primary-dark/95 backdrop-blur border border-white/10 shadow-2xl p-5 text-white">
@@ -591,7 +604,7 @@ export function KotaLogosPage({ places, playerName, loggedIn, panduanSelesai = f
       }
     }, 20000);
   </script>
-  <script type="module" src="/public/js/kota-logos.js?v=82"></script>
+  <script type="module" src="/public/js/kota-logos.js?v=85"></script>
 </body>
 </html>`;
 }

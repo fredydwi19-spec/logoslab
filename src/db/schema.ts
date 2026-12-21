@@ -622,3 +622,14 @@ export const acaraLencana = mysqlTable("acara_lencana", {
 }, (table) => ({
   unq: unique("acara_lencana_acara_user").on(table.acaraId, table.userId),
 }));
+
+// Koleksi Gulungan (tahap 38): potongan gulungan yang sudah diambil pemain di Logos World (sekali per potongan).
+// kunci = kunci potongan di public/js/kota-koleksi-data.js; gulungan lengkap memberi XP (lihat src/routes/koleksi.ts).
+export const koleksiPotongan = mysqlTable("koleksi_potongan", {
+  id: serial("id").primaryKey(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  kunci: varchar("kunci", { length: 30 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("koleksi_potongan_user_kunci").on(table.userId, table.kunci),
+}));

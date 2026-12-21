@@ -146,7 +146,8 @@ export const UserDashboard = ({ username }: { username: string }) => {
               var info = {
                 SAHABAT_WARGA: { title: 'Sahabat Warga', icon: 'bi-people-fill', detail: 'Bicara dengan semua warga Logos World' },
                 PEZIARAH: { title: 'Peziarah', icon: 'bi-geo-alt-fill', detail: 'Mengunjungi semua tempat di Logos World' },
-                PEZIARAH_GERBANG: { title: 'Peziarah Gerbang', icon: 'bi-shield-check', detail: 'Mendapat cap di keempat gerbang Logos World' }
+                PEZIARAH_GERBANG: { title: 'Peziarah Gerbang', icon: 'bi-shield-check', detail: 'Mendapat cap di keempat gerbang Logos World' },
+                PENJAGA_GULUNGAN: { title: 'Penjaga Gulungan', icon: 'bi-journal-bookmark-fill', detail: 'Mengumpulkan semua potongan Koleksi Gulungan di Logos World' }
               };
               return info[badge] || { title: badge, icon: 'bi-award-fill', detail: 'Lencana Logos World' };
             },

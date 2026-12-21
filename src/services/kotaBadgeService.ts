@@ -2,7 +2,8 @@
 // kunci unik di tabel menjamin setiap nama dan setiap lencana hanya tercatat sekali.
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { gerbangAttempts, kotaBadges, kotaDiscoveries, notifications } from "../db/schema";
+import { gerbangAttempts, koleksiPotongan, kotaBadges, kotaDiscoveries, notifications } from "../db/schema";
+import { ringkasKoleksi } from "../utils/koleksi";
 import { GATE_KEYS } from "../utils/gerbang";
 import { DISCOVERY_NAMES, badgeEarned, badgeForKind, kotaBadgeText, type DiscoveryKind, type KotaBadge } from "../utils/kotaBadges";
 
@@ -54,10 +55,13 @@ export async function recordDiscovery(userId: number, kind: DiscoveryKind, name:
 // Lencana Kota milik seorang pemain (untuk Koleksi Lencana di dashboard).
 // "Peziarah Gerbang" tidak disimpan sendiri: didapat bila keempat gerbang sudah memberi cap (tanggal = cap terakhir).
 export async function kotaBadgeList(userId: number) {
-  const list: { badge: KotaBadge | "PEZIARAH_GERBANG"; createdAt: Date | null }[] =
+  const list: { badge: KotaBadge | "PEZIARAH_GERBANG" | "PENJAGA_GULUNGAN"; createdAt: Date | null }[] =
     await db.select({ badge: kotaBadges.badge, createdAt: kotaBadges.createdAt }).from(kotaBadges).where(eq(kotaBadges.userId, userId));
   const stamps = await db.select({ gate: gerbangAttempts.gate, at: sql<string>`MIN(${gerbangAttempts.createdAt})` }).from(gerbangAttempts)
     .where(and(eq(gerbangAttempts.userId, userId), eq(gerbangAttempts.passed, true))).groupBy(gerbangAttempts.gate);
   if (stamps.length >= GATE_KEYS.length) list.push({ badge: "PEZIARAH_GERBANG", createdAt: new Date(Math.max(...stamps.map((s) => new Date(s.at).getTime()))) });
+  // "Penjaga Gulungan" juga tidak disimpan sendiri: didapat bila semua potongan Koleksi Gulungan sudah diambil (tanggal = potongan terakhir)
+  const potongan = await db.select({ kunci: koleksiPotongan.kunci, at: koleksiPotongan.createdAt }).from(koleksiPotongan).where(eq(koleksiPotongan.userId, userId));
+  if (ringkasKoleksi(potongan.map((p) => p.kunci)).semuaLengkap) list.push({ badge: "PENJAGA_GULUNGAN", createdAt: new Date(Math.max(...potongan.map((p) => new Date(p.at ?? 0).getTime()))) });
   return list;
 }

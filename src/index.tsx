@@ -58,6 +58,7 @@ import { seoRoutes } from "./routes/seo";
 import { chatReportRoutes } from "./routes/chatReports";
 import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
 import { acaraApiRoutes, acaraDashboardRoutes } from "./routes/acara";
+import { koleksiRoutes } from "./routes/koleksi";
 import { TargetAcara } from "./views/components/KetuaAcara";
 import { acaraMendatang, seninIni } from "./services/acaraService";
 import { panduanTimRoutes } from "./routes/panduanTim";
@@ -263,6 +264,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(masukanApiRoutes)
   .use(masukanDashboardRoutes)
   .use(acaraApiRoutes)
+  .use(koleksiRoutes)
   .use(acaraDashboardRoutes)
   .use(panduanTimRoutes)
   .use(akunRoutes)

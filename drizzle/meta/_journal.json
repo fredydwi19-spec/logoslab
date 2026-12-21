@@ -232,6 +232,13 @@
       "when": 1797810336017,
       "tag": "0032_hari_libur_streak",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1797810957358,
+      "tag": "0033_koleksi_gulungan",
+      "breakpoints": true
     }
   ]
 }
