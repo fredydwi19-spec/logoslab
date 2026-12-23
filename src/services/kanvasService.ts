@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../db/db";
 import { bankSoalFtb, bankSoalQuiz, bankSoalTts, bankSoalWordSearch, paketRekan, projects, rancanganCabang, rancanganPaket, rancanganSlot, users } from "../db/schema";
 import { KITAB_PB, bacaRujukan, izinKanvas, peranKanvas, tingkatUntuk, type StatusRancangan } from "../utils/kanvas";
+import { peranSunting } from "../utils/suntingBersama";
 import { gedungPaket } from "../utils/tempatPaket";
 import { jadwalPaket, keahlianTim, saranKanvas } from "./penugasanService";
 
@@ -125,4 +126,19 @@ export async function paketSebagaiRekan(userId: number) {
 export async function adalahRekan(projectId: number, userId: number) {
   const [r] = await db.select({ id: paketRekan.id }).from(paketRekan).where(and(eq(paketRekan.projectId, projectId), eq(paketRekan.userId, userId)));
   return !!r;
+}
+
+/**
+ * Hak menyimpan isi Paket Soal TTS/Word Search (aturan sama dengan editor Quiz/FTB): hanya Pembuat utama atau rekan,
+ * role dibaca dari database (bukan dari token), dan paket harus GAME dengan bentuk soal yang sesuai.
+ */
+export async function aksesMenulisPaket(projectId: number, userId: number, gameType: "CROSSWORD" | "WORD_SEARCH") {
+  const [me] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, userId));
+  if (!me) return { status: 401, error: "Unauthorized" } as const;
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project) return { status: 404, error: "Project Not Found" } as const;
+  if (project.type !== "GAME" || project.gameType !== gameType) return { status: 400, error: "Bentuk soal paket ini tidak sesuai." } as const;
+  const peran = peranSunting(project, me, project.idPembuat !== me.id && await adalahRekan(projectId, me.id));
+  if (!peran) return { status: 403, error: "Hanya Pembuat utama atau rekan paket ini yang bisa menyimpan soalnya." } as const;
+  return { project, me } as const;
 }

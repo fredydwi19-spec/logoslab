@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { users } from "../db/schema";
-import { adalahRekan } from "../services/kanvasService";
+import { adalahRekan, aksesMenulisPaket } from "../services/kanvasService";
+import { sameOrigin } from "../utils/sameOrigin";
 import { naikkanVersi, versiIsi } from "../services/suntingBersama";
 import { versiDaftar } from "../utils/suntingBersama";
 import { db } from "../db/db";
@@ -76,12 +77,15 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
     };
   })
   // Save/Update Questions
-  .post("/:projectId/questions", async ({ params: { projectId }, body, user }) => {
-    if (user.role !== "PEMBUAT_GAME" && user.role !== "KETUA_TIM") {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
-    }
-
+  .post("/:projectId/questions", async ({ params: { projectId }, body, user, request }) => {
+    // Hak menulis sama dengan editor Quiz: permintaan dari situs ini sendiri, lalu hanya Pembuat utama atau rekan paket
+    // (role dibaca dari database; Ketua Tim dan Pakar tidak menulis isi paket)
+    if (!sameOrigin(request)) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
     const pid = Number(projectId);
+    const akses = await aksesMenulisPaket(pid, Number(user?.id), "CROSSWORD");
+    if ("error" in akses) return new Response(JSON.stringify({ error: akses.error }), { status: akses.status });
+    const { project } = akses;
+
     // Tim hanya mengirim petunjuk, jawaban, penjelasan, dan tingkat; letak kotak & nomor disusun server
     const { clues, difficulty } = body as any;
     if (!(difficulty in POINTS_PER_ITEM)) {
@@ -89,16 +93,6 @@ export const crosswordRoutes = new Elysia({ prefix: "/api/crossword" })
     }
     const layout = checkAndBuildCrossword(clues);
     if (!layout.ok) return new Response(JSON.stringify({ error: layout.error }), { status: 400 });
-
-    // Check project status
-    const [project] = await db.select().from(projects).where(eq(projects.id, pid));
-    if (!project) return new Response(JSON.stringify({ error: "Project Not Found" }), { status: 404 });
-    
-    // Otoritas check
-    // Pembuat utama atau rekan paket (Studio Paket tahap 2)
-    if (user.role === "PEMBUAT_GAME" && project.idPembuat !== user.id && !(await adalahRekan(pid, Number(user.id)))) {
-        return new Response(JSON.stringify({ error: "Forbidden: Not your project" }), { status: 403 });
-    }
 
     const minLevel = firstEditableLevel(project);
     if (minLevel === null) {
