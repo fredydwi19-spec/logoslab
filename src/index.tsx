@@ -4,6 +4,7 @@ import { Elysia, t } from "elysia";
 import { staticPlugin } from "@elysiajs/static";
 import { jwt } from "@elysiajs/jwt";
 import { userRoutes } from "./routes/users";
+import { isProjectTeam } from "./utils/level";
 import { authRoutes } from "./routes/auth";
 import { projectRoutes } from "./routes/projects";
 import { wordSearchRoutes } from "./routes/word_search";
@@ -762,8 +763,10 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }
     // Materi yang belum terbit hanya boleh dibuka akun tim (peran dicek dari database); pemain dan tamu mendapat 404
     if (project.status !== "PUBLISHED") {
-      const [viewer] = user ? await db.select({ role: users.role }).from(users).where(eq(users.id, Number((user as any).id))) : [];
-      if (!viewer || viewer.role === "USER") {
+      // Materi draf hanya untuk tim materi itu (Ketua Tim, Pembuat, Pakar-nya), sama dengan API isi materi;
+      // role dibaca dari database
+      const [viewer] = user ? await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, Number((user as any).id))) : [];
+      if (!viewer || !isProjectTeam(viewer, project)) {
         return balasanHalamanError(404, "Materi ini tidak ada atau belum diterbitkan. Cari materi lain di Rumah Ibadat, Logos World.");
       }
     }
