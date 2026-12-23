@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { BUKU_PANDUAN, PANDUAN_TIM, babUntukPeran, panduanUntuk } from "../utils/panduanTim";
 import { PanduanTim, tombolPanduan } from "../views/components/PanduanTim";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { FOTO_PANDUAN, dataFotoPanduan, fotoUntukBab } from "../utils/panduanFoto";
 
 describe("panduan tim", () => {
   test("setiap peran tim punya panduan berisi langkah", () => {
@@ -68,5 +69,31 @@ describe("panduan tim", () => {
     expect(t).toContain('href="/dashboard/panduan#kanvas"');
     expect(t).not.toContain("<script>");
     expect(t).not.toContain("<i>x</i>");
+  });
+});
+
+describe("screenshot buku panduan", () => {
+  test("setiap foto menuju bab yang ada, punya resep, file gambar, dan penanda yang lengkap", () => {
+    const resep = readFileSync("src/alat/fotoPanduan.ts", "utf8");
+    const data = dataFotoPanduan();
+    const ids = BUKU_PANDUAN.map((b) => b.id);
+    for (const f of FOTO_PANDUAN) {
+      expect(ids).toContain(f.bab);
+      expect(resep.includes(`"${f.id}": async`) || resep.includes(`  ${f.id}: async`)).toBe(true);
+      const d = data[f.id];
+      expect(d).toBeDefined();
+      expect(existsSync(`public/assets/panduan/${f.id}.webp`)).toBe(true);
+      expect(d!.penanda.length).toBe(f.penanda.length);
+      for (const t of d!.penanda) { expect(t.x).toBeGreaterThanOrEqual(0); expect(t.x).toBeLessThanOrEqual(100); expect(t.y).toBeGreaterThanOrEqual(0); expect(t.y).toBeLessThanOrEqual(100); }
+    }
+  });
+
+  test("foto tampil di babnya dengan penanda bernomor", () => {
+    const html = PanduanTim({ panduan: PANDUAN_TIM.PAKAR, periksa: null });
+    for (const f of FOTO_PANDUAN) expect(html).toContain(`/public/assets/panduan/${f.id}.webp`);
+    const kanvas = html.slice(html.indexOf('id="kanvas"'), html.indexOf('id="menulis-bersama"'));
+    expect(kanvas).toContain("kanvas.webp");
+    expect(kanvas).toContain('loading="lazy"');
+    expect(fotoUntukBab("kanvas")[0]!.penanda.length).toBe(4);
   });
 });

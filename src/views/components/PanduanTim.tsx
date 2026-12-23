@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../utils/html";
 import { BUKU_PANDUAN, type BabPanduan, type BlokPanduan, type LangkahPanduan, type PanduanPeran } from "../../utils/panduanTim";
 import type { ButirPeriksa } from "../../services/periksaUjiCobaService";
+import { fotoUntukBab } from "../../utils/panduanFoto";
 
 // Buku Panduan tim (tahap 12, diperluas 23 Des 2026): daftar isi di samping (dilipat di HP), kotak cari, dan bab-bab
 // dengan id (#kanvas, #uji-main, ...) yang dituju tombol "?" di halaman tim. Bab peran yang login ditandai "Peranmu".
@@ -67,6 +68,29 @@ function renderBlok(b: BlokPanduan): string {
   }
 }
 
+const bulatan = (n: number, besar = false) =>
+  `<span class="${besar ? "h-7 w-7 text-xs ring-2 ring-white shadow-md" : "h-5 w-5 text-[10px]"} shrink-0 rounded-full bg-accent text-white font-black flex items-center justify-center">${n}</span>`;
+
+/** Screenshot bab: gambar dengan penanda bernomor (letak dari foto.json), keterangan, dan arti tiap penanda. */
+function renderFoto(bab: string) {
+  return fotoUntukBab(bab).map((f) => {
+    const src = `/public/assets/panduan/${encodeURIComponent(f.id)}.webp?v=${encodeURIComponent(f.data.diperbarui)}`;
+    return `
+    <figure class="space-y-3">
+      <a href="${src}" target="_blank" rel="noopener" title="Buka gambar ukuran penuh" class="relative block">
+        <img src="${src}" alt="${escapeHtml(f.judul)}" width="${f.data.lebar}" height="${f.data.tinggi}" loading="lazy" decoding="async"
+          class="block w-full h-auto rounded-xl border border-slate-200 bg-page shadow-sm">
+        ${f.data.penanda.map((t, i) => `<span class="absolute -translate-x-1/2 -translate-y-1/2" style="left:${Number(t.x)}%;top:${Number(t.y)}%">${bulatan(i + 1, true)}</span>`).join("")}
+        <span class="absolute right-2 bottom-2 rounded-lg bg-primary/80 text-white text-[10px] font-bold px-2 py-1"><i class="bi bi-arrows-fullscreen"></i> Perbesar</span>
+      </a>
+      <figcaption class="text-sm text-slate-600">
+        <p class="font-bold text-slate-700"><i class="bi bi-image text-accent"></i> ${escapeHtml(f.judul)}</p>
+        <ol class="mt-2 grid gap-1.5 sm:grid-cols-2">${f.penanda.map((t, i) => `<li class="flex items-start gap-2">${bulatan(i + 1)}<span>${teksAman(t)}</span></li>`).join("")}</ol>
+      </figcaption>
+    </figure>`;
+  }).join("");
+}
+
 function renderBab(bab: BabPanduan, peranku: boolean) {
   return `
     <section id="${escapeHtml(bab.id)}" data-bab class="scroll-mt-24 bg-white rounded-2xl border ${peranku ? "border-accent/50" : "border-slate-200"} shadow-sm p-5 md:p-6 space-y-5">
@@ -76,6 +100,7 @@ function renderBab(bab: BabPanduan, peranku: boolean) {
           ${peranku ? `<span class="px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-black uppercase tracking-widest">Peranmu</span>` : ""}</h2>
         <p class="text-slate-600 mt-2 text-sm">${teksAman(bab.ringkas)}</p>
       </header>
+      ${renderFoto(bab.id)}
       ${bab.blok.map(renderBlok).join("")}
     </section>`;
 }

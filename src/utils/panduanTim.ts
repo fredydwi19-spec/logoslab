@@ -39,7 +39,7 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
       { judul: "Kirim ke Pakar", isi: ["Klik **KIRIM KE PAKAR**. Minimal satu sub-bab harus berisi teks.", "Setelah dikirim, materi tidak bisa diubah sampai ada catatan revisi."] },
       { judul: "Kerjakan revisi", isi: ["Kalau statusnya **Revisi dari Pakar** atau **Revisi dari Ketua**, baca catatan revisi, perbaiki, lalu kirim lagi. Kirim ulang kembali ke Pakar dulu."] },
     ],
-    tips: ["Pakai **Diskusi Proyek** untuk bertanya kepada Pakar atau Ketua Tim.", "Materi yang terbit muncul di Rumah Ibadat (Logos World) dan di menu **Materi Belajar** pemain.", "Materi yang belum terbit hanya bisa dibuka kamu, Pakar materi itu, dan Ketua Tim."],
+    tips: ["Pakai **Diskusi Proyek** untuk bertanya kepada Pakar atau Ketua Tim.", "Materi yang terbit muncul di Rumah Ibadat (Logos World) dan di menu **Materi Belajar** pemain.", "Materi yang belum terbit hanya bisa dibuka kamu, Pakar materi itu, dan Ketua Tim.", "Langkah di atas untuk jenis materi **Materi Teks Manual (Sub-Bab + Glosarium)**. Untuk jenis Teks (PDF/PPT/Gambar) atau Video, unggah filenya di kotak **Pilih file atau tarik ke sini**."],
   },
   PAKAR: {
     peran: "PAKAR",

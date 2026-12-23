@@ -27,6 +27,7 @@ File ini berisi aturan bagi AI coding agent (Claude Code, Cursor, Codex) yang be
 - Semua halaman wajib responsif (bisa dipakai di HP).
 - Perubahan struktur database lewat migration, bukan diubah langsung.
 - Tampilkan `name` (nama tampilan) kepada pengguna, bukan `username`. `username` hanya dipakai untuk login (huruf kecil tanpa spasi). Tampilkan email asli dari database, jangan dikarang.
+- Bila mengubah tampilan halaman tim yang difoto di Buku Panduan (daftar di `src/utils/panduanFoto.ts`), jalankan `bun run panduan:foto` dan commit gambar barunya. Bila perintah itu gagal dengan "Elemen tidak ditemukan", perbarui resepnya di `src/alat/fotoPanduan.ts`.
 - Setiap pekerjaan yang selesai wajib dicatat di dokumen `docs/` yang relevan pada commit yang sama: fitur dan progres di `PRD.md`, struktur/keamanan di `ARCHITECTURE.md`, tampilan di `DESIGN_SYSTEM.md`, aturan kerja di file ini.
 
 ## 06 Keamanan (berdasarkan OWASP Top 10:2025)
@@ -59,6 +60,7 @@ bun run db:isi-bank-soal          # Isi Bank Soal Quiz, FTB, TTS & Word Search d
 bun run db:paket-awal             # Kelompokkan soal Bank lama menjadi paket awal per tema dan kirim ke Pakar (--cek = hanya lihat rencana)
 bun run db:materi-awal            # Buat 8 draf materi awal Rumah Ibadat (bantuan AI) dan kirim ke Pakar (--cek = hanya lihat rencana)
 bun run db:paket-kota             # Buat paket Quiz & TTS untuk gedung 5 kota sekitar Yerusalem (bantuan AI) dan kirim ke Pakar (--cek = hanya lihat rencana)
+bun run panduan:foto              # Foto ulang screenshot Buku Panduan dengan data contoh (server lokal harus berjalan; --hanya=kanvas,… untuk sebagian)
 bun test                          # Jalankan tes
 bunx tsc --noEmit                 # Cek error TypeScript
 ```
