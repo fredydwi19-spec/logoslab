@@ -4,6 +4,7 @@
 import { KITAB_PB } from "../../utils/kanvas";
 import { escapeHtml } from "../../utils/html";
 import { APP_TIME_ZONE } from "../../utils/timezone";
+import { tombolPanduan } from "./PanduanTim";
 
 const input = "w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-primary";
 const label = "block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1";
@@ -139,6 +140,7 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
       <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Kanvas Rancangan</h2>
       <p class="text-xs md:text-sm text-white/70 mt-1">Susun kerangka paket bersama: bagian Alkitab, slot soal, lalu bagi tugas menulisnya.</p>
     </div>
+    <span class="ml-auto">${tombolPanduan("kanvas", "Panduan Kanvas Rancangan", { gelap: true })}</span>
   </div>
 
   <div x-show="memuat" class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500"><i class="bi bi-arrow-repeat animate-spin inline-block"></i> Memuat kanvas…</div>
@@ -175,7 +177,7 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
 
       <div x-show="d.jadwal" class="space-y-2">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="text-[11px] font-bold uppercase tracking-widest text-slate-500"><i class="bi bi-calendar-week"></i> Jadwal mundur</p>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-slate-500"><i class="bi bi-calendar-week"></i> Jadwal mundur ${tombolPanduan("penugasan-cerdas", "Cara jadwal mundur dihitung")}</p>
           <p class="text-[11px] text-slate-500">Tenggat paket: <b class="text-primary" x-text="d.jadwal && tgl(d.jadwal.tenggat)"></b>
             <span x-show="d.jadwal && !d.jadwal.terbit" x-text="d.jadwal && '(' + sisa(d.jadwal.tenggat) + ')'"></span></p>
         </div>

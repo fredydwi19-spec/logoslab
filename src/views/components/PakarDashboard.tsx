@@ -4,6 +4,7 @@ import { ProjectHeader } from "./ProjectHeader";
 import { TempatPaketScript, LencanaTempat } from "./TempatPaket";
 import { PaginasiBar } from "./Paginasi";
 import { PreviewSoalPeninjau } from "./PreviewSoalPeninjau";
+import { tombolPanduan } from "./PanduanTim";
 
 export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analytics, acaraHtml = "" }: {
  myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any, acaraHtml?: string }) => {
@@ -363,6 +364,7 @@ export const PakarDashboard = ({ myProjects, publishedProjects, allUsers, analyt
       <div class="bg-primary p-6 border-b-4 border-highlight flex items-center justify-between">
         <div class="flex items-center gap-4">
           <h2 class="text-lg md:text-xl font-bold text-white uppercase tracking-widest leading-tight" x-text="activeProject ? 'Review Proyek' : (menuTab === 'dashboard' ? 'DASHBOARD ANALITIK' : 'PEMERIKSAAN & PENYELARASAN MATERI')"></h2>
+          ${tombolPanduan("pakar", "Panduan Pakar", { gelap: true })}
         </div>
       </div>
 

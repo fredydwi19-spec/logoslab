@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { PANDUAN_TIM, panduanUntuk } from "../utils/panduanTim";
-import { PanduanTim } from "../views/components/PanduanTim";
+import { BUKU_PANDUAN, PANDUAN_TIM, babUntukPeran, panduanUntuk } from "../utils/panduanTim";
+import { PanduanTim, tombolPanduan } from "../views/components/PanduanTim";
+import { readdirSync, readFileSync } from "node:fs";
 
 describe("panduan tim", () => {
   test("setiap peran tim punya panduan berisi langkah", () => {
@@ -27,7 +28,7 @@ describe("panduan tim", () => {
 
   test("halaman meng-escape isi dan menampilkan daftar periksa hanya bila ada", () => {
     const tanpa = PanduanTim({ panduan: PANDUAN_TIM.PAKAR, periksa: null });
-    expect(tanpa).not.toContain("Daftar periksa");
+    expect(tanpa).not.toContain("Daftar periksa sebelum uji coba");
     const dengan = PanduanTim({
       panduan: PANDUAN_TIM.KETUA_TIM,
       periksa: [
@@ -39,5 +40,33 @@ describe("panduan tim", () => {
     expect(dengan).toContain("1 dari 2 siap");
     expect(dengan).not.toContain("<script>x</script>");
     expect(dengan).toContain("&lt;script&gt;");
+  });
+
+  test("buku panduan: id bab unik, dan setiap tombol ? menuju bab yang ada", () => {
+    const ids = BUKU_PANDUAN.map((b) => b.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const dir = "src/views/components";
+    const tujuan = readdirSync(dir).flatMap((f) => [...readFileSync(`${dir}/${f}`, "utf8").matchAll(/tombolPanduan\("([a-z-]+)"/g)].map((m) => m[1]!));
+    expect(tujuan.length).toBeGreaterThan(8);
+    for (const t of tujuan) expect(ids).toContain(t);
+  });
+
+  test("bab peran ditandai Peranmu dan semua bab tampil untuk setiap peran", () => {
+    expect(babUntukPeran("PAKAR")).toBe("pakar");
+    expect(babUntukPeran("USER")).toBe("gambaran");
+    const html = PanduanTim({ panduan: PANDUAN_TIM.PAKAR, periksa: null });
+    for (const b of BUKU_PANDUAN) expect(html).toContain(`id="${b.id}"`);
+    expect(html.match(/>Peranmu</g)?.length).toBe(1);
+    expect(html).toContain('href="#pakar"');
+  });
+
+  test("teks tebal dibuat setelah escape, dan tombol ? aman", () => {
+    const html = PanduanTim({ panduan: PANDUAN_TIM.KETUA_TIM, periksa: null });
+    expect(html).toContain("<b class=\"font-bold text-slate-800\">SETUJUI &amp; PUBLISH</b>");
+    expect(html).not.toContain("**");
+    const t = tombolPanduan("kanvas", 'a"><script>', { teks: "<i>x</i>" });
+    expect(t).toContain('href="/dashboard/panduan#kanvas"');
+    expect(t).not.toContain("<script>");
+    expect(t).not.toContain("<i>x</i>");
   });
 });

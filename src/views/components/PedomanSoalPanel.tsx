@@ -1,3 +1,4 @@
+import { tombolPanduan } from "./PanduanTim";
 // Kotak "Pedoman Soal" di editor Paket Soal: menampilkan pedoman bentuk soal dan memeriksa isi paket langsung saat diketik.
 // Aturannya dari public/js/pedoman-soal.js, sama dengan yang diperiksa server saat paket dikirim ke Pakar.
 export const PedomanSoalScript = () => `
@@ -70,6 +71,7 @@ export const PedomanSoalPanel = (typeExpr: string, itemsExpr: string) => `
           </template>
         </ul>
         <p x-show="errors.length" class="text-[10px] font-bold text-slate-400">Yang merah wajib diperbaiki sebelum paket bisa dikirim ke Pakar. Saran oranye boleh dilewati.</p>
+        <p>${tombolPanduan("pedoman-soal", "Panduan bentuk soal", { teks: "Penjelasan setiap bentuk soal" })}</p>
       </div>
     </div>
   </div>

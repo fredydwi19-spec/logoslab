@@ -1,5 +1,6 @@
 import { ProjectHeader } from "./ProjectHeader";
 import { PaginasiBar } from "./Paginasi";
+import { tombolPanduan } from "./PanduanTim";
 
 export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers, analytics }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any }) => {
   const myProjectsJson = JSON.stringify(myProjects).replace(/</g, '\\u003c');
@@ -314,6 +315,7 @@ export const PembuatMateriDashboard = ({ myProjects, publishedProjects, allUsers
         <div class="flex items-center gap-4">
           <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="h-12 w-auto object-contain bg-white p-1 rounded shadow-sm" onerror="this.style.display='none'"/>
           <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight" x-text="activeProject ? 'Workspace Produksi Materi' : (menuTab === 'dashboard' ? 'Dashboard Analitik' : 'Manajemen Proyek')">Workspace Konten</h2>
+          ${tombolPanduan("pembuat-materi", "Panduan Pembuat Materi", { gelap: true })}
         </div>
         <div class="flex items-center gap-4">
            <div class="flex gap-2" x-show="!activeProject && menuTab === 'projects'">

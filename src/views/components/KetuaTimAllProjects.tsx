@@ -7,6 +7,7 @@ import { PaginasiBar } from "./Paginasi";
 import { PreviewSoalPeninjau } from "./PreviewSoalPeninjau";
 import { escapeHtml } from "../../utils/html";
 import { PILIHAN_TEMPAT } from "../../utils/tempatPaket";
+import { tombolPanduan } from "./PanduanTim";
 
 export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris = [], pakars = [] }: { allProjects: any[], pembuatGames: any[], pembuatMateris?: any[], pakars?: any[] }) => {
   const allProjectsJson = JSON.stringify(allProjects).replace(/</g, '\\u003c');
@@ -509,6 +510,7 @@ export const KetuaTimAllProjects = ({ allProjects, pembuatGames, pembuatMateris 
         <div class="flex items-center gap-4">
           <img src="/public/assets/Logo-LogosLAB.png" alt="Logos LAB" class="h-12 w-auto object-contain bg-white p-1 rounded shadow-sm" onerror="this.style.display='none'"/>
           <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Manajemen Paket Soal & Materi</h2>
+          ${tombolPanduan("ketua", "Panduan Ketua Tim", { gelap: true })}
         </div>
         <div class="flex flex-wrap items-center gap-3 md:gap-4">
           <button @click="openCreateModal('GAME')" class="flex-1 md:flex-none bg-accent hover:bg-accent-hover text-white px-4 py-3 md:px-6 rounded-xl text-xs md:text-sm font-bold transition-all transform hover:scale-105 shadow-lg uppercase tracking-widest">

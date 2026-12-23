@@ -3,6 +3,7 @@ import { ACARA_BONUS_XP, ACARA_PAKET_MAKS, ACARA_SOAL_MIN, TEMPAT_ACARA, statusA
 import { NAMA_BENTUK } from "../../utils/tempatPaket";
 import type { Acara } from "../../services/acaraService";
 import type { PaketPilihan } from "../../utils/paketKota";
+import { tombolPanduan } from "./PanduanTim";
 
 // Halaman Ketua Tim: Acara Mingguan Logos World (tahap 36). Nama, tema, dan catatan ditulis pengguna, jadi wajib di-escape.
 const STATUS_STYLE = {
@@ -59,6 +60,7 @@ const header = (judul: string, sub: string) => `
       <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">${judul}</h2>
       <p class="text-xs md:text-sm text-white/70 mt-1">${sub}</p>
     </div>
+    <span class="ml-auto">${tombolPanduan("acara-mingguan", "Panduan Acara Mingguan", { gelap: true })}</span>
   </div>`;
 
 function kartu(a: Acara, seninIni: string, stat: { pemain: number; lencana: number } | undefined) {

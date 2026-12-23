@@ -3,6 +3,7 @@
 import { escapeHtml } from "../../utils/html";
 import { APP_TIME_ZONE } from "../../utils/timezone";
 import type { RingkasanSoal } from "../../utils/ujiMain";
+import { tombolPanduan } from "./PanduanTim";
 
 type Sesi = { id: number; kode: string; createdAt: Date | null; selesaiAt: Date | null; oleh: string | null; pemain?: number };
 
@@ -79,6 +80,7 @@ export function UjiMainLaporan({ project, laporan, bolehMain, kembali }: {
       <h2 class="text-xl md:text-2xl font-bold text-white tracking-tight leading-tight">Laporan Uji Main</h2>
       <p class="text-xs md:text-sm text-white/70 mt-1">Tim memainkan paket di Menara Pantau; hasil dan catatan bertanda <i class="bi bi-flag-fill text-highlight"></i> per soal ada di sini.</p>
     </div>
+    <span class="ml-auto">${tombolPanduan("uji-main", "Panduan Uji Main Bersama", { gelap: true })}</span>
   </div>
 
   <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5 space-y-4">

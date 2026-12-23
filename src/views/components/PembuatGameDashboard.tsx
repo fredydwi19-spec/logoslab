@@ -7,6 +7,7 @@ import { ProjectHeader } from "./ProjectHeader";
 import { TempatPaketScript, LencanaTempat } from "./TempatPaket";
 import { PaginasiBar } from "./Paginasi";
 import { PedomanSoalPanel, PedomanSoalScript } from "./PedomanSoalPanel";
+import { tombolPanduan } from "./PanduanTim";
 
 export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, analytics, acaraHtml = "" }: { myProjects: any[], publishedProjects: any[], allUsers: any[], analytics?: any, acaraHtml?: string }) => {
   const myProjectsJson = JSON.stringify(myProjects).replace(/</g, '\\u003c');
@@ -609,6 +610,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
       <div class="bg-primary p-6 border-b-4 border-highlight flex items-center justify-between">
         <div class="flex items-center gap-4">
           <h2 class="text-lg md:text-xl font-bold text-white uppercase tracking-widest leading-tight" x-text="activeProject ? 'Workspace Paket Soal' : (menuTab === 'dashboard' ? 'Dashboard Analitik' : (viewMode === 'all' ? 'Semua Paket Saya' : 'Paket Soal Saya'))"></h2>
+          ${tombolPanduan("pembuat-soal", "Panduan Pembuat Soal", { gelap: true })}
         </div>
         <div class="flex items-center gap-4">
            <span x-show="activeProject" id="saveStatus" class="text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-tighter shadow-inner transition-all duration-500">CLOUD SYNC ACTIVE</span>
@@ -1043,7 +1045,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             <div class="flex items-center gap-3">
               <span class="h-10 w-10 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-lg"><i class="bi bi-people-fill"></i></span>
               <div>
-                <p class="text-xs font-black uppercase tracking-widest text-primary">Menulis bersama</p>
+                <p class="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-1">Menulis bersama ${tombolPanduan("menulis-bersama", "Panduan Menulis Bersama")}</p>
                 <p class="text-[11px] font-bold text-slate-500" x-text="pakaiSoalPerButir() ? 'Soal tersimpan otomatis per butir dan langsung terlihat oleh anggota tim. Soal yang sedang ditulis orang lain dikunci sementara.' : 'Tekan Simpan setelah menulis. Bila anggota tim menyimpan lebih dulu, daftarmu digabungkan dengan daftarnya.'"></p>
               </div>
             </div>
