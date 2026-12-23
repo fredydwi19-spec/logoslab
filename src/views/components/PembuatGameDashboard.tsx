@@ -561,10 +561,19 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             async submitForReview() {
               const type = this.activeProject.gameType;
-              if (type === 'WORD_SEARCH') {
-                if (!this.gameData || !this.gameData.words || this.gameData.words.length === 0) { alert("Minimal harus ada 8 kata Word Search yang tersimpan sebelum dikirim."); return; }
-              } else if (type === 'CROSSWORD') {
-                if (!this.gameData || !this.gameData.clues || this.gameData.clues.length === 0) { alert("Minimal harus ada 3 soal TTS yang tersimpan sebelum dikirim."); return; }
+              if (type === 'WORD_SEARCH' || type === 'CROSSWORD') {
+                // Editor TTS/Word Search menyimpan sendiri: pastikan tidak ada perubahan yang belum disimpan,
+                // lalu periksa isi terbaru dari server (gameData bisa masih data saat paket dibuka)
+                const editorEl = document.querySelector(type === 'WORD_SEARCH' ? '[x-data^="wordSearchEditor"]' : '[x-data^="crosswordEditor"]');
+                const editor = editorEl && Alpine.$data(editorEl);
+                if (editor && editor.isDirty && editor.isDirty()) { alert('Ada perubahan yang belum disimpan. Tekan "Simpan ke Cloud" dulu, lalu kirim lagi.'); return; }
+                try {
+                  const res = await fetch((type === 'WORD_SEARCH' ? '/api/word-search/' : '/api/crossword/') + this.activeProject.id + '?level=1', { cache: 'no-store' });
+                  const json = await res.json();
+                  if (json.success) this.gameData = json.data;
+                } catch (e) { /* server tetap memeriksa saat dikirim */ }
+                if (type === 'WORD_SEARCH' && !(this.gameData && this.gameData.words && this.gameData.words.length)) { alert("Minimal harus ada 8 kata Word Search yang tersimpan sebelum dikirim."); return; }
+                if (type === 'CROSSWORD' && !(this.gameData && this.gameData.clues && this.gameData.clues.length)) { alert("Minimal harus ada 3 soal TTS yang tersimpan sebelum dikirim."); return; }
               } else {
                 if (this.questions.length === 0) { alert('Paket belum berisi soal. Tulis minimal 1 soal sebelum dikirim.'); return; }
               }
@@ -1175,17 +1184,18 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                </div>
                <span>Tambah butir soal baru</span>
             </button>
+          </div>
 
-            <p x-show="!isReadOnly() && sebagaiRekan()" class="pt-10 text-center text-xs font-bold text-slate-500"><i class="bi bi-info-circle"></i> Kamu rekan di paket ini. Pembuat utama yang mengirim paket ke Pakar setelah semua soal selesai.</p>
-            <div x-show="!isReadOnly() && !sebagaiRekan()" class="pt-10 flex flex-col items-center gap-3">
-               <button @click="submitForReview()" class="bg-accent text-white px-12 py-5 rounded-[2rem] font-black uppercase tracking-[0.3em] shadow-2xl hover:bg-accent-hover transition-all transform hover:scale-110 active:scale-95 flex items-center gap-4">
-                  <span>KIRIM KE PAKAR</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-               </button>
-               <p class="text-xs text-slate-400 font-bold"
-                  x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Hasil revisi dari Ketua diperiksa ulang oleh Pakar, lalu diteruskan ke Ketua Tim' : '→ Paket akan dikirim ke Pakar yang ditugaskan untuk review isi'">
-               </p>
-            </div>
+          <!-- Kirim ke Pakar: untuk semua bentuk soal (Quiz, FTB, TTS, Word Search) -->
+          <p x-show="!isReadOnly() && sebagaiRekan()" class="pt-4 pb-6 text-center text-xs font-bold text-slate-500"><i class="bi bi-info-circle"></i> Kamu rekan di paket ini. Pembuat utama yang mengirim paket ke Pakar setelah semua soal selesai.</p>
+          <div x-show="!isReadOnly() && !sebagaiRekan()" class="pt-4 pb-6 flex flex-col items-center gap-3">
+             <button @click="submitForReview()" class="bg-accent text-white px-12 py-5 rounded-[2rem] font-black uppercase tracking-[0.3em] shadow-2xl hover:bg-accent-hover transition-all transform hover:scale-110 active:scale-95 flex items-center gap-4">
+                <span>KIRIM KE PAKAR</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+             </button>
+             <p class="text-xs text-slate-400 font-bold"
+                x-text="workflowStatus(activeProject) === 'REVISI_KETUA' ? '→ Hasil revisi dari Ketua diperiksa ulang oleh Pakar, lalu diteruskan ke Ketua Tim' : '→ Paket akan dikirim ke Pakar yang ditugaskan untuk review isi'">
+             </p>
           </div>
         </div>
       </div>
