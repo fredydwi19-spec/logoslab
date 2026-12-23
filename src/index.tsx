@@ -62,8 +62,9 @@ import { kanvasRoutes } from "./routes/kanvas";
 import { suntingBersamaRoutes } from "./routes/suntingBersama";
 import { ujiMainRoutes } from "./routes/ujiMain";
 import { aksesUji } from "./services/ujiMainService";
-import { DaftarPaketRekan } from "./views/components/KanvasRancangan";
+import { DaftarButuhBantuan, DaftarPaketRekan } from "./views/components/KanvasRancangan";
 import { paketSebagaiRekan } from "./services/kanvasService";
+import { kirimPengingatJadwal, paketButuhBantuan } from "./services/penugasanService";
 import { koleksiRoutes } from "./routes/koleksi";
 import { TargetAcara } from "./views/components/KetuaAcara";
 import { acaraMendatang, seninIni } from "./services/acaraService";
@@ -646,6 +647,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
         const acaraHtml = userRole === "PEMBUAT_GAME" || userRole === "PAKAR" ? TargetAcara(await acaraMendatang(), seninIni()) : "";
         // Kanvas Rancangan: paket tempat Pembuat Soal diundang sebagai rekan
         const rekanHtml = userRole === "PEMBUAT_GAME" ? DaftarPaketRekan(await paketSebagaiRekan(userId)) : "";
+        // Penugasan Cerdas (mode keroyok): paket yang sedang butuh bantuan dan masih punya slot kosong
+        const bantuanHtml = userRole === "PEMBUAT_GAME" ? DaftarButuhBantuan(await paketButuhBantuan(userId)) : "";
 
         const renderContent = () => {
           switch (userRole) {
@@ -653,7 +656,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
               return KetuaTimDashboard();
 
             case "PEMBUAT_GAME":
-              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml: [rekanHtml, acaraHtml].filter(Boolean).join('<div class="h-6"></div>') });
+              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml: [bantuanHtml, rekanHtml, acaraHtml].filter(Boolean).join('<div class="h-6"></div>') });
 
 
             case "PEMBUAT_MATERI":
@@ -980,3 +983,10 @@ const runWeeklyChampions = () => awardWeeklyChampions()
   .catch(err => console.error("Gagal menetapkan juara mingguan:", err));
 setTimeout(runWeeklyChampions, 90 * 1000);
 setInterval(runWeeklyChampions, 15 * 60 * 1000);
+
+// Jadwal mundur Paket Soal: paket yang tertinggal di tahapnya diingatkan sekali per tahap (dicek setiap 15 menit)
+const runPengingatJadwal = () => kirimPengingatJadwal()
+  .then(count => { if (count > 0) console.log(`📅 ${count} pengingat jadwal paket dikirim`); })
+  .catch(err => console.error("Gagal mengirim pengingat jadwal:", err));
+setTimeout(runPengingatJadwal, 2 * 60 * 1000);
+setInterval(runPengingatJadwal, 15 * 60 * 1000);

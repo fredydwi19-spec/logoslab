@@ -644,6 +644,10 @@ export const rancanganPaket = mysqlTable("rancangan_paket", {
   catatan: text("catatan"),
   ditinjauOleh: bigint("ditinjau_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
   ditinjauAt: timestamp("ditinjau_at"),
+  // Studio Paket tahap 4 (mode keroyok): Ketua menekan "Butuh bantuan" → slot kosong boleh diambil Pembuat Soal mana pun
+  butuhBantuan: boolean("butuh_bantuan").default(false).notNull(),
+  bantuanOleh: bigint("bantuan_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  bantuanSejak: timestamp("bantuan_sejak"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
 }, (table) => ({
@@ -731,4 +735,16 @@ export const ujiMainCatatan = mysqlTable("uji_main_catatan", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => ({
   sesiIdx: index("uji_main_catatan_sesi_idx").on(table.sesiId),
+}));
+
+// Studio Paket tahap 4 (jadwal mundur): pengingat "tertinggal jadwal" yang sudah dikirim, sekali per paket, tahap, dan
+// putaran (putaran = jumlah baris reviews_history paket itu, jadi tahap yang diulang setelah revisi bisa diingatkan lagi).
+export const pengingatJadwal = mysqlTable("pengingat_jadwal", {
+  id: serial("id").primaryKey(),
+  projectId: bigint("project_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  tahap: varchar("tahap", { length: 12 }).notNull(),
+  putaran: int("putaran").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("pengingat_jadwal_paket_tahap").on(table.projectId, table.tahap, table.putaran),
 }));

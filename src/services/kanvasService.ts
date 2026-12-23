@@ -5,6 +5,7 @@ import { db } from "../db/db";
 import { bankSoalFtb, bankSoalQuiz, bankSoalTts, bankSoalWordSearch, paketRekan, projects, rancanganCabang, rancanganPaket, rancanganSlot, users } from "../db/schema";
 import { KITAB_PB, bacaRujukan, izinKanvas, peranKanvas, tingkatUntuk, type StatusRancangan } from "../utils/kanvas";
 import { gedungPaket } from "../utils/tempatPaket";
+import { jadwalPaket, keahlianTim, saranKanvas } from "./penugasanService";
 
 export async function rekanPaket(projectId: number) {
   return db.select({ id: users.id, name: users.name }).from(paketRekan).innerJoin(users, eq(users.id, paketRekan.userId))
@@ -19,11 +20,13 @@ export async function aksesKanvas(projectId: number, user: { id: number; role: s
   }).from(projects).where(eq(projects.id, projectId));
   if (!project || project.type !== "GAME") return null;
   const rekan = await rekanPaket(projectId);
-  const peran = peranKanvas(project, user, new Set(rekan.map((r) => r.id)));
-  if (!peran) return null;
   const [rancangan] = await db.select().from(rancanganPaket).where(eq(rancanganPaket.projectId, projectId));
   const status: StatusRancangan = rancangan?.status ?? "DRAF";
-  return { project, rekan, peran, rancangan: rancangan ?? null, status, izin: izinKanvas(peran, status) };
+  // Mode keroyok hanya berlaku selama rancangan disetujui dan paket belum terbit
+  const butuhBantuan = !!rancangan?.butuhBantuan && status === "DISETUJUI" && project.status !== "PUBLISHED";
+  const peran = peranKanvas(project, user, new Set(rekan.map((r) => r.id)), butuhBantuan);
+  if (!peran) return null;
+  return { project, rekan, peran, rancangan: rancangan ?? null, status, butuhBantuan, izin: izinKanvas(peran, status, butuhBantuan) };
 }
 
 /** Rancangan dibuat saat pertama kali dibutuhkan (satu per paket). */
@@ -44,7 +47,7 @@ export async function isiKanvas(akses: NonNullable<Awaited<ReturnType<typeof aks
         .filter((u) => !akses.rekan.some((r) => r.id === u.id))
     : [];
   // Draf soal hanya terlihat oleh penulisnya, Pembuat utama, Pakar, dan Ketua (rekan lain melihat status saja)
-  const lihatDraf = (s: typeof slot[number]) => akses.peran !== "REKAN" || s.diambilOleh === userId;
+  const lihatDraf = (s: typeof slot[number]) => (akses.peran !== "REKAN" && akses.peran !== "RELAWAN") || s.diambilOleh === userId;
   return {
     project: {
       id: project.id, title: project.title, description: project.description, gameType: project.gameType, status: project.status,
@@ -56,9 +59,15 @@ export async function isiKanvas(akses: NonNullable<Awaited<ReturnType<typeof aks
       peninjau: akses.rancangan?.ditinjauOleh ? nama.get(akses.rancangan.ditinjauOleh) ?? null : null, ditinjauAt: akses.rancangan?.ditinjauAt ?? null,
     },
     izin: akses.izin,
+    bantuan: { aktif: akses.butuhBantuan, sejak: akses.butuhBantuan ? akses.rancangan?.bantuanSejak ?? null : null },
     tingkat: tingkatUntuk(project.gameType),
     rekan: akses.rekan,
     kandidatRekan: kandidat,
+    // Penugasan Cerdas (tahap 42): jadwal mundur untuk semua anggota; saran penulis untuk Ketua dan Pembuat utama;
+    // tabel keahlian seluruh Pembuat Soal hanya untuk Ketua Tim
+    jadwal: await jadwalPaket(project.id, akses.rancangan?.status ?? null),
+    saran: akses.izin.lihatKeahlian ? await saranKanvas(cabang, new Set([project.idPembuat, ...akses.rekan.map((r) => r.id)])) : {},
+    keahlian: akses.peran === "KETUA" ? await keahlianTim() : null,
     cabang: cabang.map((c) => ({
       id: c.id, kitab: c.kitab, pasalAwal: c.pasalAwal, pasalAkhir: c.pasalAkhir, judul: c.judul,
       slot: slot.filter((s) => s.cabangId === c.id).map((s) => ({

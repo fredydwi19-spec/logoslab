@@ -71,20 +71,24 @@ export function bacaDraf(body: unknown): { data: { drafSoal: string; drafJawaban
   return { data: { drafSoal, drafJawaban: drafJawaban || null, drafRujukan: drafRujukan || null } };
 }
 
-export type PeranKanvas = "KETUA" | "PEMBUAT" | "PAKAR" | "REKAN";
+export type PeranKanvas = "KETUA" | "PEMBUAT" | "PAKAR" | "REKAN" | "RELAWAN";
 export type StatusRancangan = "DRAF" | "DIAJUKAN" | "DISETUJUI" | "PERLU_DIUBAH";
 
-/** Peran seseorang di kanvas sebuah paket (null = tidak boleh membuka). */
-export function peranKanvas(project: { idPembuat: number; idPakar: number | null }, user: { id: number; role: string }, rekan: ReadonlySet<number>): PeranKanvas | null {
+/**
+ * Peran seseorang di kanvas sebuah paket (null = tidak boleh membuka). RELAWAN = Pembuat Soal di luar tim yang boleh
+ * melihat kanvas dan mengambil slot kosong karena Ketua menekan "Butuh bantuan" (mode keroyok, tahap 42).
+ */
+export function peranKanvas(project: { idPembuat: number; idPakar: number | null }, user: { id: number; role: string }, rekan: ReadonlySet<number>, butuhBantuan = false): PeranKanvas | null {
   if (user.role === "KETUA_TIM") return "KETUA";
   if (project.idPembuat === user.id) return "PEMBUAT";
   if (project.idPakar === user.id) return "PAKAR";
   if (user.role === "PEMBUAT_GAME" && rekan.has(user.id)) return "REKAN";
+  if (user.role === "PEMBUAT_GAME" && butuhBantuan) return "RELAWAN";
   return null;
 }
 
 /** Apa saja yang boleh dilakukan sebuah peran pada status rancangan tertentu. */
-export function izinKanvas(peran: PeranKanvas | null, status: StatusRancangan) {
+export function izinKanvas(peran: PeranKanvas | null, status: StatusRancangan, butuhBantuan = false) {
   const penyusun = peran === "KETUA" || peran === "PEMBUAT";
   const disusun = status === "DRAF" || status === "PERLU_DIUBAH";
   return {
@@ -92,9 +96,11 @@ export function izinKanvas(peran: PeranKanvas | null, status: StatusRancangan) {
     ajukan: penyusun && disusun,
     tinjau: (peran === "PAKAR" || peran === "KETUA") && status === "DIAJUKAN",
     bukaLagi: penyusun && status === "DISETUJUI",
-    ambilSlot: (peran === "PEMBUAT" || peran === "REKAN") && status === "DISETUJUI",
+    ambilSlot: (peran === "PEMBUAT" || peran === "REKAN" || (peran === "RELAWAN" && butuhBantuan)) && status === "DISETUJUI",
     tandaiDimasukkan: peran === "PEMBUAT",
     undangRekan: penyusun,
+    aturBantuan: peran === "KETUA" && status === "DISETUJUI",
+    lihatKeahlian: penyusun,
   };
 }
 

@@ -1,7 +1,9 @@
-// Studio Paket tahap 1 (tahap 39): Kanvas Rancangan + Peta Cakupan Alkitab.
+// Studio Paket tahap 1 (tahap 39): Kanvas Rancangan + Peta Cakupan Alkitab. Tahap 42 menambah jadwal mundur, saran penulis,
+// tabel keahlian tim (Ketua), dan mode keroyok "Butuh bantuan".
 // Semua data dimuat lewat /api/kanvas/:id dan ditampilkan dengan x-text (teks pengguna tidak pernah dimasukkan sebagai HTML).
 import { KITAB_PB } from "../../utils/kanvas";
 import { escapeHtml } from "../../utils/html";
+import { APP_TIME_ZONE } from "../../utils/timezone";
 
 const input = "w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary focus:ring-primary";
 const label = "block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1";
@@ -105,6 +107,22 @@ window.kanvasRancangan = function () {
     async ajukan() { if (confirm('Ajukan rancangan ini untuk disetujui? Selama ditinjau, bagian dan slot tidak bisa diubah.')) await this.aksi('ajukan'); },
     async bukaLagi() { if (confirm('Buka kembali rancangan untuk diubah? Rancangan perlu diajukan dan disetujui lagi sebelum slot bisa diambil.')) await this.aksi('buka-lagi'); },
     async undang() { if (this.calonRekan && await this.aksi('rekan-undang', { userId: Number(this.calonRekan) })) this.calonRekan = ''; },
+    tgl(d) { return d ? new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'; },
+    sisa(d) {
+      const hari = Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
+      return hari > 1 ? hari + ' hari lagi' : hari === 1 ? 'besok' : hari === 0 ? 'hari ini' : 'lewat ' + (-hari) + ' hari';
+    },
+    langkahCls(l) {
+      if (l.keadaan === 'SELESAI') return 'border-success/40 bg-success/10 text-success';
+      if (l.terlambat) return 'border-error/40 bg-error/10 text-error';
+      if (l.keadaan === 'SEKARANG') return 'border-primary bg-primary-soft text-primary';
+      return 'border-slate-200 bg-white text-slate-500';
+    },
+    get terlambat() { return !!(this.d && this.d.jadwal && this.d.jadwal.langkah.some((l) => l.terlambat)); },
+    saranBuka: {},
+    async undangSaran(u, c) { if (confirm('Undang ' + u.name + ' sebagai rekan untuk bagian "' + c.judul + '"?')) await this.aksi('rekan-undang', { userId: u.id, cabangId: c.id }); },
+    async mintaBantuan() { if (confirm('Minta bantuan? Semua Pembuat Soal mendapat pemberitahuan dan boleh mengambil slot kosong paket ini; yang mengambil otomatis menjadi rekan.')) await this.aksi('bantuan-buka'); },
+    async tutupBantuan() { if (confirm('Tutup permintaan bantuan? Slot yang sudah diambil relawan tetap milik mereka.')) await this.aksi('bantuan-tutup'); },
     async keluarkan(r) { if (confirm('Keluarkan ' + r.name + ' dari paket ini? Slot yang belum berisi draf akan dikosongkan.')) await this.aksi('rekan-keluarkan', { userId: r.id }); },
   };
 };
@@ -134,7 +152,7 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
         <div class="min-w-0">
           <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400"><span x-text="d.project.gameType"></span> · <span x-text="d.project.tempat"></span></p>
           <h3 class="text-lg font-black text-primary leading-tight break-words" x-text="d.project.title"></h3>
-          <p class="text-xs text-slate-500 mt-1">Pembuat utama: <b x-text="d.project.pembuat"></b> · Pakar: <b x-text="d.project.pakar || 'belum ditentukan'"></b> · Peranmu: <b x-text="{KETUA:'Ketua Tim',PEMBUAT:'Pembuat utama',PAKAR:'Pakar',REKAN:'Rekan'}[d.saya.peran]"></b></p>
+          <p class="text-xs text-slate-500 mt-1">Pembuat utama: <b x-text="d.project.pembuat"></b> · Pakar: <b x-text="d.project.pakar || 'belum ditentukan'"></b> · Peranmu: <b x-text="{KETUA:'Ketua Tim',PEMBUAT:'Pembuat utama',PAKAR:'Pakar',REKAN:'Rekan',RELAWAN:'Relawan (butuh bantuan)'}[d.saya.peran]"></b></p>
         </div>
         <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest" :class="STATUS[d.rancangan.status].cls" x-text="STATUS[d.rancangan.status].label"></span>
       </div>
@@ -149,6 +167,38 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
         <b>Catatan <span x-text="d.rancangan.peninjau || 'peninjau'"></span>:</b> <span x-text="d.rancangan.catatan"></span>
       </p>
 
+      <div x-show="d.bantuan.aktif" class="rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-2 text-sm text-slate-700">
+        <i class="bi bi-megaphone-fill text-accent"></i> <b class="text-accent">Butuh bantuan.</b>
+        <span x-show="d.saya.peran === 'RELAWAN'">Ketua Tim meminta bantuan menulis soal paket ini. Ambil satu slot kosong; kamu otomatis menjadi rekan paket dan bisa menulis drafnya.</span>
+        <span x-show="d.saya.peran !== 'RELAWAN'">Slot kosong paket ini boleh diambil Pembuat Soal mana pun; yang mengambil otomatis menjadi rekan.</span>
+      </div>
+
+      <div x-show="d.jadwal" class="space-y-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-[11px] font-bold uppercase tracking-widest text-slate-500"><i class="bi bi-calendar-week"></i> Jadwal mundur</p>
+          <p class="text-[11px] text-slate-500">Tenggat paket: <b class="text-primary" x-text="d.jadwal && tgl(d.jadwal.tenggat)"></b>
+            <span x-show="d.jadwal && !d.jadwal.terbit" x-text="d.jadwal && '(' + sisa(d.jadwal.tenggat) + ')'"></span></p>
+        </div>
+        <ol class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <template x-for="(l, i) in (d.jadwal ? d.jadwal.langkah : [])" :key="l.tahap">
+            <li class="rounded-xl border px-3 py-2" :class="langkahCls(l)">
+              <p class="font-bold flex items-center gap-1">
+                <i class="bi" :class="l.keadaan === 'SELESAI' ? 'bi-check-circle-fill' : (l.terlambat ? 'bi-exclamation-circle-fill' : (l.keadaan === 'SEKARANG' ? 'bi-play-circle-fill' : 'bi-circle'))"></i>
+                <span x-text="(i + 1) + '. ' + l.label"></span>
+              </p>
+              <p class="mt-0.5 text-[11px]" :class="l.keadaan === 'NANTI' ? 'text-slate-400' : ''">
+                Batas <span x-text="tgl(l.batas)"></span>
+                <span x-show="l.keadaan === 'SEKARANG'" x-text="'· ' + (l.terlambat ? 'tertinggal, ' : '') + sisa(l.batas)"></span>
+                <span x-show="l.keadaan === 'SELESAI'">· selesai</span>
+              </p>
+            </li>
+          </template>
+        </ol>
+        <p x-show="d.jadwal && d.jadwal.terbit" class="text-[11px] text-success font-semibold"><i class="bi bi-check2-all"></i> Paket sudah terbit.</p>
+        <p x-show="terlambat" class="text-[11px] text-error">Tahap yang tertinggal diingatkan otomatis lewat pemberitahuan kepada pemegangnya dan Ketua Tim (sekali per tahap).</p>
+      </div>
+      <p x-show="!d.jadwal" class="text-[11px] text-slate-400"><i class="bi bi-calendar-x"></i> Paket ini belum punya tenggat, jadi jadwal mundur belum bisa dihitung. Ketua Tim bisa mengisinya saat mengubah paket.</p>
+
       <div x-show="semuaSlot.length" class="space-y-1">
         <div class="flex justify-between text-[11px] font-bold text-slate-500"><span>Progres menulis</span><span x-text="persen + '%'"></span></div>
         <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-success transition-all" :style="'width:' + persen + '%'"></div></div>
@@ -157,6 +207,8 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
 
       <div class="flex flex-wrap gap-2">
         <button x-show="d.izin.ajukan" @click="ajukan()" :disabled="sibuk || !semuaSlot.length" class="${tombolUtama}"><i class="bi bi-send"></i> Ajukan rancangan</button>
+        <button x-show="d.izin.aturBantuan && !d.bantuan.aktif" @click="mintaBantuan()" :disabled="sibuk || !hitung('KOSONG')" :title="hitung('KOSONG') ? '' : 'Tidak ada slot kosong'" class="${tombolSekunder} !border-accent !text-accent"><i class="bi bi-megaphone"></i> Butuh bantuan</button>
+        <button x-show="d.izin.aturBantuan && d.bantuan.aktif" @click="tutupBantuan()" :disabled="sibuk" class="${tombolSekunder}"><i class="bi bi-megaphone"></i> Tutup permintaan bantuan</button>
         <button x-show="d.izin.bukaLagi" @click="bukaLagi()" :disabled="sibuk" class="${tombolSekunder}"><i class="bi bi-pencil-square"></i> Buka kembali untuk diubah</button>
         <a :href="'/dashboard/uji-main/' + d.project.id" class="${tombolSekunder}"><i class="bi bi-clipboard2-check"></i> Uji main &amp; laporan</a>
         <a href="${escapeHtml(kembali)}" class="${tombolSekunder}"><i class="bi bi-arrow-left"></i> Kembali ke dashboard</a>
@@ -196,6 +248,22 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
                     <button @click="hapusCabang(c)" class="text-slate-400 hover:text-error" title="Hapus bagian" aria-label="Hapus bagian"><i class="bi bi-trash"></i></button>
                   </span>
                 </div>
+              </div>
+              <div x-show="d.saran[c.id] && ubahCabangId !== c.id" class="rounded-xl border border-primary/15 bg-white">
+                <button type="button" @click="saranBuka[c.id] = !saranBuka[c.id]" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] font-bold text-primary">
+                  <span><i class="bi bi-stars text-highlight"></i> Saran penulis · <span x-text="d.saran[c.id] && d.saran[c.id].kelompok"></span></span>
+                  <i class="bi" :class="saranBuka[c.id] ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+                </button>
+                <ul x-show="saranBuka[c.id]" class="px-2.5 pb-2 space-y-1.5">
+                  <template x-for="u in (d.saran[c.id] ? d.saran[c.id].daftar : [])" :key="u.id">
+                    <li class="flex items-start justify-between gap-2 text-xs">
+                      <span class="min-w-0"><b class="text-slate-800" x-text="u.name"></b><span class="block text-[10px] text-slate-500" x-text="u.alasan"></span></span>
+                      <span x-show="u.diTim" class="shrink-0 px-2 py-0.5 rounded-full bg-primary-soft text-primary text-[9px] font-black uppercase tracking-widest">Di tim</span>
+                      <button x-show="!u.diTim && d.izin.undangRekan" @click="undangSaran(u, c)" :disabled="sibuk" class="${tombolKecil} shrink-0 bg-white border-primary text-primary"><i class="bi bi-person-plus"></i> Undang</button>
+                    </li>
+                  </template>
+                  <li x-show="d.saran[c.id] && !d.saran[c.id].daftar.length" class="text-[11px] text-slate-400 italic">Belum ada Pembuat Soal.</li>
+                </ul>
               </div>
               <form x-show="ubahCabangId === c.id" @submit.prevent="simpanCabang()" class="space-y-2">
                 <select x-model="ubahCabang.kitab" class="${input}">${kitabOpsi}</select>
@@ -291,6 +359,35 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
           </form>
         </section>
 
+        <!-- Keahlian tim (Ketua Tim) -->
+        <section x-show="d.keahlian" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <h3 class="font-bold text-primary"><i class="bi bi-stars"></i> Keahlian tim</h3>
+          <p class="text-xs text-slate-500">Jumlah soal tiap Pembuat Soal yang lolos Pakar per kelompok kitab (dari rujukan ayat). Kotak lebih gelap = skor lebih tinggi; skor turun bila paketnya sering direvisi. Tugas 0 (hijau) = sedang luang.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-[11px]">
+              <thead><tr class="text-slate-400">
+                <th class="text-left font-bold py-1 pr-1">Nama</th>
+                <template x-for="k in (d.keahlian ? d.keahlian.kelompok : [])" :key="k.kunci"><th class="font-bold px-0.5" :title="k.nama" x-text="k.singkat"></th></template>
+                <th class="font-bold px-0.5" title="Tugas aktif: paket yang sedang dikerjakan + slot yang sedang diambil (0 = luang)">Tugas</th>
+              </tr></thead>
+              <tbody>
+                <template x-for="o in (d.keahlian ? d.keahlian.orang : [])" :key="o.id">
+                  <tr class="border-t border-slate-100">
+                    <td class="py-1 pr-1 font-semibold text-slate-700 truncate max-w-[5.5rem]" :title="o.name" x-text="o.name"></td>
+                    <template x-for="k in d.keahlian.kelompok" :key="k.kunci">
+                      <td class="px-0.5 py-1 text-center"><span class="inline-block min-w-[1.5rem] rounded-md px-1 py-0.5 font-bold tabular-nums"
+                        :class="!o.nilai[k.kunci].skor ? 'text-slate-300' : (o.nilai[k.kunci].skor >= 10 ? 'bg-primary text-white' : 'bg-primary/15 text-primary')"
+                        :title="o.nilai[k.kunci].soal + ' soal, skor ' + o.nilai[k.kunci].skor" x-text="o.nilai[k.kunci].soal"></span></td>
+                    </template>
+                    <td class="px-0.5 py-1 text-center tabular-nums" :class="o.beban ? 'text-slate-600' : 'text-success font-bold'" :title="o.beban ? o.beban + ' tugas aktif' : 'sedang luang'" x-text="o.beban"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p x-show="d.keahlian && !d.keahlian.orang.length" class="text-xs text-slate-400 italic">Belum ada Pembuat Soal.</p>
+        </section>
+
         <!-- Peta Cakupan Alkitab -->
         <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
           <h3 class="font-bold text-primary"><i class="bi bi-grid-3x3-gap-fill"></i> Peta Cakupan Alkitab</h3>
@@ -339,6 +436,25 @@ export function DaftarPaketRekan(list: { id: number; title: string; gameType: st
         <span class="h-9 w-9 shrink-0 rounded-lg bg-primary-soft text-primary flex items-center justify-center"><i class="bi bi-diagram-3"></i></span>
         <span class="min-w-0"><span class="block font-semibold text-slate-800 truncate">${escapeHtml(p.title)}</span>
         <span class="block text-[11px] text-slate-500">${escapeHtml(p.gameType ?? "-")} · Pembuat utama: ${escapeHtml(p.pembuat)}</span></span>
+      </a></li>`).join("")}
+    </ul>
+  </section>`;
+}
+
+/** Kartu di dashboard Pembuat Soal: paket yang sedang "Butuh bantuan" (mode keroyok). Kosong = tidak tampil. */
+export function DaftarButuhBantuan(list: { id: number; title: string; gameType: string | null; deadline: Date | null; kosong: number }[]) {
+  if (!list.length) return "";
+  const tgl = (d: Date | null) => d ? new Date(d).toLocaleDateString("id-ID", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" }) : "-";
+  return `
+  <section class="bg-white rounded-2xl border border-accent/30 shadow-sm p-4 md:p-5 space-y-3">
+    <h3 class="font-bold text-accent"><i class="bi bi-megaphone-fill"></i> Paket butuh bantuan</h3>
+    <p class="text-xs text-slate-500">Ketua Tim meminta bantuan menulis soal. Ambil satu slot kosong bila kamu sedang luang; kamu otomatis menjadi rekan paket itu.</p>
+    <ul class="grid gap-2 md:grid-cols-2">
+      ${list.map((p) => `
+      <li><a href="/dashboard/kanvas/${Number(p.id)}" class="flex items-center gap-3 rounded-xl border border-accent/30 bg-accent-soft/40 px-3 py-2 hover:border-accent transition-colors">
+        <span class="h-9 w-9 shrink-0 rounded-lg bg-accent text-white flex items-center justify-center"><i class="bi bi-hand-index"></i></span>
+        <span class="min-w-0"><span class="block font-semibold text-slate-800 truncate">${escapeHtml(p.title)}</span>
+        <span class="block text-[11px] text-slate-500">${escapeHtml(p.gameType ?? "-")} · <b class="text-accent">${Number(p.kosong)} slot kosong</b> · tenggat ${escapeHtml(tgl(p.deadline))}</span></span>
       </a></li>`).join("")}
     </ul>
   </section>`;

@@ -3,7 +3,7 @@
 // sameOrigin, dan cabang/slot selalu dicek milik paket yang sama. Alur resmi paket tidak disentuh.
 import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
-import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import { db } from "../db/db";
 import { notifications, paketRekan, rancanganCabang, rancanganPaket, rancanganSlot, users } from "../db/schema";
 import { Layout } from "../views/layouts/Layout";
@@ -167,7 +167,28 @@ export const kanvasRoutes = new Elysia()
       }
       case "buka-lagi": {
         if (!izin.bukaLagi) return gagal(set, 403, "Rancangan tidak bisa dibuka kembali sekarang.");
-        await setStatus("DRAF");
+        await setStatus("DRAF", { butuhBantuan: false });
+        break;
+      }
+      case "bantuan-buka": {
+        // Mode keroyok: slot kosong boleh diambil Pembuat Soal mana pun; yang mengambil otomatis menjadi rekan paket
+        if (!izin.aturBantuan) return gagal(set, 403, "Hanya Ketua Tim yang bisa meminta bantuan, setelah rancangan disetujui.");
+        if (project.status === "PUBLISHED") return gagal(set, 400, "Paket ini sudah terbit.");
+        const [kosong] = await db.select({ n: count() }).from(rancanganSlot).innerJoin(rancanganCabang, eq(rancanganCabang.id, rancanganSlot.cabangId))
+          .where(and(eq(rancanganCabang.projectId, projectId), eq(rancanganSlot.status, "KOSONG")));
+        const n = Number(kosong?.n ?? 0);
+        if (!n) return gagal(set, 400, "Tidak ada slot kosong. Tambahkan slot lewat \"Buka kembali untuk diubah\" bila paket masih butuh soal.");
+        if (akses.butuhBantuan) break;
+        await db.update(rancanganPaket).set({ butuhBantuan: true, bantuanOleh: me.id, bantuanSejak: new Date() }).where(eq(rancanganPaket.projectId, projectId));
+        const tim = new Set([project.idPembuat, ...akses.rekan.map((r) => r.id)]);
+        const relawan = (await db.select({ id: users.id }).from(users).where(eq(users.role, "PEMBUAT_GAME"))).map((u) => u.id).filter((id) => !tim.has(id));
+        await kirimNotif(relawan.map((userId) => ({ userId, projectId, message: `${me.name} meminta bantuan untuk paket "${project.title}": ${n} slot soal masih kosong. Ambil satu slot di Kanvas Rancangan bila kamu sedang luang.` })));
+        await kirimNotif(project.idPembuat !== me.id ? [{ userId: project.idPembuat, projectId, message: `${me.name} membuka mode "Butuh bantuan" di paket "${project.title}". Pembuat Soal lain boleh mengambil slot kosong dan otomatis menjadi rekan.` }] : []);
+        break;
+      }
+      case "bantuan-tutup": {
+        if (!izin.aturBantuan) return gagal(set, 403, "Hanya Ketua Tim yang bisa menutup permintaan bantuan.");
+        await db.update(rancanganPaket).set({ butuhBantuan: false }).where(eq(rancanganPaket.projectId, projectId));
         break;
       }
       case "slot-ambil": {
@@ -178,6 +199,12 @@ export const kanvasRoutes = new Elysia()
         const [res] = await db.update(rancanganSlot).set({ status: "DIAMBIL", diambilOleh: me.id })
           .where(and(eq(rancanganSlot.id, s.slot.id), eq(rancanganSlot.status, "KOSONG"), isNull(rancanganSlot.diambilOleh)));
         if (res.affectedRows !== 1) return gagal(set, 409, "Slot ini baru saja diambil orang lain.");
+        if (akses.peran === "RELAWAN") {
+          // Relawan mode keroyok otomatis menjadi rekan paket (boleh menulis draf, juga di editor paket)
+          const [r] = await db.insert(paketRekan).ignore().values({ projectId, userId: me.id, diundangOleh: akses.rancangan?.bantuanOleh ?? null });
+          if (r.affectedRows === 1) await kirimNotif([project.idPembuat, akses.rancangan?.bantuanOleh].filter((id, i, a): id is number => !!id && id !== me.id && a.indexOf(id) === i)
+            .map((userId) => ({ userId, projectId, message: `${me.name} membantu paket "${project.title}" dan mengambil slot "${s.slot.fokus}". Ia sekarang rekan paket.` })));
+        }
         break;
       }
       case "slot-lepas": {
@@ -214,7 +241,10 @@ export const kanvasRoutes = new Elysia()
         const [calon] = await db.select({ id: users.id, role: users.role, name: users.name }).from(users).where(eq(users.id, Number(b.userId)));
         if (!calon || calon.role !== "PEMBUAT_GAME" || calon.id === project.idPembuat) return gagal(set, 400, "Rekan harus Pembuat Soal lain.");
         const [res] = await db.insert(paketRekan).ignore().values({ projectId, userId: calon.id, diundangOleh: me.id });
-        if (res.affectedRows === 1) await kirimNotif([{ userId: calon.id, projectId, message: `${me.name} mengundangmu menjadi rekan di paket "${project.title}". Buka Kanvas Rancangan dari dashboard-mu untuk mengambil slot soal.` }]);
+        // Dari saran penulis: undangan menyebut bagian Alkitab yang disarankan untuknya
+        const bagian = b.cabangId ? await cabangMilik(b.cabangId) : null;
+        const untuk = bagian ? ` untuk bagian "${bagian.judul}" (${bagian.kitab} ${bagian.pasalAwal}${bagian.pasalAkhir !== bagian.pasalAwal ? "–" + bagian.pasalAkhir : ""})` : "";
+        if (res.affectedRows === 1) await kirimNotif([{ userId: calon.id, projectId, message: `${me.name} mengundangmu menjadi rekan di paket "${project.title}"${untuk}. Buka Kanvas Rancangan dari dashboard-mu untuk mengambil slot soal.` }]);
         break;
       }
       case "rekan-keluarkan": {

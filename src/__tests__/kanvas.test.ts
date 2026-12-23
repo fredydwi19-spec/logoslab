@@ -73,6 +73,6 @@ describe("Kanvas Rancangan: hak akses", () => {
     expect(izinKanvas("PAKAR", "DISETUJUI").ambilSlot).toBe(false);
     expect(izinKanvas("REKAN", "DISETUJUI").tandaiDimasukkan).toBe(false);
     expect(izinKanvas("REKAN", "DISETUJUI").undangRekan).toBe(false);
-    expect(izinKanvas(null, "DISETUJUI")).toEqual({ ubahStruktur: false, ajukan: false, tinjau: false, bukaLagi: false, ambilSlot: false, tandaiDimasukkan: false, undangRekan: false });
+    expect(izinKanvas(null, "DISETUJUI")).toEqual({ ubahStruktur: false, ajukan: false, tinjau: false, bukaLagi: false, ambilSlot: false, tandaiDimasukkan: false, undangRekan: false, aturBantuan: false, lihatKeahlian: false });
   });
 });
