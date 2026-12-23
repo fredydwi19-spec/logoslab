@@ -4,14 +4,18 @@ import { projectChats, users, projects } from "../db/schema";
 import { eq, and, desc, asc } from "drizzle-orm";
 import { jwt } from "@elysiajs/jwt";
 import { callGemini } from "./ai";
+import { adalahRekan } from "../services/kanvasService";
 
-// Hanya Ketua Tim serta Pembuat dan Pakar yang ditugaskan di proyek yang boleh ikut diskusi
+// Hanya Ketua Tim serta Pembuat, Pakar, dan rekan paket yang ditugaskan di proyek yang boleh ikut diskusi
 async function isProjectMember(user: any, projectId: number) {
   if (user.role === "KETUA_TIM") return true;
   const [project] = await db.select({ idPembuat: projects.idPembuat, idPakar: projects.idPakar })
     .from(projects)
     .where(eq(projects.id, projectId));
-  return !!project && (project.idPembuat === user.id || project.idPakar === user.id);
+  if (!project) return false;
+  if (project.idPembuat === user.id || project.idPakar === user.id) return true;
+  // Rekan paket (Studio Paket tahap 2) ikut berdiskusi
+  return user.role === "PEMBUAT_GAME" && adalahRekan(projectId, Number(user.id));
 }
 
 async function getChatProjectId(chatId: number) {

@@ -1,7 +1,7 @@
 // Penyimpanan soal Quiz / Fill the Blank dari editor: isian yang tidak dikenal ditolak sebelum soal lama dihapus.
 // Tingkat Quiz: Mudah/Sedang/Sulit/Bonus (gerbang Domba/Lembah/Air/Timur); FTB: Mudah/Sedang/Sulit (batu 1/2/3 di Tembok Nehemia).
 export const SKOR_TINGKAT: Record<string, number> = { MUDAH: 10, SEDANG: 20, SULIT: 50, BONUS: 30 };
-const MAX_SOAL_PAKET = 200;
+export const MAX_SOAL_PAKET = 200;
 export function soalSimpanError(gameType: string | null, list: any[]): string | null {
   if (list.length > MAX_SOAL_PAKET) return `Satu paket paling banyak ${MAX_SOAL_PAKET} soal.`;
   const tingkatBoleh = gameType === "QUIZ" ? ["MUDAH", "SEDANG", "SULIT", "BONUS"] : ["MUDAH", "SEDANG", "SULIT"];

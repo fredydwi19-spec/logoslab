@@ -22,6 +22,10 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
     <script id="pembuatAnalyticsData" type="application/json">${analyticsJson}</script>
     <script>
       document.addEventListener('alpine:init', () => {
+        // Menulis Bersama (Studio Paket tahap 2): logika penggabungan di public/js/sunting-bersama.js
+        let SB = null;
+        const muatSB = async () => (SB ||= await import('/public/js/sunting-bersama.js?v=1'));
+        const kunciBaru = () => 'baru-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
         Alpine.data('pembuatDashboard', () => ({
             analytics: JSON.parse(document.getElementById('pembuatAnalyticsData').textContent),
             activeProject: null,
@@ -38,6 +42,18 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             isCorrect: false,
             userFTBAnswers: [],
             saveTimeout: null,
+            // Menulis Bersama: soal terakhir tersimpan (id -> jejak isi), soal yang dihapus tapi belum terkirim, versi isi paket,
+            // siapa yang hadir di editor, dan soal yang sedang kamu tulis
+            tersinkron: {},
+            terhapusIds: [],
+            versiIsi: 0,
+            hadir: [],
+            sayaId: null,
+            fokusId: null,
+            sedangSimpan: false,
+            simpanLagi: false,
+            pesanBersama: '',
+            hadirTimer: null,
             saveError: '', // pesan dari server bila soal gagal disimpan (soal lama tetap utuh)
             stagingSkipped: [], // baris CSV yang dilewati saat impor: [{ baris, alasan }]
             stagingQuestions: [],
@@ -150,6 +166,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   const sameProject = this.activeProject?.id === json.data.id;
                   this.activeProject = json.data;
                   this.questions = json.data.questions || [];
+                  this.mulaiBersama();
                   if (!sameProject) { this.levelCount = 1; this.activeLevel = 1; }
                   this.syncLevels();
                   this.gameData = null;
@@ -177,6 +194,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             },
 
             closeProject() {
+              this.hentikanBersama();
               this.activeProject = null;
               this.questions = [];
               this.stagingQuestions = [];
@@ -195,7 +213,126 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             },
 
             isQuestionLocked(q) {
-              return this.isReadOnly() || this.isLevelLocked(this.levelOf(q));
+              return this.isReadOnly() || this.isLevelLocked(this.levelOf(q)) || !!this.dipegangOleh(q);
+            },
+
+            // ---------- Menulis Bersama (Studio Paket tahap 2) ----------
+            sebagaiRekan() { return this.activeProject?.peranSunting === 'REKAN'; },
+            pakaiSoalPerButir() { return ['QUIZ', 'FILL_THE_BLANK'].includes(this.activeProject?.gameType); },
+            pastikanKunci() { for (const q of this.questions) if (!q._kunci) q._kunci = q.id ? 'id-' + q.id : kunciBaru(); },
+            async mulaiBersama() {
+              this.hentikanBersama();
+              this.terhapusIds = []; this.hadir = []; this.fokusId = null; this.pesanBersama = ''; this.versiIsi = 0;
+              this.pastikanKunci();
+              if (this.pakaiSoalPerButir()) {
+                const sb = await muatSB();
+                this.tersinkron = Object.fromEntries(this.questions.filter(q => q.id).map(q => [q.id, sb.jejak(this.activeProject.gameType, q)]));
+              }
+              if (!this.activeProject?.peranSunting) return;
+              this.kabarHadir(true);
+              this.hadirTimer = setInterval(() => this.kabarHadir(), 3000);
+            },
+            hentikanBersama() {
+              clearInterval(this.hadirTimer); this.hadirTimer = null;
+              if (this.activeProject?.peranSunting) navigator.sendBeacon?.('/api/sunting/' + this.activeProject.id + '/keluar');
+            },
+            orangLain() { return this.hadir.filter(h => h.id !== this.sayaId); },
+            // Nama orang lain yang sedang menulis soal ini (yang lebih dulu memegang soal menang)
+            dipegangOleh(q) {
+              if (!q || !q.id || !this.hadir.length) return null;
+              const saya = this.hadir.find(h => h.id === this.sayaId);
+              const lain = this.hadir.find(h => h.id !== this.sayaId && h.fokus === q.id);
+              if (!lain) return null;
+              if (saya && saya.fokus === q.id && saya.sejak <= lain.sejak) return null;
+              return lain.name;
+            },
+            nomorSoal(id) { const i = this.questions.findIndex(q => q.id === id); return i < 0 ? null : i + 1; },
+            fokusSoal(q) {
+              clearTimeout(this.lepasTimer);
+              if (!q.id || this.fokusId === q.id || this.isQuestionLocked(q)) return;
+              this.fokusId = q.id;
+              this.kabarHadir(true);
+            },
+            lepasFokus() {
+              clearTimeout(this.lepasTimer);
+              this.lepasTimer = setTimeout(async () => {
+                if (!this.fokusId) return;
+                // Simpan dulu sebelum melepas soal, supaya tulisanmu tidak ditolak bila orang lain langsung memegangnya
+                clearTimeout(this.saveTimeout);
+                await this.simpanSekarang();
+                this.fokusId = null;
+                this.kabarHadir(true);
+              }, 400);
+            },
+            async kabarHadir(paksa) {
+              const p = this.activeProject;
+              if (!p || !p.peranSunting) return;
+              // Tab yang tidak sedang dilihat tetap mengabari, tetapi tiap 9 detik saja (kehadiran hilang setelah 10 detik)
+              this.hadirKe = (this.hadirKe || 0) + 1;
+              if (document.hidden && !this.fokusId && !paksa && this.hadirKe % 3) return;
+              try {
+                const res = await fetch('/api/sunting/' + p.id + '/hadir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fokus: this.fokusId, versi: this.versiIsi }) });
+                if (!res.ok || this.activeProject?.id !== p.id) return;
+                const json = await res.json();
+                this.hadir = json.hadir || []; this.sayaId = json.saya;
+                if (json.soal && this.pakaiSoalPerButir() && !this.sedangSimpan) {
+                  const sb = await muatSB();
+                  const sebelum = this.questions.map(q => q.id + ':' + sb.jejak(p.gameType, q)).join('|');
+                  const g = sb.gabungSoal(p.gameType, this.questions, json.soal, this.tersinkron, new Set(this.terhapusIds));
+                  this.questions = g.soal; this.tersinkron = g.tersinkron; this.versiIsi = json.versi;
+                  this.pastikanKunci(); this.syncLevels();
+                  const sesudah = this.questions.map(q => q.id + ':' + sb.jejak(p.gameType, q)).join('|');
+                  if (sebelum !== sesudah && json.oleh) this.pesanBersama = 'Soal diperbarui oleh ' + json.oleh + '.';
+                } else if (json.versiGrid !== undefined) {
+                  const pertama = !this.versiIsi;
+                  this.versiIsi = json.versi;
+                  if (!pertama) window.dispatchEvent(new CustomEvent('sunting-grid', { detail: { versi: json.versiGrid, oleh: json.oleh } }));
+                }
+              } catch (e) { /* koneksi putus sebentar: coba lagi di kabar berikutnya */ }
+            },
+            async simpanSekarang() {
+              const p = this.activeProject;
+              if (!p || this.isReadOnly() || !this.pakaiSoalPerButir()) return;
+              if (this.sedangSimpan) { this.simpanLagi = true; return; }
+              const sb = await muatSB();
+              const { ubah, hapus } = sb.hitungPerubahan(p.gameType, this.questions, this.tersinkron, new Set(this.terhapusIds));
+              const localKey = 'project_draft_' + p.id;
+              if (!ubah.length && !hapus.length) { localStorage.removeItem(localKey); this.updateSaveIndicator('CLOUD SYNCED', 'bg-green-600 text-white'); return; }
+              this.sedangSimpan = true;
+              this.updateSaveIndicator('UPLOADING...', 'bg-primary text-white animate-bounce');
+              try {
+                const res = await fetch('/api/sunting/' + p.id + '/sinkron', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ubah, hapus }) });
+                const json = await res.json().catch(() => ({}));
+                if (this.activeProject?.id !== p.id) return;
+                if (!res.ok) {
+                  this.saveError = json.error || 'Soal belum tersimpan. Periksa koneksi lalu ubah soal sekali lagi untuk menyimpan ulang.';
+                  this.updateSaveIndicator('GAGAL SIMPAN', 'bg-red-600 text-white');
+                  return;
+                }
+                sb.pasangNomor(this.questions, json.idBaru || {});
+                this.terhapusIds = this.terhapusIds.filter(id => !hapus.includes(id));
+                // Soal yang ditolak (sedang ditulis orang lain) dikembalikan ke versi server
+                const ditolak = new Set(json.ditolak || []);
+                const tersinkronLama = { ...this.tersinkron };
+                for (const id of ditolak) delete tersinkronLama[id];
+                if (ditolak.size) {
+                  for (const q of this.questions) if (ditolak.has(q.id)) { const s = json.soal.find(x => x.id === q.id); if (s) Object.assign(q, s); }
+                  this.terhapusIds = this.terhapusIds.filter(id => !ditolak.has(id));
+                  this.pesanBersama = 'Sebagian perubahanmu dibatalkan karena soal itu sedang ditulis anggota tim lain.';
+                }
+                const g = sb.gabungSoal(p.gameType, this.questions, json.soal, tersinkronLama, new Set(this.terhapusIds));
+                this.questions = g.soal; this.tersinkron = g.tersinkron; this.versiIsi = json.versi;
+                this.pastikanKunci(); this.syncLevels();
+                this.saveError = '';
+                this.updateSaveIndicator('CLOUD SYNCED', 'bg-green-600 text-white');
+                localStorage.removeItem(localKey);
+              } catch (e) {
+                this.saveError = 'Koneksi terputus. Soal disimpan sementara di browser dan dikirim ulang saat kamu mengubah soal lagi.';
+                this.updateSaveIndicator('GAGAL SIMPAN', 'bg-red-600 text-white');
+              } finally {
+                this.sedangSimpan = false;
+                if (this.simpanLagi) { this.simpanLagi = false; this.debouncedSave(); }
+              }
             },
 
             updateSaveIndicator(text, classes) {
@@ -227,15 +364,17 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             addQuestion() {
               if (this.activeProject?.gameType === 'QUIZ') {
-                this.questions.push({ question: '', optionA: '', optionB: '', optionC: '', optionD: '', correctAnswer: 'A', difficulty: 'MUDAH', explanation: '', level: this.activeLevel });
+                this.questions.push({ _kunci: kunciBaru(), question: '', optionA: '', optionB: '', optionC: '', optionD: '', correctAnswer: 'A', difficulty: 'MUDAH', explanation: '', level: this.activeLevel });
               } else if (this.activeProject?.gameType === 'FILL_THE_BLANK') {
-                this.questions.push({ fullText: '', answers: [], difficulty: 'MUDAH', level: this.activeLevel });
+                this.questions.push({ _kunci: kunciBaru(), fullText: '', answers: [], difficulty: 'MUDAH', level: this.activeLevel });
               }
               this.debouncedSave();
             },
 
             removeQuestion(idx) {
               if (confirm('Hapus soal ini?')) {
+                const q = this.questions[idx];
+                if (q?.id) { this.terhapusIds.push(q.id); if (this.fokusId === q.id) this.fokusId = null; }
                 this.questions.splice(idx, 1);
                 this.debouncedSave();
               }
@@ -257,23 +396,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               localStorage.setItem(localKey, JSON.stringify({ timestamp: Date.now(), questions: this.questions }));
               this.updateSaveIndicator('LOCAL SAVED', 'bg-orange-100 text-orange-800 animate-pulse');
               clearTimeout(this.saveTimeout);
-              this.saveTimeout = setTimeout(async () => {
-                this.updateSaveIndicator('UPLOADING...', 'bg-primary text-white animate-bounce');
-                const res = await fetch('/api/projects/' + this.activeProject.id + '/questions', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(this.questions)
-                });
-                if (res.ok) {
-                  this.saveError = '';
-                  this.updateSaveIndicator('CLOUD SYNCED', 'bg-green-600 text-white');
-                  localStorage.removeItem(localKey);
-                } else {
-                  const json = await res.json().catch(() => ({}));
-                  this.saveError = json.error || 'Soal belum tersimpan. Periksa koneksi lalu ubah soal sekali lagi untuk menyimpan ulang.';
-                  this.updateSaveIndicator('GAGAL SIMPAN', 'bg-red-600 text-white');
-                }
-              }, 3000);
+              // Simpan per butir soal (Menulis Bersama): hanya soal yang berubah yang dikirim
+              this.saveTimeout = setTimeout(() => this.simpanSekarang(), 1500);
             },
 
             checkLocalRecovery(id) {
@@ -282,6 +406,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 const parsed = JSON.parse(localData);
                 if (confirm('Ditemukan draf pemulihan lokal (' + new Date(parsed.timestamp).toLocaleTimeString() + '). Ingin memulihkan?')) {
                   this.questions = parsed.questions;
+                  this.pastikanKunci();
                   this.syncLevels();
                   this.debouncedSave();
                 } else {
@@ -318,7 +443,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             },
 
             commitStaging() {
-              this.questions = [...this.questions, ...this.stagingQuestions];
+              this.questions = [...this.questions, ...this.stagingQuestions.map(q => ({ ...q, _kunci: kunciBaru() }))];
               this.stagingQuestions = [];
               this.stagingSkipped = [];
               this.syncLevels();
@@ -698,6 +823,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                   <tr class="hover:bg-primary-soft/40 transition-all group">
                     <td class="px-6 py-5">
                       <div class="font-semibold text-slate-800 text-base md:text-lg leading-tight group-hover:text-primary transition-colors" x-text="p.title"></div>
+                      <span x-show="p.sebagaiRekan" class="mt-1 inline-flex items-center gap-1 rounded-full bg-highlight-soft border border-highlight/40 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-primary"><i class="bi bi-people-fill"></i> Rekan · <span x-text="getUserName(p.idPembuat)"></span></span>
                       <div class="text-[10px] text-slate-400 font-bold mt-0.5" x-text="'#G' + p.id"></div>
                     </td>
                     <td class="px-6 py-5">
@@ -903,6 +1029,30 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
             </div>
           </template>
 
+          <!-- Menulis Bersama (Studio Paket tahap 2): siapa yang sedang di editor ini -->
+          <div x-show="activeProject?.peranSunting && (orangLain().length || sebagaiRekan() || (activeProject?.rekan || []).length)" class="flex flex-col gap-3 rounded-2xl border-2 border-primary/15 bg-primary-soft/60 p-4 md:flex-row md:items-center">
+            <div class="flex items-center gap-3">
+              <span class="h-10 w-10 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-lg"><i class="bi bi-people-fill"></i></span>
+              <div>
+                <p class="text-xs font-black uppercase tracking-widest text-primary">Menulis bersama</p>
+                <p class="text-[11px] font-bold text-slate-500" x-text="pakaiSoalPerButir() ? 'Soal tersimpan otomatis per butir dan langsung terlihat oleh anggota tim. Soal yang sedang ditulis orang lain dikunci sementara.' : 'Tekan Simpan setelah menulis. Bila anggota tim menyimpan lebih dulu, daftarmu digabungkan dengan daftarnya.'"></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 md:ml-auto">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-white"><i class="bi bi-person-fill text-highlight"></i> Kamu<span x-show="sebagaiRekan()" class="text-highlight">· rekan</span></span>
+              <template x-for="h in orangLain()" :key="h.id">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-primary/20 px-3 py-1 text-[11px] font-bold text-primary">
+                  <span class="h-2 w-2 rounded-full bg-success animate-pulse"></span>
+                  <span x-text="h.name"></span>
+                  <span x-show="h.fokus && nomorSoal(h.fokus)" class="text-slate-500" x-text="'· soal ' + nomorSoal(h.fokus)"></span>
+                </span>
+              </template>
+              <span x-show="!orangLain().length" class="text-[11px] font-bold text-slate-400 self-center">Belum ada anggota tim lain di editor ini.</span>
+              <a :href="'/dashboard/kanvas/' + activeProject?.id" class="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1 text-[11px] font-bold text-slate-600 hover:border-primary"><i class="bi bi-diagram-3"></i> Kanvas</a>
+            </div>
+          </div>
+          <p x-show="pesanBersama" x-transition class="flex items-center gap-2 rounded-xl border border-highlight/40 bg-highlight-soft px-4 py-2 text-xs font-bold text-primary"><i class="bi bi-arrow-repeat"></i> <span x-text="pesanBersama"></span> <button type="button" @click="pesanBersama = ''" class="ml-auto text-slate-400 hover:text-primary" aria-label="Tutup"><i class="bi bi-x-lg"></i></button></p>
+
           <template x-if="isReadOnly()">
             <div class="bg-red-50 text-red-600 p-3 rounded text-sm mb-4 font-bold border border-red-200">
                Paket dalam status <span x-text="statusLabel(activeProject)"></span> dan bersifat Read-Only.
@@ -926,8 +1076,9 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               Paket belum berisi soal.
             </div>
 
-            <template x-for="(q, idx) in questions" :key="idx">
-              <div class="bg-white border-2 border-slate-100 rounded-[2.5rem] p-10 shadow-xl relative group transition-all hover:border-highlight">
+            <template x-for="(q, idx) in questions" :key="q._kunci || idx">
+              <div @focusin="fokusSoal(q)" @focusout="lepasFokus()" class="bg-white border-2 rounded-[2.5rem] p-10 shadow-xl relative group transition-all hover:border-highlight" :class="dipegangOleh(q) ? 'border-highlight bg-highlight-soft/30' : (fokusId && fokusId === q.id && orangLain().length ? 'border-primary/40' : 'border-slate-100')">
+                <div x-show="dipegangOleh(q)" class="mb-4 ml-4 inline-flex items-center gap-2 rounded-full bg-highlight px-3 py-1 text-[10px] font-black uppercase tracking-widest text-primary"><i class="bi bi-pencil-fill"></i> <span x-text="'Sedang ditulis ' + dipegangOleh(q)"></span></div>
                 <div class="absolute -left-4 top-10 bg-primary text-white h-10 w-10 rounded-xl flex items-center justify-center font-black shadow-lg" x-text="idx + 1"></div>
                 <button x-show="!isQuestionLocked(q)" @click="removeQuestion(idx)" class="absolute -right-3 -top-3 bg-error text-white h-10 w-10 rounded-full flex items-center justify-center shadow-xl opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10">&times;</button>
                 
@@ -1024,7 +1175,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                <span>Tambah butir soal baru</span>
             </button>
 
-            <div x-show="!isReadOnly()" class="pt-10 flex flex-col items-center gap-3">
+            <p x-show="!isReadOnly() && sebagaiRekan()" class="pt-10 text-center text-xs font-bold text-slate-500"><i class="bi bi-info-circle"></i> Kamu rekan di paket ini. Pembuat utama yang mengirim paket ke Pakar setelah semua soal selesai.</p>
+            <div x-show="!isReadOnly() && !sebagaiRekan()" class="pt-10 flex flex-col items-center gap-3">
                <button @click="submitForReview()" class="bg-accent text-white px-12 py-5 rounded-[2rem] font-black uppercase tracking-[0.3em] shadow-2xl hover:bg-accent-hover transition-all transform hover:scale-110 active:scale-95 flex items-center gap-4">
                   <span>KIRIM KE PAKAR</span>
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

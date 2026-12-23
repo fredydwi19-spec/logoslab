@@ -1,4 +1,8 @@
 import { Elysia, t } from "elysia";
+import { users } from "../db/schema";
+import { adalahRekan } from "../services/kanvasService";
+import { naikkanVersi, versiIsi } from "../services/suntingBersama";
+import { versiDaftar } from "../utils/suntingBersama";
 import { db } from "../db/db";
 import { projects, gameWordSearch, notifications, reviewsHistory } from "../db/schema";
 import { eq, and } from "drizzle-orm";
@@ -45,7 +49,8 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
 
     // removed invalid arguments[0] usage
     // Selain anggota tim proyek, hanya game terbit dan level yang sudah terbit yang bisa diambil
-    const isTeam = isProjectTeam(user, project);
+    // Rekan paket (Studio Paket tahap 2) ikut dihitung anggota tim
+    const isTeam = isProjectTeam(user, project) || (user?.role === "PEMBUAT_GAME" && await adalahRekan(pid, Number(user.id)));
     if (!isTeam && project.status !== "PUBLISHED") {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
@@ -58,11 +63,12 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     const [gameData] = await db.select().from(gameWordSearch)
       .where(and(eq(gameWordSearch.projectId, pid), eq(gameWordSearch.level, level)));
 
-    if (!gameData) return { success: true, data: null, levelCount };
+    if (!gameData) return { success: true, data: null, levelCount, ...(isTeam ? { versi: versiDaftar(null) } : {}) };
 
     return {
       success: true,
       levelCount,
+      ...(isTeam ? { versi: versiDaftar(gameData.words) } : {}),
       data: {
         ...gameData,
         words: JSON.parse(gameData.words),
@@ -92,7 +98,8 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     if (!project) return new Response(JSON.stringify({ error: "Project Not Found" }), { status: 404 });
     
     // Otoritas check
-    if (user.role === "PEMBUAT_GAME" && project.idPembuat !== user.id) {
+    // Pembuat utama atau rekan paket (Studio Paket tahap 2)
+    if (user.role === "PEMBUAT_GAME" && project.idPembuat !== user.id && !(await adalahRekan(pid, Number(user.id)))) {
         return new Response(JSON.stringify({ error: "Forbidden: Not your project" }), { status: 403 });
     }
 
@@ -108,6 +115,11 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     }
     const levelFilter = and(eq(gameWordSearch.projectId, pid), eq(gameWordSearch.level, level));
     const [existing] = await db.select().from(gameWordSearch).where(levelFilter);
+    // Menulis Bersama: tolak bila daftar sudah disimpan orang lain sejak editor ini memuatnya (editor lalu menggabungkan)
+    const versiDasar = (body as any).versiDasar;
+    if (typeof versiDasar === "string" && versiDasar !== versiDaftar(existing?.words)) {
+        return new Response(JSON.stringify({ error: "Daftar ini baru saja disimpan " + (versiIsi(pid).oleh ?? "anggota tim lain") + ".", konflik: true }), { status: 409 });
+    }
 
     const values = {
         projectId: pid,
@@ -124,8 +136,10 @@ export const wordSearchRoutes = new Elysia({ prefix: "/api/word-search" })
     } else {
         await db.insert(gameWordSearch).values(values);
     }
+    const [penyimpan] = await db.select({ name: users.name }).from(users).where(eq(users.id, Number(user.id)));
+    naikkanVersi(pid, penyimpan?.name ?? "anggota tim");
 
-    return { success: true, message: "Word Search questions saved", gridSize: built.gridSize, gridData: built.gridData };
+    return { success: true, versi: versiDaftar(values.words), message: "Word Search questions saved", gridSize: built.gridSize, gridData: built.gridData };
   })
   // Submit Gameplay
   .post("/:projectId/submit", async ({ params: { projectId }, body }) => {

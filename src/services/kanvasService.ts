@@ -111,3 +111,9 @@ export async function paketSebagaiRekan(userId: number) {
     .from(paketRekan).innerJoin(projects, eq(projects.id, paketRekan.projectId)).innerJoin(users, eq(users.id, projects.idPembuat))
     .where(eq(paketRekan.userId, userId)).orderBy(asc(projects.title));
 }
+
+/** Apakah pengguna diundang sebagai rekan di paket ini (Studio Paket tahap 2: boleh menulis di editor). */
+export async function adalahRekan(projectId: number, userId: number) {
+  const [r] = await db.select({ id: paketRekan.id }).from(paketRekan).where(and(eq(paketRekan.projectId, projectId), eq(paketRekan.userId, userId)));
+  return !!r;
+}

@@ -23,6 +23,8 @@ export const WordSearchEditorScript = () => `
         level: 1,
         levelCount: 1,
         savedSnapshot: '',
+        versi: null, // Menulis Bersama: penanda versi daftar yang dimuat
+        pesanBersama: '',
         // Paket Soal tanpa level: selalu Level 1. publishedLevelCount tetap dibaca untuk paket lama yang sudah terbit.
         projectStatus: project ? project.status : null,
         levelReviewStatus: project ? project.levelReviewStatus : null,
@@ -67,6 +69,7 @@ export const WordSearchEditorScript = () => `
             const res = await fetch('/api/word-search/' + this.projectId + '?level=' + level);
             const json = await res.json();
             this.level = level;
+            this.versi = json.versi ?? null;
             this.levelCount = Math.max(this.levelCount, json.levelCount || 1, level);
             if (json.success && json.data) {
               this.words = (json.data.words || []).map(w => ({ word: w.word || '', explanation: w.explanation || '' }));
@@ -125,6 +128,32 @@ export const WordSearchEditorScript = () => `
           this.gridSize = built.gridSize;
         },
 
+        // Menulis Bersama: anggota tim lain menyimpan daftar ini lebih dulu. Daftarmu digabung dengan daftarnya
+        // (kunci = kata; isianmu menang), lalu kamu periksa dan tekan Simpan lagi.
+        async gabungVersiTerbaru(pesan) {
+          const res = await fetch('/api/word-search/' + this.projectId + '?level=' + this.level);
+          const json = await res.json().catch(() => ({}));
+          const lain = (json.data?.words || []).map(w => ({ word: w.word || '', explanation: w.explanation || '' }));
+          const { gabungDaftar } = await import('/public/js/sunting-bersama.js?v=1');
+          this.savedSnapshot = JSON.stringify({ words: lain, difficulty: json.data?.difficulty || this.difficulty });
+          this.words = gabungDaftar(lain, this.filledWords(), w => w.word);
+          while (this.words.length < 8) this.words.push({ word: '', explanation: '' });
+          this.versi = json.versi ?? null;
+          this.pesanBersama = (pesan || 'Daftar ini baru saja disimpan anggota tim lain.') + ' Katanya sudah digabung dengan katamu. Periksa (paling banyak 12 kata), lalu tekan Simpan lagi.';
+        },
+
+        // Kabar dari editor induk: versi daftar di server berubah
+        async terimaVersi(d) {
+          if (!d || d.versi === this.versi || this.isSaving) return;
+          if (!this.isDirty()) {
+            localStorage.removeItem(this.draftKey());
+            await this.loadLevel(this.level);
+            this.pesanBersama = 'Daftar kata diperbarui oleh ' + (d.oleh || 'anggota tim') + '.';
+          } else {
+            this.pesanBersama = (d.oleh || 'Anggota tim') + ' menyimpan versi baru. Saat kamu menekan Simpan, katamu digabung dengan katanya.';
+          }
+        },
+
         async saveToServer() {
           if (this.isLocked()) { alert('Paket ini tidak bisa diubah.'); return; }
           this.saveError = '';
@@ -135,12 +164,16 @@ export const WordSearchEditorScript = () => `
             const res = await fetch('/api/word-search/' + this.projectId + '/questions', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ words, difficulty: this.difficulty, level: this.level })
+              body: JSON.stringify({ words, difficulty: this.difficulty, level: this.level, versiDasar: this.versi ?? undefined })
             });
             const json = await res.json().catch(() => ({}));
-            if (res.ok && json.success) {
+            if (res.status === 409 && json.konflik) {
+              await this.gabungVersiTerbaru(json.error);
+            } else if (res.ok && json.success) {
               localStorage.removeItem(this.draftKey());
               this.savedSnapshot = this.snapshot();
+              this.versi = json.versi ?? this.versi;
+              this.pesanBersama = '';
               this.grid = json.gridData;
               this.gridSize = json.gridSize;
               alert('Daftar kata paket tersimpan ke cloud!');
@@ -163,7 +196,7 @@ export const WordSearchEditorScript = () => `
 
 export const WordSearchEditor = ({ projectVar = 'activeProject' }: { projectVar?: string }) => {
   return `
-    <div x-data="wordSearchEditor(${projectVar})" class="space-y-10 animate-in fade-in duration-500">
+    <div x-data="wordSearchEditor(${projectVar})" @sunting-grid.window="terimaVersi($event.detail)" class="space-y-10 animate-in fade-in duration-500">
       <div class="w-full">
         <div x-show="isLocked()" class="flex items-center gap-3 bg-green-50 border-2 border-green-200 text-green-800 p-4 rounded-2xl text-xs font-bold mb-8">
           <i class="bi bi-lock-fill text-lg"></i>
@@ -186,6 +219,7 @@ export const WordSearchEditor = ({ projectVar = 'activeProject' }: { projectVar?
           </div>
         </div>
         <p x-show="saveError" class="mb-6 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl p-3" x-text="saveError"></p>
+        <p x-show="pesanBersama" class="mb-6 flex items-start gap-2 text-sm font-semibold text-primary bg-highlight-soft border border-highlight/40 rounded-xl p-3"><i class="bi bi-people-fill mt-0.5"></i><span x-text="pesanBersama"></span></p>
 
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-10">
           <!-- Kiri: tingkat dan daftar kata -->

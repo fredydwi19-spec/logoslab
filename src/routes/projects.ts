@@ -6,6 +6,7 @@ import { jwt } from "@elysiajs/jwt";
 import { toLevel, findMissingLevel, firstEditableLevel, isProjectTeam, publicQuizQuestion, publicFtbQuestion, publicCrosswordClues } from "../utils/level";
 import { checkPaket, describeIssue } from "../../public/js/pedoman-soal.js";
 import { soalSimpanError, SKOR_TINGKAT } from "../utils/simpanSoal";
+import { adalahRekan, rekanPaket } from "../services/kanvasService";
 import { copyPaketToBank, removePaketFromBank } from "../utils/paketBank";
 import { clearPaketKota } from "../utils/paketKota";
 import { bacaTempat, gedungPaket } from "../utils/tempatPaket";
@@ -246,7 +247,9 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     }
 
     // Selain anggota tim proyek, hanya game terbit yang boleh dibuka, dan hanya level yang sudah terbit
-    const isTeam = isProjectTeam(user, project);
+    // Rekan paket (Studio Paket tahap 2) ikut dihitung anggota tim: boleh membuka dan menulis di editor
+    const sebagaiRekan = !!user && user.role === "PEMBUAT_GAME" && user.id !== project.idPembuat && await adalahRekan(project.id, Number(user.id));
+    const isTeam = isProjectTeam(user, project) || sebagaiRekan;
     if (!isTeam && project.status !== "PUBLISHED") {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
     }
@@ -315,7 +318,11 @@ export const projectRoutes = new Elysia({ prefix: "/api/projects" })
     .where(eq(reviewsHistory.projectId, Number(id)))
     .orderBy(desc(reviewsHistory.createdAt));
 
-    return { success: true, data: { ...project, questions, materiContents: materiContentsData, materialSections: materialSectionsData, materialGlossary: materialGlossaryData, history } };
+    // Menulis Bersama: peran di editor dan daftar rekan (hanya untuk tim)
+    const kolaborasi = isTeam && project.type === "GAME"
+      ? { peranSunting: project.idPembuat === Number(user?.id) ? "PEMBUAT" : sebagaiRekan ? "REKAN" : null, rekan: await rekanPaket(project.id) }
+      : {};
+    return { success: true, data: { ...project, ...kolaborasi, questions, materiContents: materiContentsData, materialSections: materialSectionsData, materialGlossary: materialGlossaryData, history } };
   })
   // Update Status / Review
   .post("/:id/review", async ({ params: { id }, body, user }) => {

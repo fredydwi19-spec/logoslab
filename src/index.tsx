@@ -59,6 +59,7 @@ import { chatReportRoutes } from "./routes/chatReports";
 import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
 import { acaraApiRoutes, acaraDashboardRoutes } from "./routes/acara";
 import { kanvasRoutes } from "./routes/kanvas";
+import { suntingBersamaRoutes } from "./routes/suntingBersama";
 import { DaftarPaketRekan } from "./views/components/KanvasRancangan";
 import { paketSebagaiRekan } from "./services/kanvasService";
 import { koleksiRoutes } from "./routes/koleksi";
@@ -267,7 +268,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(masukanApiRoutes)
   .use(masukanDashboardRoutes)
   // Acara Mingguan (API) dan Kanvas Rancangan digabung dalam satu .use supaya rantai tipe Elysia tidak terlalu panjang
-  .use(new Elysia().use(acaraApiRoutes).use(kanvasRoutes))
+  .use(new Elysia().use(acaraApiRoutes).use(kanvasRoutes).use(suntingBersamaRoutes))
   .use(koleksiRoutes)
   .use(acaraDashboardRoutes)
   .use(panduanTimRoutes)
@@ -508,6 +509,14 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
           myProjectsData = await db.select(projectSelectFields).from(projects).where(
             eq(projects.idPembuat, userId)
           );
+          // Menulis Bersama (Studio Paket tahap 2): paket tempat Pembuat Soal diundang sebagai rekan ikut tampil, ditandai sebagaiRekan
+          if (userRole === "PEMBUAT_GAME") {
+            const idRekan = (await paketSebagaiRekan(userId)).map((p) => p.id);
+            if (idRekan.length) {
+              const paketRekanData = await db.select(projectSelectFields).from(projects).where(inArray(projects.id, idRekan));
+              myProjectsData = [...myProjectsData, ...paketRekanData.map((p) => ({ ...p, sebagaiRekan: true }))];
+            }
+          }
           // Semua Proyek Saya: hanya yang sudah PUBLISHED oleh Ketua Tim
           publishedProjectsData = await db.select(projectSelectFields).from(projects).where(
             and(eq(projects.idPembuat, userId), eq(projects.status, "PUBLISHED"))
