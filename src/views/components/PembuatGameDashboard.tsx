@@ -1030,7 +1030,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
           </template>
 
           <!-- Menulis Bersama (Studio Paket tahap 2): siapa yang sedang di editor ini -->
-          <div x-show="activeProject?.peranSunting && (orangLain().length || sebagaiRekan() || (activeProject?.rekan || []).length)" class="flex flex-col gap-3 rounded-2xl border-2 border-primary/15 bg-primary-soft/60 p-4 md:flex-row md:items-center">
+          <div x-show="activeProject?.peranSunting && (orangLain().length || sebagaiRekan() || (activeProject?.rekan || []).length || activeProject?.gameType === 'QUIZ')" class="flex flex-col gap-3 rounded-2xl border-2 border-primary/15 bg-primary-soft/60 p-4 md:flex-row md:items-center">
             <div class="flex items-center gap-3">
               <span class="h-10 w-10 shrink-0 rounded-xl bg-primary text-highlight flex items-center justify-center text-lg"><i class="bi bi-people-fill"></i></span>
               <div>
@@ -1049,6 +1049,7 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
               </template>
               <span x-show="!orangLain().length" class="text-[11px] font-bold text-slate-400 self-center">Belum ada anggota tim lain di editor ini.</span>
               <a :href="'/dashboard/kanvas/' + activeProject?.id" class="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1 text-[11px] font-bold text-slate-600 hover:border-primary"><i class="bi bi-diagram-3"></i> Kanvas</a>
+              <a x-show="activeProject?.gameType === 'QUIZ'" :href="'/dashboard/uji-main/' + activeProject?.id" class="inline-flex items-center gap-1.5 rounded-full bg-accent text-white px-3 py-1 text-[11px] font-bold hover:bg-accent-hover"><i class="bi bi-clipboard2-check"></i> Uji main</a>
             </div>
           </div>
           <p x-show="pesanBersama" x-transition class="flex items-center gap-2 rounded-xl border border-highlight/40 bg-highlight-soft px-4 py-2 text-xs font-bold text-primary"><i class="bi bi-arrow-repeat"></i> <span x-text="pesanBersama"></span> <button type="button" @click="pesanBersama = ''" class="ml-auto text-slate-400 hover:text-primary" aria-label="Tutup"><i class="bi bi-x-lg"></i></button></p>

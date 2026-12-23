@@ -158,6 +158,7 @@ export function KanvasRancanganPage({ projectId, kembali }: { projectId: number;
       <div class="flex flex-wrap gap-2">
         <button x-show="d.izin.ajukan" @click="ajukan()" :disabled="sibuk || !semuaSlot.length" class="${tombolUtama}"><i class="bi bi-send"></i> Ajukan rancangan</button>
         <button x-show="d.izin.bukaLagi" @click="bukaLagi()" :disabled="sibuk" class="${tombolSekunder}"><i class="bi bi-pencil-square"></i> Buka kembali untuk diubah</button>
+        <a :href="'/dashboard/uji-main/' + d.project.id" class="${tombolSekunder}"><i class="bi bi-clipboard2-check"></i> Uji main &amp; laporan</a>
         <a href="${escapeHtml(kembali)}" class="${tombolSekunder}"><i class="bi bi-arrow-left"></i> Kembali ke dashboard</a>
       </div>
       <div x-show="d.izin.tinjau" class="rounded-xl border border-highlight bg-highlight-soft/50 p-3 space-y-2">

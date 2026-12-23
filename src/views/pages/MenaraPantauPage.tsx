@@ -55,9 +55,9 @@ const chatBox = (padding: string, logHeight: string, showRules: boolean) => `
             ${showRules ? `<p class="mt-1 text-[10px] text-white/50">Jaga sopan santun; kata kasar disaring otomatis. Tekan <i class="bi bi-three-dots"></i> pada pesan untuk melaporkan atau menyembunyikan pemain.</p>` : ""}
           </div>`;
 
-export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?: string }) => {
+export const MenaraPantauGame = ({ title, roomCode, uji }: { title: string; roomCode?: string; uji?: { projectId: number } }) => {
   const config = JSON.stringify({
-    title, roomCode: roomCode ?? null, botNames: BOT_NAMES,
+    title, roomCode: roomCode ?? null, uji: uji ?? null, botNames: BOT_NAMES,
     questionSeconds: QUESTION_SECONDS, maxTower: MAX_TOWER, roomSize: ROOM_SIZE, chatQuick: CHAT_QUICK, reportReasons: REPORT_REASONS,
   }).replace(/</g, "\\u003c");
   return `
@@ -81,7 +81,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           <div class="text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-white/60">Lantai</div>
           <div class="text-base md:text-lg font-black text-highlight tabular-nums leading-none" x-text="me.floor + '/' + tower"></div>
         </div>
-        <div x-show="phase !== 'lobby'" class="flex gap-0.5 text-base md:text-lg" :aria-label="'Nyawa ' + me.lives">
+        <div x-show="phase !== 'lobby' && !ujiId()" class="flex gap-0.5 text-base md:text-lg" :aria-label="'Nyawa ' + me.lives">
           <template x-for="i in 3" :key="i"><i class="bi" :class="i <= me.lives ? 'bi-heart-fill text-accent' : 'bi-heart text-white/30'"></i></template>
         </div>
         <button x-show="mode === 'room' && room && inGame()" type="button" @click="toggleChat()" :aria-expanded="chatOpen" aria-label="Obrolan ruang"
@@ -106,7 +106,8 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
         <h2 class="font-heading font-bold text-sm md:text-lg leading-snug text-center" x-text="question?.question"></h2>
         <p class="mt-1 text-[10px] md:text-[11px] leading-snug text-center text-primary/60">
           <template x-if="question && question.sumber"><span><i class="bi bi-person-check"></i> Tema "<span x-text="question.sumber.paket"></span>" · Disusun oleh <b class="text-primary/80" x-text="question.sumber.penyusun"></b> · Ditinjau oleh <b class="text-primary/80" x-text="question.sumber.peninjau"></b></span></template>
-          <template x-if="question && !question.sumber"><span><i class="bi bi-archive"></i> Soal lama · belum ditinjau Pakar</span></template>
+          <template x-if="question && !question.sumber && !ujiId()"><span><i class="bi bi-archive"></i> Soal lama · belum ditinjau Pakar</span></template>
+          <template x-if="question && ujiId()"><span><i class="bi bi-clipboard2-check"></i> Soal draf · uji main tim · soal <span x-text="roomIndex + 1"></span></span></template>
         </p>
         <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 md:gap-2">
           <template x-for="l in doors" :key="l">
@@ -166,7 +167,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
             <span class="h-5 w-5 rounded-full shrink-0" :style="'background:' + p.color"></span>
             <span class="flex-1 truncate font-bold" :class="p.isMe ? 'text-highlight' : ''" x-text="p.name"></span>
             <span class="tabular-nums font-black" x-text="p.floor"></span>
-            <i class="bi bi-heart-fill text-[10px]" :class="p.lives > 0 ? 'text-accent' : 'text-white/30'"></i><span class="tabular-nums text-[10px]" x-text="p.lives"></span>
+            <template x-if="!ujiId()"><span class="flex items-center gap-1"><i class="bi bi-heart-fill text-[10px]" :class="p.lives > 0 ? 'text-accent' : 'text-white/30'"></i><span class="tabular-nums text-[10px]" x-text="p.lives"></span></span></template>
           </div>
         </template>
       </aside>
@@ -184,6 +185,21 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
         </template>
       </div>
       <p class="mt-1.5 text-center text-[11px] text-white/60" x-text="choiceHint()"></p>
+      <!-- Uji Main Bersama: tandai soal yang janggal -->
+      <div x-show="ujiId() && (phase === 'play' || phase === 'reveal')" class="max-w-4xl mx-auto mt-2">
+        <div class="flex justify-center">
+          <button type="button" @click="tandaiBuka = !tandaiBuka; tandaiNote = ''; if (tandaiBuka) $nextTick(() => $refs.tandaiTeks && $refs.tandaiTeks.focus())"
+                  class="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-black uppercase tracking-widest transition-colors"
+                  :class="tandaiBuka ? 'bg-highlight text-primary' : 'bg-white/10 hover:bg-white/20 text-white'">
+            <i class="bi bi-flag-fill" :class="tandaiBuka ? '' : 'text-highlight'"></i> <span x-text="'Tandai soal ' + (roomIndex + 1)"></span>
+          </button>
+        </div>
+        <form x-show="tandaiBuka" @submit.prevent="kirimTandai()" class="mt-2 flex gap-2 rounded-2xl bg-primary-dark/90 ring-1 ring-white/10 p-2">
+          <input x-ref="tandaiTeks" x-model="tandaiTeks" maxlength="300" @keydown.stop class="flex-1 min-w-0 rounded-xl bg-white/10 px-3 py-2 text-sm text-white placeholder-white/40 outline-none focus:ring-2 focus:ring-highlight" placeholder="Apa yang janggal? Mis. pilihan B juga bisa benar">
+          <button class="shrink-0 rounded-xl bg-accent hover:bg-accent-hover px-4 text-xs font-black uppercase tracking-widest"><i class="bi bi-send-fill"></i></button>
+        </form>
+        <p x-show="tandaiNote" class="mt-1 text-center text-[11px] font-bold text-highlight" x-text="tandaiNote"></p>
+      </div>
     </div>
 
     <!-- Lobi: aturan + pilih tema / tingkat soal -->
@@ -262,7 +278,12 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
         </div>
         <template x-if="room">
           <div>
-            <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi bi-people-fill"></i> Ruang Menara Pantau</p>
+            <p class="text-xs font-black uppercase tracking-widest text-highlight"><i class="bi" :class="ujiId() ? 'bi-clipboard2-check-fill' : 'bi-people-fill'"></i> <span x-text="ujiId() ? 'Uji Main Bersama · khusus tim paket' : 'Ruang Menara Pantau'"></span></p>
+            <ul x-show="ujiId()" class="mt-3 text-left text-xs space-y-1.5 bg-white/10 rounded-2xl p-3">
+              <li class="flex gap-2"><i class="bi bi-list-ol text-highlight"></i><span>Semua soal draf dimainkan <b>berurutan</b>, pilihan A–D sama dengan di editor. Tanpa bot, dan nyawa tidak berkurang.</span></li>
+              <li class="flex gap-2"><i class="bi bi-flag-fill text-highlight"></i><span>Soal terasa janggal? Tekan <b>Tandai soal</b> lalu tulis catatan singkat.</span></li>
+              <li class="flex gap-2"><i class="bi bi-clipboard2-data text-highlight"></i><span>Setelah selesai, jawaban dan catatan tim masuk ke <b>Laporan Uji Main</b>. Tidak menambah XP.</span></li>
+            </ul>
             <h2 class="mt-1 text-xl font-heading font-black" x-text="room.title"></h2>
             <div class="mt-4 rounded-2xl bg-white text-primary p-4">
               <div class="text-[10px] font-black uppercase tracking-widest text-primary/60">Kode ruang</div>
@@ -282,7 +303,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
                   <span x-show="m.id === room.host" class="text-[10px] font-black uppercase tracking-widest bg-highlight text-primary rounded-full px-2 py-0.5">Tuan rumah</span>
                 </div>
               </template>
-              <p class="mt-2 text-xs text-white/60" x-text="(room.size - room.members.length) > 0 ? (room.size - room.members.length) + ' kursi kosong akan diisi bot.' : 'Ruang penuh.'"></p>
+              <p class="mt-2 text-xs text-white/60" x-text="ujiId() ? 'Anggota tim (Pembuat, rekan, Pakar, Ketua) bisa gabung dengan kode di atas.' : ((room.size - room.members.length) > 0 ? (room.size - room.members.length) + ' kursi kosong akan diisi bot.' : 'Ruang penuh.')"></p>
             </div>
             <div class="mt-3 text-left bg-white/5 rounded-2xl">
               <p class="px-3 pt-3 text-[10px] font-black uppercase tracking-widest text-white/60"><i class="bi bi-chat-dots-fill text-highlight"></i> Obrolan ruang</p>
@@ -291,7 +312,7 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
             <p x-show="error" x-text="error" class="mt-3 text-sm font-bold text-red-300"></p>
             <button x-show="room.you === room.host" type="button" @click="startRoom()" :disabled="starting"
                     class="mt-5 w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
-              <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> Mulai Mendaki
+              <i class="bi text-xl" :class="starting ? 'bi-arrow-repeat animate-spin' : 'bi-play-fill'"></i> <span x-text="ujiId() ? 'Mulai Uji Main' : 'Mulai Mendaki'"></span>
             </button>
             <p x-show="room.you !== room.host" class="mt-5 text-sm text-white/70"><i class="bi bi-hourglass-split text-highlight"></i> Menunggu tuan rumah memulai…</p>
             <a :href="exitUrl()" @click="leaveRoom()" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100">Keluar dari ruang</a>
@@ -325,7 +346,10 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
             </li>
           </template>
         </ol>
-        <button type="button" @click="restart()" class="mt-6 w-full bg-accent hover:bg-accent-hover text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
+        <a x-show="ujiId()" :href="'/dashboard/uji-main/' + ujiId()" @click="leaveRoom()" class="mt-6 w-full bg-highlight hover:bg-yellow-400 text-primary py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
+          <i class="bi bi-clipboard2-data-fill text-xl"></i> Lihat Laporan Uji Main
+        </a>
+        <button type="button" @click="restart()" class="mt-3 w-full bg-accent hover:bg-accent-hover text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-colors">
           <i class="bi text-xl" :class="mode === 'room' ? 'bi-people-fill' : 'bi-arrow-repeat'"></i> <span x-text="mode === 'room' ? 'Kembali ke Ruang' : 'Main Lagi'"></span>
         </button>
         <a :href="exitUrl()" @click="leaveRoom()" class="mt-3 inline-block text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100" x-text="mode === 'room' ? 'Keluar dari ruang' : 'Kembali ke Quiz'"></a>
@@ -388,7 +412,9 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
         banner: '', bannerTone: 'info', reveal: null, result: null,
         me: { floor: 0, lives: 3, correct: 0 }, players: [], standings: [], myRank: 1,
         // Ruang bersama
-        mode: CONFIG.roomCode ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null,
+        mode: CONFIG.roomCode || CONFIG.uji ? 'room' : 'solo', room: null, codeInput: '', copied: false, live: null, pending: null,
+        // Uji Main Bersama: nomor soal ronde ini dan formulir catatan 🚩
+        roomIndex: 0, tandaiBuka: false, tandaiTeks: '', tandaiNote: '',
         // Obrolan ruang
         chat: [], chatText: '', chatOpen: false, chatUnread: 0, chatNote: '', chatQuick: CONFIG.chatQuick,
         chatMenu: null, hiddenPlayers: [], chatMuted: null,
@@ -402,7 +428,10 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           if (this.$refs.stage.dataset.menara === 'ready') this.sceneReady = true;
           if (this.$refs.stage.dataset.menara === 'error') this.sceneError = this.$refs.stage.dataset.menaraError || '';
           window.addEventListener('keydown', function (e) { self.onKey(e); });
-          if (CONFIG.roomCode) {
+          if (CONFIG.uji) {
+            this.phase = 'room'; this.loading = false;
+            this.connectRoom({ t: 'create', ujiPaketId: CONFIG.uji.projectId });
+          } else if (CONFIG.roomCode) {
             this.phase = 'room'; this.loading = false;
             this.connectRoom({ t: 'join', code: CONFIG.roomCode });
           } else fetch('/api/kota/paket?gedung=menara-pantau').then(function (r) { return r.json(); }).then(function (json) {
@@ -453,7 +482,13 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           }
         },
 
-        exitUrl: function () { return '/kota'; },
+        exitUrl: function () { return this.ujiId() ? '/dashboard/uji-main/' + this.ujiId() : '/kota'; },
+        ujiId: function () { return (this.room && this.room.uji && this.room.uji.projectId) || (CONFIG.uji && CONFIG.uji.projectId) || null; },
+        kirimTandai: function () {
+          var teks = (this.tandaiTeks || '').trim();
+          if (teks.length < 3) { this.tandaiNote = 'Tulis catatan minimal 3 huruf.'; return; }
+          this.sendLive({ t: 'tandai', index: this.roomIndex, catatan: teks });
+        },
 
         // --- Ruang bersama (WebSocket) ---
         connectRoom: function (firstMessage) {
@@ -608,6 +643,8 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
           if (m.t === 'round') {
             this.syncPlayers(m.players);
             this.question = m.question; this.reveal = null; this.banner = ''; this.myChoice = '';
+            if (this.roomIndex !== m.index) { this.tandaiBuka = false; this.tandaiTeks = ''; this.tandaiNote = ''; }
+            this.roomIndex = m.index || 0;
             this.resetFloor(this.me.floor);
             G.round = { questionId: m.question.id };
             G.timerEnd = now + m.seconds * 1000;
@@ -626,6 +663,11 @@ export const MenaraPantauGame = ({ title, roomCode }: { title: string; roomCode?
             return;
           }
           if (m.t === 'reveal') return this.applyRoomReveal(m);
+          if (m.t === 'tandai-hasil') {
+            this.tandaiNote = String(m.text || '');
+            if (m.ok) { this.tandaiTeks = ''; this.tandaiBuka = false; }
+            return;
+          }
           if (m.t === 'finish') { this.syncPlayers(m.players); this.tower = m.tower; return this.finish(); }
         },
 

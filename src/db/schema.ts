@@ -692,3 +692,43 @@ export const paketRekan = mysqlTable("paket_rekan", {
 }, (table) => ({
   unq: unique("paket_rekan_project_user").on(table.projectId, table.userId),
 }));
+
+// Studio Paket tahap 3 (Uji Main Bersama): sesi tim memainkan paket Quiz draf di ruang Menara Pantau khusus tim.
+// soal_json = salinan soal saat sesi dimulai [{ id, question, optionA..D, correctAnswer }], supaya laporan tetap utuh
+// walaupun soal diubah sesudahnya.
+export const ujiMainSesi = mysqlTable("uji_main_sesi", {
+  id: serial("id").primaryKey(),
+  projectId: bigint("project_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  dibuatOleh: bigint("dibuat_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  kodeRuang: varchar("kode_ruang", { length: 8 }).notNull(),
+  soalJson: text("soal_json").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  selesaiAt: timestamp("selesai_at"),
+}, (table) => ({
+  projectIdx: index("uji_main_sesi_project_idx").on(table.projectId),
+}));
+
+// Jawaban tiap anggota tim untuk tiap soal di sesi uji main. pilihan '' = tidak memilih sampai waktu habis.
+export const ujiMainJawaban = mysqlTable("uji_main_jawaban", {
+  id: serial("id").primaryKey(),
+  sesiId: bigint("sesi_id", { mode: 'number', unsigned: true }).references(() => ujiMainSesi.id, { onDelete: 'cascade' }).notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  soalId: int("soal_id").notNull(),
+  pilihan: varchar("pilihan", { length: 1 }).notNull(),
+  benar: boolean("benar").notNull(),
+  waktuMs: int("waktu_ms"),
+}, (table) => ({
+  unq: unique("uji_main_jawaban_unik").on(table.sesiId, table.userId, table.soalId),
+}));
+
+// Catatan (tanda 🚩) anggota tim pada soal yang terasa janggal saat uji main.
+export const ujiMainCatatan = mysqlTable("uji_main_catatan", {
+  id: serial("id").primaryKey(),
+  sesiId: bigint("sesi_id", { mode: 'number', unsigned: true }).references(() => ujiMainSesi.id, { onDelete: 'cascade' }).notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  soalId: int("soal_id").notNull(),
+  catatan: varchar("catatan", { length: 300 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  sesiIdx: index("uji_main_catatan_sesi_idx").on(table.sesiId),
+}));

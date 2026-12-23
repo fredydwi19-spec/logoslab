@@ -14,6 +14,8 @@ import {
 import { readPilihan, soalUntukPilihan, type PilihanQuiz } from "../utils/kotaQuiz";
 import { MENARA_MAX_SOAL } from "./menaraPantau";
 import { catatJawaban } from "../services/jawabanSoalService";
+import { aksesUji, buatSesi, catatJawabanUji, selesaiSesi, simpanCatatanUji, soalUji, undangTimUji } from "../services/ujiMainService";
+import { bacaCatatan, soalPublik } from "../utils/ujiMain";
 
 // Menara Pantau bersama: ruang main lewat WebSocket /ws/tangga (alamat lama dipertahankan supaya tautan tetap jalan).
 // Server menjadi wasit: mengirim soal, mencatat pintu pilihan tiap pemain (pilihan pertama dikunci, tidak bisa diganti),
@@ -32,6 +34,8 @@ type Socket = { id: string; send: (data: string) => unknown; close: (code?: numb
 type Seat = {
   id: string; name: string; bot: boolean; userId: number | null; socket: Socket | null;
   floor: number; lives: number; correct: number; answer?: string;
+  answerAt?: number;         // uji main: kapan pintu dipilih (untuk lama menjawab)
+  tandaiAt?: number;         // uji main: jeda catatan 🚩
   pickedShown?: boolean;     // bot: tanda "sudah memilih" sudah dikirim
   chatTimes?: number[];
 };
@@ -49,6 +53,10 @@ type Room = {
   createdAt: number;
   // obrolan ruang (pesan terakhir); m = id pesan, u = kode pemain untuk fitur sembunyikan; userId & reportedBy hanya di server
   chat: RoomChat[];
+  // Uji Main Bersama (Studio Paket tahap 3): ruang khusus tim untuk paket Quiz draf. Tanpa bot, nyawa tidak berkurang,
+  // semua soal dimainkan berurutan; jawaban dan catatan 🚩 disimpan ke uji_main_* untuk laporan.
+  uji: { projectId: number; sesiId: number | null } | null;
+  roundStartedAt: number;
 };
 
 const rooms = new Map<string, Room>();
@@ -70,7 +78,7 @@ function roomMessage(room: Room, you: Seat) {
   const host = room.members.find((m) => m.userId === room.hostUserId);
   return {
     t: "room", code: room.code, title: room.title, state: room.state,
-    you: you.id, host: host?.id ?? null, size: ROOM_SIZE,
+    you: you.id, host: host?.id ?? null, size: ROOM_SIZE, uji: room.uji ? { projectId: room.uji.projectId } : null,
     members: room.members.map((m) => ({ id: m.id, name: m.name, online: !!m.socket })),
   };
 }
@@ -103,16 +111,25 @@ function tidyRoom(room: Room) {
 }
 
 async function startGame(room: Room) {
+  if (room.uji) {
+    // Uji main: soal draf terbaru dari editor, urutan editor, pilihan tidak diacak; satu sesi baru setiap mulai
+    const hasil = await soalUji(room.uji.projectId);
+    if ("error" in hasil) return broadcast(room, { t: "error", message: hasil.error });
+    room.questions = hasil.soal.map((q) => ({ id: q.id, publicQuestion: soalPublik(q), correct: q.correctAnswer, explanation: q.explanation }));
+    room.tower = room.questions.length;
+    room.uji.sesiId = await buatSesi(room.uji.projectId, room.hostUserId, room.code, hasil.soal);
+  } else {
   // Soal diambil ulang setiap permainan dimulai (acak), jadi main lagi di ruang yang sama memberi soal berbeda
   const hasil = await soalUntukPilihan(room.pilihan, MENARA_MAX_SOAL);
   if ("error" in hasil) return broadcast(room, { t: "error", message: hasil.error });
   room.questions = hasil.soal.map((q) => ({ id: q.id, publicQuestion: q.publicQuestion, correct: q.correct, explanation: q.explanation }));
   room.tower = Math.min(MAX_TOWER, room.questions.length);
+  }
   room.qIndex = 0;
   room.state = "playing";
   const humans = room.members.filter((m) => m.socket);
   humans.forEach((m) => Object.assign(m, { floor: 0, lives: START_LIVES, correct: 0, answer: undefined }));
-  const bots: Seat[] = BOT_NAMES.slice(0, Math.max(0, ROOM_SIZE - humans.length)).map((name, i) => ({
+  const bots: Seat[] = BOT_NAMES.slice(0, room.uji ? 0 : Math.max(0, ROOM_SIZE - humans.length)).map((name, i) => ({
     id: "bot" + i, name: name + " (bot)", bot: true, userId: null, socket: null,
     floor: 0, lives: START_LIVES, correct: 0,
   }));
@@ -124,11 +141,13 @@ async function startGame(room: Room) {
 }
 
 function nextRound(room: Room) {
-  if (gameOver(room.seats, room.tower, room.questions.length - room.qIndex)) return finishGame(room);
+  const selesai = room.uji ? room.qIndex >= room.questions.length : gameOver(room.seats, room.tower, room.questions.length - room.qIndex);
+  if (selesai) return finishGame(room);
   const q = room.questions[room.qIndex]!;
   room.roundOpen = true;
+  room.roundStartedAt = Date.now();
   room.roundEndsAt = Date.now() + QUESTION_SECONDS * 1000;
-  room.seats.forEach((s) => { s.answer = undefined; s.pickedShown = false; });
+  room.seats.forEach((s) => { s.answer = undefined; s.answerAt = undefined; s.pickedShown = false; });
   broadcast(room, { t: "round", index: room.qIndex, total: room.questions.length, question: q.publicQuestion, seconds: QUESTION_SECONDS, players: playersMessage(room), picked: [] });
   // Bot tampak "sudah memilih" pada detik acak (pintunya baru ditentukan saat waktu habis)
   room.seats.filter((s) => s.bot && s.lives > 0).forEach((b) => {
@@ -152,10 +171,20 @@ function endRound(room: Room) {
   const plans = planBots(q.correct);
   bots.forEach((b, i) => { b.answer = b.lives > 0 ? plans[i % plans.length] : ""; });
   const alive = new Set(room.seats.filter((s) => s.lives > 0).map((s) => s.id));
+  if (room.uji) {
+    // Uji main: jawaban tim dicatat untuk laporan (bukan statistik pemain, karena soalnya masih draf)
+    const sesiId = room.uji.sesiId;
+    if (sesiId) void catatJawabanUji(sesiId, room.seats.filter((s) => !s.bot && s.userId).map((s) => ({
+      userId: s.userId!, soalId: q.id, pilihan: s.answer ?? "", benar: s.answer === q.correct,
+      waktuMs: s.answer && s.answerAt ? Math.max(0, s.answerAt - room.roundStartedAt) : null,
+    }))).catch((e) => console.error("Uji main: jawaban gagal dicatat:", e?.message ?? e));
+  } else {
   // Catatan jawaban pemain (bukan bot) yang masih bermain di ronde ini
   void catatJawaban(room.seats.filter((s) => !s.bot && s.userId && alive.has(s.id))
     .map((s) => ({ userId: s.userId!, bentuk: "QUIZ" as const, soalId: q.id, gedung: "MENARA" as const, benar: s.answer === q.correct })));
+  }
   scoreRound(room.seats, q.correct);
+  if (room.uji) room.seats.forEach((s) => { s.lives = START_LIVES; }); // uji main: semua soal dimainkan semua orang
   broadcast(room, {
     t: "reveal", correct: q.correct, explanation: q.explanation,
     players: room.seats.map((s) => ({ id: s.id, floor: s.floor, lives: s.lives, correct: s.correct, answer: alive.has(s.id) ? s.answer ?? "" : null })),
@@ -167,6 +196,7 @@ function endRound(room: Room) {
 function finishGame(room: Room) {
   clearTimers(room);
   room.roundOpen = false;
+  if (room.uji?.sesiId) void selesaiSesi(room.uji.sesiId).catch(() => {});
   broadcast(room, { t: "finish", tower: room.tower, players: playersMessage(room) });
   room.state = "lobby";
   room.seats = [];
@@ -220,19 +250,34 @@ async function createRoom(socket: Socket, userId: number, name: string, message:
   if (now - (lastCreateAt.get(userId) ?? 0) < 3000) return socket.send(JSON.stringify({ t: "error", message: "Tunggu sebentar sebelum membuat ruang lagi." }));
   lastCreateAt.set(userId, now);
   if (rooms.size >= MAX_ROOMS) return socket.send(JSON.stringify({ t: "error", message: "Server sedang ramai. Coba beberapa saat lagi." }));
-  const pilihan = readPilihan(message);
-  if (!pilihan) return socket.send(JSON.stringify({ t: "error", message: "Pilih tema atau tingkat soal dulu." }));
-  const cek = await soalUntukPilihan(pilihan, 1);
-  if ("error" in cek) return socket.send(JSON.stringify({ t: "error", message: cek.error }));
+  const fail = (text: string) => socket.send(JSON.stringify({ t: "error", message: text }));
+  let pilihan: PilihanQuiz, title: string, uji: Room["uji"] = null;
+  const ujiPaketId = Number(message?.ujiPaketId ?? 0);
+  if (ujiPaketId) {
+    // Uji Main Bersama: hanya tim paket, hanya paket Quiz
+    const akses = await aksesUji(ujiPaketId, userId);
+    if (!akses) return fail("Ruang uji main hanya untuk tim paket ini.");
+    if (akses.project.gameType !== "QUIZ") return fail("Uji main di Menara Pantau hanya untuk paket Quiz.");
+    const cek = await soalUji(ujiPaketId);
+    if ("error" in cek) return fail(cek.error);
+    pilihan = { paketId: ujiPaketId }; title = "Uji Main · " + akses.project.title; uji = { projectId: ujiPaketId, sesiId: null };
+  } else {
+    const dibaca = readPilihan(message);
+    if (!dibaca) return fail("Pilih tema atau tingkat soal dulu.");
+    const cek = await soalUntukPilihan(dibaca, 1);
+    if ("error" in cek) return fail(cek.error);
+    pilihan = dibaca; title = cek.title;
+  }
   let code = roomCode();
   while (rooms.has(code)) code = roomCode();
   const room: Room = {
-    code, pilihan, title: cek.title, hostUserId: userId, state: "lobby", members: [], seats: [],
+    code, pilihan, title, hostUserId: userId, state: "lobby", members: [], seats: [],
     questions: [], qIndex: 0, tower: MAX_TOWER, roundOpen: false, roundEndsAt: 0,
-    timers: [], createdAt: now, chat: [],
+    timers: [], createdAt: now, chat: [], uji, roundStartedAt: 0,
   };
   rooms.set(code, room);
   joinRoom(room, socket, userId, name);
+  if (uji) void undangTimUji(uji.projectId, title.replace(/^Uji Main · /, ""), userId, name, code).catch(() => {});
 }
 
 // Ruang yang terlalu lama dibuka ditutup supaya memori tidak menumpuk
@@ -285,6 +330,7 @@ export const tanggaLiveRoutes = new Elysia()
         const code = String(message.code || "").toUpperCase();
         const room = isRoomCode(code) ? rooms.get(code) : undefined;
         if (!room) return ws.send(JSON.stringify({ t: "error", message: "Ruang dengan kode itu tidak ditemukan." }));
+        if (room.uji && !(await aksesUji(room.uji.projectId, player.userId))) return ws.send(JSON.stringify({ t: "error", message: "Ruang uji main hanya untuk tim paket ini." }));
         return joinRoom(room, socket, player.userId, player.name);
       }
       if (!entry) return;
@@ -328,6 +374,21 @@ export const tanggaLiveRoutes = new Elysia()
           return reply(false, "Laporan gagal dikirim. Coba lagi.");
         }
       }
+      if (message.t === "tandai") {
+        // Uji main: catatan 🚩 pada soal yang sedang atau sudah dimainkan di sesi ini
+        const reply = (ok: boolean, text: string) => send(seat, { t: "tandai-hasil", ok, text, index: message.index });
+        if (!room.uji?.sesiId || room.state !== "playing") return reply(false, "Catatan hanya bisa dikirim saat uji main berjalan.");
+        const index = Number(message.index);
+        if (!Number.isInteger(index) || index < 0 || index > room.qIndex || index >= room.questions.length) return reply(false, "Soal tidak dikenal.");
+        const catatan = bacaCatatan(message.catatan);
+        if (!catatan) return reply(false, "Tulis catatan 3 sampai 300 huruf.");
+        if (Date.now() - (seat.tandaiAt ?? 0) < 2000) return reply(false, "Tunggu sebentar sebelum mengirim catatan lagi.");
+        seat.tandaiAt = Date.now();
+        try {
+          await simpanCatatanUji(room.uji.sesiId, player.userId, room.questions[index]!.id, catatan);
+          return reply(true, "Catatan untuk soal " + (index + 1) + " tersimpan.");
+        } catch { return reply(false, "Catatan gagal disimpan. Coba lagi."); }
+      }
       if (message.t === "start") {
         if (room.state !== "lobby" || seat.userId !== room.hostUserId) return;
         room.state = "playing"; // cegah tekan dua kali saat soal dimuat
@@ -340,6 +401,7 @@ export const tanggaLiveRoutes = new Elysia()
         // Pilih pintu: hanya pilihan pertama yang dicatat (tidak bisa diganti), dan hanya saat waktu masih berjalan
         if (!room.roundOpen || seat.lives <= 0 || seat.answer !== undefined || !isDoor(message.door)) return;
         seat.answer = message.door;
+        seat.answerAt = Date.now();
         // Pemilih menerima huruf pintunya; pemain lain hanya tahu bahwa ia sudah memilih
         room.members.forEach((m) => send(m, m === seat ? { t: "picked", id: seat.id, door: seat.answer } : { t: "picked", id: seat.id }));
       }

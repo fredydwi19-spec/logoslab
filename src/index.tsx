@@ -60,6 +60,8 @@ import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
 import { acaraApiRoutes, acaraDashboardRoutes } from "./routes/acara";
 import { kanvasRoutes } from "./routes/kanvas";
 import { suntingBersamaRoutes } from "./routes/suntingBersama";
+import { ujiMainRoutes } from "./routes/ujiMain";
+import { aksesUji } from "./services/ujiMainService";
 import { DaftarPaketRekan } from "./views/components/KanvasRancangan";
 import { paketSebagaiRekan } from "./services/kanvasService";
 import { koleksiRoutes } from "./routes/koleksi";
@@ -268,7 +270,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(masukanApiRoutes)
   .use(masukanDashboardRoutes)
   // Acara Mingguan (API) dan Kanvas Rancangan digabung dalam satu .use supaya rantai tipe Elysia tidak terlalu panjang
-  .use(new Elysia().use(acaraApiRoutes).use(kanvasRoutes).use(suntingBersamaRoutes))
+  .use(new Elysia().use(acaraApiRoutes).use(kanvasRoutes).use(suntingBersamaRoutes).use(ujiMainRoutes))
   .use(koleksiRoutes)
   .use(acaraDashboardRoutes)
   .use(panduanTimRoutes)
@@ -887,6 +889,20 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
     }
     const title = tanggaRoomTitle(code) ?? "Ruang bersama";
     return new Response(menaraPage(`Ruang Menara Pantau ${code} - Logos Lab`, MenaraPantauGame({ title, roomCode: code })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  })
+  // Uji Main Bersama (Studio Paket tahap 3): ruang Menara Pantau khusus tim untuk paket Quiz draf. Wajib login dan anggota tim.
+  .get("/uji-main/:id", async ({ params, jwt, cookie, set }) => {
+    const payload = cookie.auth?.value ? await jwt.verify(cookie.auth.value as string) : null;
+    if (!payload) {
+      set.status = 302;
+      set.headers["Location"] = "/?auth=masuk&kembali=" + encodeURIComponent(`/uji-main/${Number(params.id) || ""}`);
+      return "";
+    }
+    const akses = await aksesUji(Number(params.id), Number((payload as any).id));
+    if (!akses) return balasanHalamanError(404, "Uji main hanya untuk tim paket ini (Ketua Tim, Pembuat Soal, rekan, dan Pakar paket).");
+    if (akses.project.gameType !== "QUIZ") return balasanHalamanError(404, "Uji main di Menara Pantau saat ini hanya untuk paket Quiz.");
+    const title = "Uji Main · " + akses.project.title;
+    return new Response(menaraPage(`${title} - Logos Lab`, MenaraPantauGame({ title, uji: { projectId: akses.project.id } })), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   })
   // Kota-kota sekitar Yerusalem (Betania, Betfage, Betlehem, Emaus, Yerikho): peta sendiri dengan mesin Logos World yang sama.
   // Terbuka untuk tamu seperti /kota. Kunci kota dicek terhadap daftar tetap di public/js/kota-desa.js.
