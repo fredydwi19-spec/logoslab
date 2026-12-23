@@ -633,3 +633,62 @@ export const koleksiPotongan = mysqlTable("koleksi_potongan", {
 }, (table) => ({
   unq: unique("koleksi_potongan_user_kunci").on(table.userId, table.kunci),
 }));
+
+// ---------- Studio Paket tahap 1: Kanvas Rancangan (sejak 23 Des 2026, tahap 39) ----------
+// Satu rancangan per Paket Soal (GAME). status: DRAF (disusun Pembuat utama/Ketua) → DIAJUKAN (menunggu Pakar/Ketua)
+// → DISETUJUI (slot boleh diambil dan ditulis) atau PERLU_DIUBAH (kembali disusun, dengan catatan peninjau).
+export const rancanganPaket = mysqlTable("rancangan_paket", {
+  id: serial("id").primaryKey(),
+  projectId: bigint("project_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  status: mysqlEnum("status", ["DRAF", "DIAJUKAN", "DISETUJUI", "PERLU_DIUBAH"]).default("DRAF").notNull(),
+  catatan: text("catatan"),
+  ditinjauOleh: bigint("ditinjau_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  ditinjauAt: timestamp("ditinjau_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
+}, (table) => ({
+  unq: unique("rancangan_paket_project").on(table.projectId),
+}));
+
+// Cabang kanvas: satu bagian Alkitab (kitab + rentang pasal) dengan judul singkat, mis. "Pertobatan Saulus".
+export const rancanganCabang = mysqlTable("rancangan_cabang", {
+  id: serial("id").primaryKey(),
+  projectId: bigint("project_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  kitab: varchar("kitab", { length: 30 }).notNull(),
+  pasalAwal: int("pasal_awal").notNull(),
+  pasalAkhir: int("pasal_akhir").notNull(),
+  judul: varchar("judul", { length: 120 }).notNull(),
+  urutan: int("urutan").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  projectIdx: index("rancangan_cabang_project_idx").on(table.projectId),
+}));
+
+// Slot soal di sebuah cabang. status: KOSONG → DIAMBIL (oleh Pembuat utama atau rekan) → DRAF_SIAP (draf ditulis di slot)
+// → DIMASUKKAN (Pembuat utama sudah memasukkannya ke editor paket).
+export const rancanganSlot = mysqlTable("rancangan_slot", {
+  id: serial("id").primaryKey(),
+  cabangId: bigint("cabang_id", { mode: 'number', unsigned: true }).references(() => rancanganCabang.id, { onDelete: 'cascade' }).notNull(),
+  tingkat: varchar("tingkat", { length: 10 }).notNull(),
+  fokus: varchar("fokus", { length: 200 }).notNull(),
+  status: mysqlEnum("status", ["KOSONG", "DIAMBIL", "DRAF_SIAP", "DIMASUKKAN"]).default("KOSONG").notNull(),
+  diambilOleh: bigint("diambil_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  drafSoal: text("draf_soal"),
+  drafJawaban: varchar("draf_jawaban", { length: 255 }),
+  drafRujukan: varchar("draf_rujukan", { length: 80 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow(),
+}, (table) => ({
+  cabangIdx: index("rancangan_slot_cabang_idx").on(table.cabangId),
+}));
+
+// Rekan paket: Pembuat Soal lain yang diundang Ketua atau Pembuat utama untuk ikut mengambil dan menulis slot di kanvas.
+export const paketRekan = mysqlTable("paket_rekan", {
+  id: serial("id").primaryKey(),
+  projectId: bigint("project_id", { mode: 'number', unsigned: true }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  userId: bigint("user_id", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  diundangOleh: bigint("diundang_oleh", { mode: 'number', unsigned: true }).references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  unq: unique("paket_rekan_project_user").on(table.projectId, table.userId),
+}));

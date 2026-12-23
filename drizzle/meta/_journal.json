@@ -239,6 +239,13 @@
       "when": 1797810957358,
       "tag": "0033_koleksi_gulungan",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1797992513151,
+      "tag": "0034_kanvas_rancangan",
+      "breakpoints": true
     }
   ]
 }

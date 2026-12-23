@@ -58,6 +58,9 @@ import { seoRoutes } from "./routes/seo";
 import { chatReportRoutes } from "./routes/chatReports";
 import { masukanApiRoutes, masukanDashboardRoutes } from "./routes/masukan";
 import { acaraApiRoutes, acaraDashboardRoutes } from "./routes/acara";
+import { kanvasRoutes } from "./routes/kanvas";
+import { DaftarPaketRekan } from "./views/components/KanvasRancangan";
+import { paketSebagaiRekan } from "./services/kanvasService";
 import { koleksiRoutes } from "./routes/koleksi";
 import { TargetAcara } from "./views/components/KetuaAcara";
 import { acaraMendatang, seninIni } from "./services/acaraService";
@@ -263,7 +266,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
   .use(chatReportRoutes)
   .use(masukanApiRoutes)
   .use(masukanDashboardRoutes)
-  .use(acaraApiRoutes)
+  // Acara Mingguan (API) dan Kanvas Rancangan digabung dalam satu .use supaya rantai tipe Elysia tidak terlalu panjang
+  .use(new Elysia().use(acaraApiRoutes).use(kanvasRoutes))
   .use(koleksiRoutes)
   .use(acaraDashboardRoutes)
   .use(panduanTimRoutes)
@@ -629,6 +633,8 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
 
         // Acara Mingguan: target paket untuk Pembuat Soal dan Pakar
         const acaraHtml = userRole === "PEMBUAT_GAME" || userRole === "PAKAR" ? TargetAcara(await acaraMendatang(), seninIni()) : "";
+        // Kanvas Rancangan: paket tempat Pembuat Soal diundang sebagai rekan
+        const rekanHtml = userRole === "PEMBUAT_GAME" ? DaftarPaketRekan(await paketSebagaiRekan(userId)) : "";
 
         const renderContent = () => {
           switch (userRole) {
@@ -636,7 +642,7 @@ const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 }
               return KetuaTimDashboard();
 
             case "PEMBUAT_GAME":
-              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml });
+              return PembuatGameDashboard({ myProjects: myProjectsData, publishedProjects: publishedProjectsData, allUsers: allUsersData, analytics: analyticsData, acaraHtml: [rekanHtml, acaraHtml].filter(Boolean).join('<div class="h-6"></div>') });
 
 
             case "PEMBUAT_MATERI":
