@@ -6,6 +6,7 @@ import { escapeHtml, roleLabel } from "../../utils/html";
 import { FAVICON_TAGS } from "../../utils/html";
 
 import { MasukanDialog } from "../components/MasukanDialog";
+import { skripLabelStatus } from "../../utils/statusPaket";
 import { PaginasiScript } from "../components/Paginasi";
 export const Layout = ({ children, title, username, role, notifications = [], currentPage, avatarUrl, email }: { children: string; title: string; username: string; role: string; notifications?: any[]; currentPage?: string; avatarUrl?: string; email?: string }) => {
   const unreadCount = notifications.filter(n => !n.isRead).length;
@@ -27,6 +28,7 @@ export const Layout = ({ children, title, username, role, notifications = [], cu
       <title>${safeTitle} | Logos LAB Dashboard</title>
       <script src="https://cdn.tailwindcss.com"></script>
       <script src="/public/js/tailwind-config.js?v=3"></script>
+      ${skripLabelStatus()}
       <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       <style>

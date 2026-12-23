@@ -13,7 +13,7 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
           <div class="flex flex-wrap gap-2">
             <span class="bg-highlight text-primary px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-sm" x-text="${projectVar}?.type === 'MATERI' ? ${projectVar}?.materiType : ${projectVar}?.gameType"></span>
-            <span class="bg-white/10 backdrop-blur-md text-white border border-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em]" x-text="(${projectVar}?.status === 'PUBLISHED' && ${projectVar}?.levelReviewStatus) ? 'PUBLISHED · LEVEL BARU: ' + ${projectVar}.levelReviewStatus.replace(/_/g, ' ') : ${projectVar}?.status.replace(/_/g, ' ')"></span>
+            <span class="bg-white/10 backdrop-blur-md text-white border border-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em]" x-text="(${projectVar}?.status === 'PUBLISHED' && ${projectVar}?.levelReviewStatus) ? 'Terbit · Level baru: ' + labelStatus(${projectVar}.levelReviewStatus) : labelStatus(${projectVar}?.status)"></span>
             <span x-show="${projectVar}?.type === 'GAME'" class="bg-white/10 backdrop-blur-md text-white border border-white/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-[0.2em]" :title="gedungPaketTim(${projectVar})"><i class="bi bi-geo-alt-fill text-highlight"></i> <span x-text="'Dipakai di ' + gedungPaketTim(${projectVar})"></span></span>
           </div>
           <div class="flex gap-2">
@@ -123,7 +123,7 @@ export const ProjectHeader = ({ projectVar = 'activeProject', showAuditLogVar = 
               <div class="absolute left-0 top-0 h-full w-2 transition-all group-hover:w-3" :class="log.statusGiven === 'ACCEPT' ? 'bg-green-500' : 'bg-orange-500'"></div>
               <div class="flex justify-between items-start mb-3">
                 <div>
-                  <div class="text-[10px] font-black uppercase tracking-[0.2em] mb-1" :class="log.statusGiven === 'ACCEPT' ? 'text-green-600' : 'text-orange-600'" x-text="log.statusGiven"></div>
+                  <div class="text-[10px] font-black uppercase tracking-[0.2em] mb-1" :class="log.statusGiven === 'ACCEPT' ? 'text-green-600' : 'text-orange-600'" x-text="labelRiwayat(log.statusGiven)"></div>
                   <div class="text-sm font-black text-primary" x-text="log.reviewerName"></div>
                 </div>
                 <div class="text-[9px] text-slate-400 font-black uppercase tracking-widest bg-slate-50 px-3 py-1 rounded-full" x-text="new Date(log.createdAt).toLocaleString('id-ID')"></div>

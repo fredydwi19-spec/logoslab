@@ -140,8 +140,8 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
 
             statusLabel(p) {
               if (!p) return '';
-              if (p.status === 'PUBLISHED' && p.levelReviewStatus) return 'LEVEL BARU: ' + p.levelReviewStatus.replace(/_/g, ' ');
-              return p.status.replace(/_/g, ' ');
+              if (p.status === 'PUBLISHED' && p.levelReviewStatus) return 'Terbit · Level baru: ' + labelStatus(p.levelReviewStatus);
+              return labelStatus(p.status);
             },
 
             getUserName(id) {
@@ -780,14 +780,14 @@ export const PembuatGameDashboard = ({ myProjects, publishedProjects, allUsers, 
                 <template x-if="filterKey === 'status'">
                   <select x-model="filterValue" class="w-full border-2 border-slate-200 rounded-lg py-2 px-3 text-sm focus:border-primary outline-none font-bold text-slate-700 bg-white shadow-sm">
                     <option value="">-- Pilih Status --</option>
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="REVIEW_PAKAR">REVIEW PAKAR</option>
-                    <option value="REVISI_PAKAR">REVISI PAKAR</option>
-                    <option value="ACCEPTED_PAKAR">ACCEPTED PAKAR</option>
-                    <option value="REVIEW_KETUA">REVIEW KETUA</option>
-                    <option value="REVISI_KETUA">REVISI KETUA</option>
-                    <option value="PUBLISHED">PUBLISHED</option>
-                    <option value="UNPUBLISHED">UNPUBLISHED</option>
+                    <option value="DRAFT">Draf</option>
+                    <option value="REVIEW_PAKAR">Ditinjau Pakar</option>
+                    <option value="REVISI_PAKAR">Revisi dari Pakar</option>
+                    <option value="ACCEPTED_PAKAR">Disetujui Pakar</option>
+                    <option value="REVIEW_KETUA">Ditinjau Ketua</option>
+                    <option value="REVISI_KETUA">Revisi dari Ketua</option>
+                    <option value="PUBLISHED">Terbit</option>
+                    <option value="UNPUBLISHED">Tidak terbit</option>
                   </select>
                 </template>
 

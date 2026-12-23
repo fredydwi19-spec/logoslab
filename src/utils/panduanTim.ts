@@ -17,13 +17,13 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
     label: "Pembuat Soal",
     ringkas: `Kamu mengisi paket soal yang ditugaskan Ketua Tim, sendiri atau bersama rekan. Alurnya: ${ALUR}.`,
     langkah: [
-      { judul: "Buka paket yang ditugaskan", isi: ["Buka menu **Paket Dikerjakan**, lalu klik paket berstatus DRAFT.", "Baca tema, bentuk soal (Quiz, Fill the Blank, TTS, atau Word Search), tenggat, dan catatan dari Ketua Tim di bagian atas."] },
+      { judul: "Buka paket yang ditugaskan", isi: ["Buka menu **Paket Dikerjakan**, lalu klik paket berstatus **Draf**.", "Baca tema, bentuk soal (Quiz, Fill the Blank, TTS, atau Word Search), tenggat, dan catatan dari Ketua Tim di bagian atas."] },
       { judul: "Rancang dulu di Kanvas (dianjurkan)", isi: ["Klik ikon **Kanvas Rancangan** di daftar paket. Susun bagian Alkitab dan slot soal, lalu klik **Ajukan rancangan**.", "Setelah Pakar atau Ketua menyetujui, kamu dan rekan mengambil slot dan menulis drafnya. Lihat bab Kanvas Rancangan."] },
       { judul: "Tulis soal di editor", isi: ["Quiz dan Fill the Blank: klik **Tambah butir soal baru**, isi pertanyaan, jawaban, dan ayat rujukan. Soal tersimpan otomatis.", "TTS dan Word Search: isi daftar soal atau kata, lalu klik **SIMPAN KE CLOUD**. Kotak huruf disusun otomatis.", "Ikuti kotak **Pedoman Soal** di samping editor. Bila ada rekan, kalian bisa menulis bersamaan (lihat bab Menulis Bersama)."] },
       { judul: "Atau impor dari CSV", isi: ["Klik **CSV Template** untuk mengunduh contoh, isi di Excel atau Google Sheets, simpan sebagai CSV.", "Klik **Import CSV**. Periksa daftar pratinjau dulu; baris yang dilewati ditandai oranye beserta alasannya."] },
       { judul: "Coba mainkan", isi: ["Klik **Preview** untuk melihat soal seperti yang dimainkan pemain.", "Untuk Quiz, ajak tim mencoba bersama lewat tombol **Uji main** di pita atas editor (lihat bab Uji Main Bersama)."] },
       { judul: "Kirim ke Pakar", isi: ["Klik **KIRIM KE PAKAR** di bawah editor. TTS dan Word Search harus disimpan dulu.", "Setelah dikirim, paket tidak bisa diubah sampai ada catatan revisi. Kamu mendapat notifikasi saat Pakar atau Ketua Tim memberi keputusan.", "Hanya Pembuat utama yang mengirim; rekan tidak melihat tombol ini."] },
-      { judul: "Kerjakan revisi", isi: ["Kalau statusnya REVISI PAKAR atau REVISI KETUA, baca catatan revisi di bagian atas paket, perbaiki, lalu kirim lagi.", "Kirim ulang selalu kembali ke Pakar dulu, termasuk revisi dari Ketua Tim."] },
+      { judul: "Kerjakan revisi", isi: ["Kalau statusnya **Revisi dari Pakar** atau **Revisi dari Ketua**, baca catatan revisi di bagian atas paket, perbaiki, lalu kirim lagi.", "Kirim ulang selalu kembali ke Pakar dulu, termasuk revisi dari Ketua Tim."] },
     ],
     tips: ["Pakai **Diskusi Proyek** untuk bertanya kepada Pakar atau Ketua Tim tentang paket ini.", "Paket yang sudah terbit bisa dilihat di menu **Paket Terbit**.", "Paket tempat kamu diundang sebagai rekan muncul di kartu **Paket sebagai rekan** di dashboard; paket yang minta bantuan muncul di kartu **Paket butuh bantuan**."],
   },
@@ -32,12 +32,12 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
     label: "Pembuat Materi",
     ringkas: `Kamu menulis materi bacaan untuk Rumah Ibadat di Logos World. Alurnya: ${ALUR}.`,
     langkah: [
-      { judul: "Buka materi yang ditugaskan", isi: ["Buka menu **Proyek Saya**, lalu klik materi berstatus DRAFT.", "Baca judul dan catatan dari Ketua Tim."] },
+      { judul: "Buka materi yang ditugaskan", isi: ["Buka menu **Proyek Saya**, lalu klik materi berstatus **Draf**.", "Baca judul dan catatan dari Ketua Tim."] },
       { judul: "Tulis sub-bab", isi: ["Klik **+ TAMBAH SUB-BAB**, isi judul sub-bab dan isinya. Tulis ayat rujukan di dalam teks.", "Tulisan tersimpan otomatis beberapa detik setelah kamu berhenti mengetik."] },
       { judul: "Lengkapi glosarium", isi: ["Klik **+ TAMBAH ISTILAH** untuk kata yang mungkin asing bagi pembaca, lalu isi artinya.", "Baris yang dibiarkan kosong tidak ikut disimpan."] },
       { judul: "Periksa tampilan", isi: ["Klik **Preview** untuk membaca materi seperti yang dilihat pemain."] },
       { judul: "Kirim ke Pakar", isi: ["Klik **KIRIM KE PAKAR**. Minimal satu sub-bab harus berisi teks.", "Setelah dikirim, materi tidak bisa diubah sampai ada catatan revisi."] },
-      { judul: "Kerjakan revisi", isi: ["Kalau statusnya REVISI PAKAR atau REVISI KETUA, baca catatan revisi, perbaiki, lalu kirim lagi. Kirim ulang kembali ke Pakar dulu."] },
+      { judul: "Kerjakan revisi", isi: ["Kalau statusnya **Revisi dari Pakar** atau **Revisi dari Ketua**, baca catatan revisi, perbaiki, lalu kirim lagi. Kirim ulang kembali ke Pakar dulu."] },
     ],
     tips: ["Pakai **Diskusi Proyek** untuk bertanya kepada Pakar atau Ketua Tim.", "Materi yang terbit muncul di Rumah Ibadat (Logos World) dan di menu **Materi Belajar** pemain.", "Materi yang belum terbit hanya bisa dibuka kamu, Pakar materi itu, dan Ketua Tim."],
   },
@@ -62,7 +62,7 @@ export const PANDUAN_TIM: Record<PeranTim, PanduanPeran> = {
       { judul: "Bagi tugas", isi: ["Buka menu **Paket & Materi**, lalu klik **+ TUGASKAN PAKET SOAL** atau **+ TUGASKAN MATERI**.", "Isi tema, bentuk soal, **Tempat Paket** (kota dan gedung), Pembuat, Pakar, dan tenggat. Tenggat dipakai untuk jadwal mundur.", "Pembuat dan Pakar mendapat notifikasi. Di Kanvas Rancangan kamu bisa melihat **Keahlian tim** dan saran penulis."] },
       { judul: "Pantau jadwal dan minta bantuan", isi: ["Kanvas setiap paket menampilkan **Jadwal mundur**. Kamu mendapat pemberitahuan bila sebuah paket tertinggal.", "Bila paket mendesak, klik **Butuh bantuan** di Kanvas agar Pembuat Soal lain bisa mengambil slot kosong."] },
       { judul: "Beri keputusan akhir", isi: ["Paket yang sudah disetujui Pakar menunggu di **Paket & Materi** dengan tombol **REVIEW AKHIR**. Buka, lalu klik **Preview** untuk memeriksa.", "Klik **SETUJUI & PUBLISH** untuk menerbitkan: soal masuk Bank Soal dan langsung dimainkan di gedung Logos World; materi tampil di Rumah Ibadat.", "Atau tulis catatan lalu klik **MINTA REVISI**. Revisi kembali ke Pembuat, lalu ke Pakar lagi."] },
-      { judul: "Tarik kalau ada kesalahan", isi: ["Pada paket yang sudah terbit, klik **Tarik** dan tulis alasannya. Soalnya keluar dari Bank Soal dan paket kembali menjadi DRAFT."] },
+      { judul: "Tarik kalau ada kesalahan", isi: ["Pada paket yang sudah terbit, klik **Tarik** dan tulis alasannya. Soalnya keluar dari Bank Soal dan paket kembali menjadi **Draf**."] },
       { judul: "Buat Acara Mingguan", isi: ["Buka menu **Acara Mingguan** untuk membuat acara satu minggu di satu gedung (lihat bab Acara Mingguan)."] },
       { judul: "Pantau masukan", isi: ["Buka menu **Masukan** untuk laporan bug dan saran dari pemain dan tim.", "Buka **Laporan Obrolan** untuk pesan yang dilaporkan pemain."] },
     ],
@@ -272,17 +272,18 @@ export const BUKU_PANDUAN: BabPanduan[] = [
   },
   {
     id: "istilah", kelompok: "Bantuan", judul: "Kamus istilah & status", ikon: "bi-journal-bookmark",
-    ringkas: "Arti kode status yang tampil di daftar paket dan istilah yang sering dipakai.",
+    ringkas: "Arti status yang tampil di daftar paket dan istilah yang sering dipakai.",
     blok: [
       {
-        jenis: "tabel", judul: "Status paket dan materi", kolom: ["Tampil sebagai", "Artinya", "Yang bisa bertindak"], baris: [
-          ["DRAFT", "Sedang ditulis (juga setelah ditarik dari publikasi)", "Pembuat (dan rekan)"],
-          ["REVIEW PAKAR", "Sudah dikirim, menunggu pemeriksaan Pakar", "Pakar"],
-          ["REVISI PAKAR", "Pakar meminta perbaikan; baca catatan revisinya", "Pembuat"],
-          ["ACCEPTED PAKAR", "Disetujui Pakar, menunggu keputusan akhir", "Ketua Tim"],
-          ["REVIEW KETUA", "Sedang ditinjau Ketua Tim", "Ketua Tim"],
-          ["REVISI KETUA", "Ketua meminta perbaikan; setelah diperbaiki kembali ke Pakar", "Pembuat"],
-          ["PUBLISHED", "Terbit: soal di Bank Soal dan dimainkan di Logos World", "Ketua Tim (bisa Tarik)"],
+        jenis: "tabel", judul: "Status paket dan materi", kolom: ["Status", "Artinya", "Yang bisa bertindak"], baris: [
+          ["Draf", "Sedang ditulis (juga setelah ditarik dari publikasi)", "Pembuat (dan rekan)"],
+          ["Ditinjau Pakar", "Sudah dikirim, menunggu pemeriksaan Pakar", "Pakar"],
+          ["Revisi dari Pakar", "Pakar meminta perbaikan; baca catatan revisinya", "Pembuat"],
+          ["Disetujui Pakar", "Disetujui Pakar, menunggu keputusan akhir", "Ketua Tim"],
+          ["Ditinjau Ketua", "Sedang ditinjau Ketua Tim", "Ketua Tim"],
+          ["Revisi dari Ketua", "Ketua meminta perbaikan; setelah diperbaiki kembali ke Pakar", "Pembuat"],
+          ["Terbit", "Soal di Bank Soal dan dimainkan di Logos World", "Ketua Tim (bisa Tarik)"],
+          ["Tidak terbit", "Status lama untuk paket yang pernah diturunkan; kini Tarik mengembalikan paket ke Draf", "Ketua Tim"],
         ],
       },
       {
@@ -294,7 +295,7 @@ export const BUKU_PANDUAN: BabPanduan[] = [
           ["Slot", "Satu soal yang direncanakan di Kanvas (tingkat + fokus)"],
           ["Tempat Paket", "Kota dan gedung tempat paket dimainkan"],
           ["Tenggat", "Tanggal paket seharusnya terbit; dasar jadwal mundur"],
-          ["Tarik", "Menurunkan paket terbit; soalnya keluar dari Bank Soal dan paket kembali DRAFT"],
+          ["Tarik", "Menurunkan paket terbit; soalnya keluar dari Bank Soal dan paket kembali menjadi Draf"],
           ["Logos World", "Dunia 3D tempat pemain bermain (dulu Kota Logos)"],
           ["Menara Pantau", "Gedung permainan Quiz bersama (dulu Tangga Yakub); juga tempat Uji Main Bersama"],
         ],
@@ -307,7 +308,7 @@ export const BUKU_PANDUAN: BabPanduan[] = [
     blok: [
       {
         jenis: "tanya", butir: [
-          { t: "Kenapa saya tidak bisa mengubah soal?", j: "Paket hanya bisa diubah saat DRAFT, REVISI PAKAR, atau REVISI KETUA. Bila paket sedang ditinjau atau sudah terbit, editor terkunci. Bila ada tanda \"Sedang ditulis [nama]\", tunggu rekanmu pindah soal." },
+          { t: "Kenapa saya tidak bisa mengubah soal?", j: "Paket hanya bisa diubah saat berstatus Draf, Revisi dari Pakar, atau Revisi dari Ketua. Bila paket sedang ditinjau atau sudah terbit, editor terkunci. Bila ada tanda \"Sedang ditulis [nama]\", tunggu rekanmu pindah soal." },
           { t: "Kenapa tombol KIRIM KE PAKAR tidak muncul?", j: "Tombol hanya untuk Pembuat utama, dan hanya saat paket bisa diubah. Rekan tidak melihat tombol ini. Untuk TTS dan Word Search, simpan dulu dengan SIMPAN KE CLOUD." },
           { t: "Paket ditolak saat dikirim, kenapa?", j: "Biasanya karena Pedoman Soal belum terpenuhi (misalnya jumlah soal atau penjelasan kosong) atau paket belum punya Pakar. Pesan penolakan menyebut soal mana yang perlu diperbaiki." },
           { t: "Kenapa Kanvas tidak bisa dibuka?", j: "Kanvas hanya untuk tim paket itu: Ketua, Pembuat utama, Pakar, dan rekan. Pembuat Soal lain hanya bisa masuk saat paket sedang \"Butuh bantuan\"." },
