@@ -64,7 +64,7 @@ describe("API Penjaga Gerbang", () => {
     return `auth=${head}.${body}.${enc(new Uint8Array(sig))}`;
   }
   const post = (path: string, body: unknown, cookie?: string) => fetch(BASE_URL + path, {
-    method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", Origin: BASE_URL, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
   });
 
   it("semua jalur wajib login", async () => {

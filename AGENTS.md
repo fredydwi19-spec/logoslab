@@ -31,6 +31,7 @@ File ini berisi aturan bagi AI coding agent (Claude Code, Cursor, Codex) yang be
 
 ## 06 Keamanan (berdasarkan OWASP Top 10:2025)
 - **Hak akses:** setiap halaman dan aksi wajib dicek di server, bukan hanya disembunyikan tombolnya. Pengguna tidak boleh melihat atau mengubah data milik unit/pengguna lain.
+- **CSRF:** semua POST/PUT/PATCH/DELETE wajib berasal dari situs ini sendiri; diperiksa pusat di `src/index.tsx` (`sameOrigin`). Tes atau skrip yang memanggil API server wajib mengirim header `Origin` (mis. `Origin: http://127.0.0.1:8000`), kalau tidak akan dibalas 403.
 - **Injeksi:** jangan menyusun query SQL dengan menyambung teks dari input pengguna. Pakai Drizzle ORM atau template `sql` dari `drizzle-orm`.
 - **XSS:** tampilan di `src/views/` disusun sebagai teks HTML (`${...}`) yang **tidak** di-escape otomatis. Setiap data dari pengguna (nama, judul, pesan, isi jurnal) wajib di-escape dulu sebelum dimasukkan ke HTML. Di React (branch `main`), JSX sudah meng-escape otomatis.
 - **Login:** password wajib di-hash dengan `bcryptjs`, jangan pernah disimpan sebagai teks biasa. JWT disimpan di cookie `auth`.

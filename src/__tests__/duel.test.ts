@@ -23,7 +23,7 @@ const serverUp = await fetch(BASE + "/").then(() => true).catch(() => false);
 describe.skipIf(!serverUp)("API /api/duels", () => {
   it("wajib login", async () => {
     for (const [method, path] of [["GET", "/api/duels/my-duels"], ["POST", "/api/duels/mulai"], ["POST", "/api/duels/jawab"]]) {
-      const res = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
+      const res = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json", Origin: BASE }, body: method === "POST" ? "{}" : undefined });
       expect(res.status).toBe(401);
     }
   });

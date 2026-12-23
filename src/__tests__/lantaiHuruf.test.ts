@@ -114,7 +114,7 @@ describe("API Gulungan Rusak (Word Search)", () => {
     return `auth=${head}.${body}.${enc(new Uint8Array(sig))}`;
   }
   const post = (path: string, body: unknown, cookie?: string) => fetch(BASE_URL + path, {
-    method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", Origin: BASE_URL, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
   });
 
   it("papan terbuka untuk tamu tanpa letak kata dan penjelasan", async () => {

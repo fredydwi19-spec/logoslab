@@ -16,10 +16,11 @@ async function loginCookie(role: string, extra: Record<string, unknown> = {}) {
   return `auth=${header}.${payload}.${base64url(new Uint8Array(signature))}`;
 }
 
-const post = (path: string, body: unknown, cookie?: string) =>
+// Browser selalu mengirim Origin pada POST; tanpaOrigin = meniru permintaan dari luar situs
+const post = (path: string, body: unknown, cookie?: string, tanpaOrigin = false) =>
   fetch(BASE_URL + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) },
+    headers: { "Content-Type": "application/json", ...(tanpaOrigin ? {} : { Origin: BASE_URL }), ...(cookie ? { cookie } : {}) },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
@@ -103,7 +104,23 @@ describe("Pesan error tidak membocorkan detail server", () => {
   });
 
   it("kirim ulang email verifikasi hanya dari situs ini sendiri", async () => {
-    expect((await post("/api/auth/kirim-ulang-verifikasi", { email: "x@example.invalid" })).status).toBe(403);
+    expect((await post("/api/auth/kirim-ulang-verifikasi", { email: "x@example.invalid" }, undefined, true)).status).toBe(403);
+  });
+
+  it("semua permintaan pengubah data dari luar situs ditolak (pengaman CSRF pusat)", async () => {
+    const ketua = await loginCookie("KETUA_TIM");
+    const luar = (path: string, method: string, origin?: string) => fetch(BASE_URL + path, {
+      method, headers: { "Content-Type": "application/json", cookie: ketua, ...(origin ? { Origin: origin } : {}) }, body: "{}",
+    });
+    for (const [path, method] of [["/api/projects", "POST"], ["/api/projects/1", "PATCH"], ["/api/projects/1", "DELETE"], ["/users/1", "PUT"],
+      ["/api/journals/create", "POST"], ["/api/auth/login", "POST"], ["/profile/update", "POST"], ["/api/chats/1/toggle-resolve", "PATCH"]]) {
+      const tanpa = await luar(path!, method!);
+      expect(tanpa.status).toBe(403);
+      expect(((await tanpa.json()) as { error: string }).error).toContain("tidak berasal dari situs ini");
+      expect((await luar(path!, method!, "https://situs-jahat.example")).status).toBe(403);
+    }
+    // GET tidak terpengaruh
+    expect((await fetch(BASE_URL + "/robots.txt")).status).toBe(200);
   });
 
   it("akses ditolak di progres materi tetap 401, bukan 500", async () => {

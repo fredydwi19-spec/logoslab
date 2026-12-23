@@ -67,7 +67,7 @@ describe("API Bank Soal Word Search", () => {
     expect(typeof json.lama.total).toBe("number");
     expect((await fetch(BASE_URL + "/api/bank-soal/katalog/lain", { headers: { cookie } })).status).toBe(404);
     const post = await fetch(BASE_URL + "/api/bank-soal/word-search", {
-      method: "POST", headers: { cookie, "Content-Type": "application/json" },
+      method: "POST", headers: { cookie, "Content-Type": "application/json", Origin: BASE_URL },
       body: JSON.stringify({ theme: "Coba", difficulty: "MUDAH", words: [] }),
     });
     expect(post.status).toBe(404);

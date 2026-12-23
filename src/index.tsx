@@ -5,6 +5,7 @@ import { staticPlugin } from "@elysiajs/static";
 import { jwt } from "@elysiajs/jwt";
 import { userRoutes } from "./routes/users";
 import { isProjectTeam } from "./utils/level";
+import { sameOrigin } from "./utils/sameOrigin";
 import { authRoutes } from "./routes/auth";
 import { projectRoutes } from "./routes/projects";
 import { wordSearchRoutes } from "./routes/word_search";
@@ -82,6 +83,7 @@ import { authCookieOptions } from "./utils/authCookie";
 // - Referrer-Policy: alamat lengkap halaman tidak dikirim ke situs lain
 // - Permissions-Policy: kamera, mikrofon, dan lokasi tidak dipakai
 // - HSTS hanya jika SITE_URL memakai https (browser selalu memakai HTTPS untuk situs ini)
+const METODE_UBAH = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
@@ -122,8 +124,16 @@ function menaraPage(title: string, body: string) {
 }
 
 const app = new Elysia({ websocket: { maxPayloadLength: 4096, idleTimeout: 120 } })
-  .onRequest(({ set }) => {
+  .onRequest(({ request, set }) => {
     Object.assign(set.headers, SECURITY_HEADERS);
+    // Pengaman CSRF pusat: setiap permintaan yang mengubah data (POST/PUT/PATCH/DELETE) wajib datang dari halaman
+    // situs ini sendiri (header Origin = host situs atau SITE_URL). Lapisan tambahan di atas cookie sameSite "lax";
+    // berlaku untuk semua rute, termasuk rute lama dan rute baru nanti.
+    if (METODE_UBAH.has(request.method) && !sameOrigin(request)) {
+      return new Response(JSON.stringify({ error: "Ditolak: permintaan tidak berasal dari situs ini." }), {
+        status: 403, headers: { ...SECURITY_HEADERS, "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
   })
   .use(staticPlugin({
     assets: "public",

@@ -18,7 +18,7 @@ describe("Users API", () => {
   it("POST /users without login should be rejected", async () => {
     const res = await fetch(`${BASE_URL}/users`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Origin: BASE_URL },
       body: JSON.stringify({ name: "Bun Tester", email: `test_${Date.now()}@example.com` }),
     });
     expect(res.status).toBe(401);
